@@ -342,6 +342,36 @@ class ProbeTests(unittest.TestCase):
               patch("sys.stdout", new=StringIO()), self.assertRaisesRegex(RuntimeError, "stalled")):
             trace_word_map(None, "each")
 
+    def test_counter_read_recordings(self):
+        for mode, op, start in (("frame", "1", 16), ("skip", "2", None), ("shift", "3", 24)):
+            path = Path(__file__).with_name("examples") / f"counter-{mode}.txt"
+            records = path.read_text().splitlines()
+            with (self.subTest(mode=mode), patch("run.check", side_effect=[74, 290]) as check,
+                  patch("run.command", side_effect=records), patch("sys.stdout", new=StringIO()) as output):
+                self.assertEqual(trace_word_map(None, mode), records)
+                self.assertEqual([c.args[1] for c in check.call_args_list], [op, "S"])
+                maps = [line.split() for line in output.getvalue().splitlines() if line.startswith(("A ", "B "))]
+                fixed = "." * 75
+                if start is None:
+                    first, second = "#" + "." * 74, fixed
+                else:
+                    first = second = "." * start + "#" * 8 + "." * (67 - start)
+                expected = [fixed, first, fixed, fixed, fixed, second, fixed, fixed]
+                self.assertEqual(maps, [[bank, str(row.count("#")), row] for bank, row in zip("AB" * 4, expected)])
+
+    def test_counter_read_boundaries(self):
+        path = Path(__file__).with_name("examples") / "counter-skip.txt"
+        rows = path.read_text().splitlines()
+        for i, value, reason in ((0, "00000001", "frame counter"), (1, "00000000", "sentinel"),
+                                 (3, "00000001", "sentinel"), (4, "ffffffff", "frame counter")):
+            bad = rows.copy()
+            fields = bad[i].split()
+            fields[2] = value
+            bad[i] = " ".join(fields)
+            with (self.subTest(row=i), patch("run.check", return_value=74), patch("run.command", side_effect=bad),
+                  patch("sys.stdout", new=StringIO()), self.assertRaisesRegex(RuntimeError, reason)):
+                trace_word_map(None, "skip")
+
     def test_bezel(self):
         def row(t, addr, peak=0, report=""):
             values = [4100 if addr == "5f80" else 4400] * 150 + [0xaaaa] * 10

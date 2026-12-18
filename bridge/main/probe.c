@@ -189,7 +189,7 @@ static bool complete(unsigned base, unsigned bytes) {
 enum { MAP_ROWS = 5, DATA_WORDS = 75, MAP_WORDS = 4 + 2 * DATA_WORDS };
 
 static bool is_word_map(char tag) {
-  return tag == 'Y' || tag == 'Z';
+  return tag == 'Y' || tag == 'Z' || tag == '1' || tag == '2' || tag == '3';
 }
 
 static bool snapshot(unsigned row, char tag) {
@@ -235,12 +235,17 @@ static bool start_trace(char cmd) {
     case 'X': pages = freshness; break;
     case 'Y': pages = word_map_once; break;
     case 'Z': pages = word_map; break;
+    case '1': pages = counter_read; break;
+    case '2': pages = counter_skip; break;
+    case '3': pages = counter_shift; break;
     default: return false;
   }
   _Static_assert(sizeof mask_first == sizeof control_first && sizeof mask_first == sizeof visibility &&
                  sizeof mask_first == sizeof visibility_nop && sizeof mask_first == sizeof freshness_once &&
                  sizeof mask_first == sizeof freshness && sizeof mask_first == sizeof word_map &&
-                 sizeof mask_first == sizeof word_map_once, "different startup page counts");
+                 sizeof mask_first == sizeof word_map_once && sizeof mask_first == sizeof counter_read &&
+                 sizeof mask_first == sizeof counter_skip && sizeof mask_first == sizeof counter_shift,
+                 "different startup page counts");
   unsigned bytes = is_word_map(cmd) ? MAP_ROWS * MAP_WORDS * sizeof(uint32_t) : 384;
   if (!prepare() || !upload(scan, sizeof scan) || !upload(pages, sizeof mask_first) ||
       !set(0xe0, 0, 50) || !complete(0x4e80, bytes)) return false;
@@ -327,6 +332,9 @@ void app_main(void) {
       case 'X':
       case 'Y':
       case 'Z':
+      case '1':
+      case '2':
+      case '3':
 #if HAVE_SCAN
         scanning = false;
         ok = start_trace(cmd);
