@@ -473,6 +473,48 @@ class ProbeTests(unittest.TestCase):
             trace_word_map(None, "fixed-only")
             self.assertTrue(output.getvalue().splitlines()[0].endswith("A 74  B 75"))
 
+    def test_independent_recordings(self):
+        for mode, tag, filled in (("idle", "0", (0, 0)), ("basic", "-", (32, 0)),
+                                  ("mask", "K", (75, 75)), ("start", "9", (75, 75))):
+            path = Path(__file__).with_name("examples") / f"independent-{mode}.txt"
+            records = path.read_text().splitlines()
+            with (self.subTest(mode=mode), patch("run.check", side_effect=[74, 290]) as check,
+                  patch("run.command", side_effect=records), patch("sys.stdout", new=StringIO()) as output):
+                self.assertEqual(trace_word_map(None, mode), records)
+                self.assertEqual([c.args[1:] for c in check.call_args_list],
+                                 [(tag, "47534c35"), ("S", "47534c35")])
+                lines = output.getvalue().splitlines()
+                self.assertEqual(len(records), 5)
+                self.assertEqual(sum("timeout" in line for line in lines), 5 if mode == "idle" else 0)
+                for i, row in enumerate(records):
+                    index = 0 if mode == "idle" else (i + 3) % 4
+                    self.assertIn(f"index {index} ", lines[i])
+                    self.assertTrue(lines[i].endswith(f"A {filled[0]}  B {filled[1]}"))
+                    words = [int(x, 16) for x in row.split()[5:]]
+                    if mode != "start":
+                        for bank, count in zip((words[:75], words[75:]), filled):
+                            self.assertEqual(bank, [0x1ffe1ffe] * count + [0xaaaaaaaa] * (75 - count))
+                if mode == "start":
+                    self.assertEqual(lines[-1], "." * 40 + "#" * 70 + "." * 40)
+                    changes = [line.split()[-4:] for line in lines if line.startswith("Changed channels")]
+                    self.assertEqual(changes, [["A", "0", "B", "70"], ["A", "70", "B", "0"],
+                                               ["A", "0", "B", "67"], ["A", "64", "B", "0"]])
+                else:
+                    self.assertEqual(lines[-1], "." * 150)
+
+    def test_independent_rejects_invalid_poll_records(self):
+        path = Path(__file__).with_name("examples") / "independent-start.txt"
+        rows = path.read_text().splitlines()
+        for field, value, error in ((2, "00010001", "poll budget"), (2, "00000000", "timeout"),
+                                    (1, "00020101", "Nonconsecutive"), (1, "00020001", "changed during read"),
+                                    (3, "00000000", "checksum")):
+            fields = rows[1].split()
+            fields[field] = value
+            with (self.subTest(value=value), patch("run.check", return_value=74),
+                  patch("run.command", side_effect=[rows[0], " ".join(fields)]),
+                  patch("sys.stdout", new=StringIO()), self.assertRaisesRegex(RuntimeError, error)):
+                trace_word_map(None, "start")
+
     def test_bezel(self):
         def row(t, addr, peak=0, report=""):
             values = [4100 if addr == "5f80" else 4400] * 150 + [0xaaaa] * 10

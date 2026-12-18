@@ -119,7 +119,7 @@ All six words matched the live measurements in experiments 4 and 5.
 [Our program](firmware/setup.s) restored the original words before the bridge read the log.
 The index at `FF050048` was zero in every sample.
 We have verified independent register writes and readback.
-We have yet to acquire a scan independently.
+This test stopped before triggering a scan.
 
 ## 7. Which write advances the scan index?
 
@@ -307,4 +307,28 @@ The table covers both sets and links to the second.
 The unselected buffer stayed fixed on all 32 transitions.
 Both conflict probes saw changes in all ten lines of each selected buffer.
 [The comparison](REVERSE_ENGINEERING.md#initial-asi-2-write) covers the probe’s own ASI 2 write.
-Starting the scan engine without OEM initialization remains untested.
+
+## 16. Can we acquire scans without the OEM program?
+
+**Yes, with partial coverage.**
+A 384-byte [SPARC program](firmware/independent.s) started the scan engine and captured alternating updates on channels 40–109.
+The bridge was built without a backup and uploaded only the independent counter and the selected probe.
+
+We ran the four variants in both orders on one A4 Lite.
+Each recorded five snapshots after two warm-up intervals.
+The links go to the reverse run.
+
+| Probe | Recorded indices | Words different from fill in A, B | Channels that varied |
+|---|---|---|---|
+| [Idle](examples/independent-idle.txt) | 0, 0, 0, 0, 0 | 0, 0 | None |
+| [Basic](examples/independent-basic.txt) | 3, 0, 1, 2, 3 | 32, 0 | None |
+| [Mask](examples/independent-mask.txt) | 3, 0, 1, 2, 3 | 75, 75 | None |
+| [Start](examples/independent-start.txt) | 3, 0, 1, 2, 3 | 75, 75 | 40–109 |
+
+The first 32 words of A in `basic` and all data words in `mask` held `1FFE1FFE`.
+With [one additional control write](REVERSE_ENGINEERING.md#independent-scan-acquisition), 62–70 channels changed on each of eight transitions.
+Only the buffer selected by the new index changed.
+Channels 0–39 and 110–149 stayed at `1FFE`.
+
+These recordings establish varying raw values after a controller reset.
+They do not establish touch response, physical channel order or startup from a full power loss.

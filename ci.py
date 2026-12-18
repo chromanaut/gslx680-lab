@@ -116,10 +116,27 @@ def check_eviction(out):
         raise SystemExit("Eviction probes must differ only in the load inside the 20-line loop")
 
 
+def check_independent(out):
+    for name in images.INDEPENDENT:
+        check_program(out, name, (out / f"{name}.bin").read_bytes(), 3)
+    # Each comparison replaces one register write with a nop at the same address.
+    for active, control, store in (
+        ("independent", "independent_idle", "cc210000"),        # FF080000
+        ("independent", "independent_mask", "e021204c"),        # FF08004C
+        ("independent_mask", "independent_basic", "ee20e058"),  # FF050058
+    ):
+        code = (out / f"{active}.text").read_bytes()
+        expected = (out / f"{control}.text").read_bytes()
+        instruction = bytes.fromhex(store)
+        if code.count(instruction) != 1 or code.replace(instruction, bytes.fromhex("01000000")) != expected:
+            raise SystemExit(f"Unexpected register write difference between {active} and {control}")
+
+
 def check_programs(out):
     images.build(out, None)
     check_program(out, "counter", (out / "counter.bin").read_bytes(), 1)
     check_program(out, "setup", (out / "setup.bin").read_bytes(), 2)
+    check_independent(out)
     if "#define HAVE_SCAN 0" not in (out / "images.h").read_text().splitlines():
         raise SystemExit("The independent build must disable OEM acquisition")
     # Assemble the diagnostics separately so CI never needs an OEM program.
