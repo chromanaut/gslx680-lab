@@ -12,5 +12,6 @@ __pycache__/
 *.o
 .DS_Store
 
+/independent-touch.html
 /sweeps.html
 /bezel.html

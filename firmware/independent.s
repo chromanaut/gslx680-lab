@@ -1,5 +1,5 @@
 ! Independent page-zero probe. No OEM image, stack, interrupts or ASI stores.
-! Use the scan dimensions and slots from setup.s. Compare five bounded reads.
+! Use the scan dimensions and slots from setup.s. Either log five reads or stream.
 .text
     nop
     nop
@@ -62,7 +62,7 @@ fill:
     bne fill
     st %l6, [%l4 + %l0]
 
-    mov -2, %l1                   ! two warm-up intervals, then five records
+    mov -2, %l1                   ! ignore the first two index changes
     lduh [%g3 + 0x48], %l3
     st %l3, [%g1 + 56]           ! B8 holds the initial index
 .ifdef IDLE
@@ -81,6 +81,24 @@ poll:
     bne poll
     nop
 sampled:
+.ifdef STREAM
+    add %l3, 1, %o0
+    and %o0, 3, %o0
+    cmp %l0, %o0                 ! also rejects a poll timeout (unchanged index)
+    bne stopped
+    mov %l0, %l3
+    addcc %l1, 1, %l1
+    ble wait_index               ! skip the same two warm-up intervals
+    nop
+    add %g7, 1, %o0              ! 47534c36 identifies continuous acquisition
+    st %o0, [%g1 + 48]
+    ba wait_index
+    st %l1, [%g1 + 52]           ! B4 counts observed index changes after warm-up
+stopped:
+    st %g5, [%g4]
+    ba stopped
+    st %g0, [%g1 + 48]           ! invalidate the capture until reset
+.else
     mov %l0, %l3
     addcc %l1, 1, %l1
     ble wait_index
@@ -125,3 +143,4 @@ heartbeat:
     add %l0, 1, %l0
     ba heartbeat
     st %l0, [%g1 + 52]
+.endif

@@ -31,8 +31,8 @@ The sweeps establish the spatial order, not a pixel calibration.
 
 ## Reading the data
 
-Each line contains elapsed seconds, F, buffer address, B4 before and after, GPIO9 at read start and 320 bytes as hexadecimal.
-An optional eight-byte report follows when two reads just before the buffer agreed.
+Each line contains elapsed seconds, a source tag (`F` for OEM or `I` for independent), buffer address, B4 before and after, GPIO9 at read start and 320 bytes as hexadecimal.
+For OEM scans, an optional eight-byte report follows when two reads just before the buffer agreed.
 A missing field means unknown contact state.
 A zero count means no reported contact.
 
@@ -356,4 +356,26 @@ The sixteenth write added no coverage in these runs.
 Positions 145–149 remain unidentified.
 
 The [earlier sweeps](#2-oem-acquisition) placed the screen at 0–139 and the bottom-center sensor at 140 under OEM firmware.
-We still need to test touch response and physical order with the independent program.
+[Experiment 18](#18-do-independent-scans-follow-a-finger) tests touch response and physical order with the independent program.
+
+## 18. Do independent scans follow a finger?
+
+**Yes.** On one A4 Lite, both swipes followed the [channel order measured with OEM firmware](#2-oem-acquisition).
+We built the bridge without an OEM backup and ran the [continuous scan program](REVERSE_ENGINEERING.md#continuous-independent-acquisition) in RAM.
+
+The [90-second recording](examples/independent-touch.log.gz) contains 1,189 alternating buffer reads.
+The viewer found eight peaks using the same baseline and threshold as the OEM recordings.
+Both buffers picked up each gesture.
+
+| Gesture | Observation |
+|---|---|
+| Center, then clockwise from top left | The five holds peaked on channels 67, 135, 134, 4 and 5, respectively. |
+| Left to right, 33–37 s | The strongest channel visited column offsets 0, 5, 1, 6, 2, 7, 3, 8, 4, 9 in order. |
+| Top to bottom, 38–42 s | The strongest channel moved through every row from 13 to 0, then reached 140. |
+| Bottom-center bezel, 45–47 s | Channel 140 peaked at 918 counts above baseline. |
+
+Gesture peaks ranged from 648 to 918 counts above baseline.
+The largest increase in a separate [ten-second idle recording](examples/independent-idle.log.gz) was 34 counts across 128 reads.
+
+B4 advanced about 54 times per second. Each host read spanned two or three index changes, so a single heatmap can mix scans.
+This confirms raw touch response along the tested paths. Pixel calibration and contact reporting remain open.

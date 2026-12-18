@@ -147,15 +147,24 @@ static bool status(void) {
 }
 
 // Both reads must agree before logging an OEM report. Its timestamp precedes the slow matrix read.
-static bool frame(unsigned address) {
+static bool frame(unsigned address, bool independent) {
   uint8_t data[320], report[8], check[8];
   uint32_t before, after;
   int irq = gpio_get_level(9);
-  bool stable = read_reg(0x80, report, sizeof report) && read_reg(0x80, check, sizeof check) &&
-                !memcmp(report, check, sizeof report);
+  bool stable = !independent && read_reg(0x80, report, sizeof report) &&
+                read_reg(0x80, check, sizeof check) && !memcmp(report, check, sizeof report);
   if (!read_reg(0xb4, &before, 4) || !memory(address, data, sizeof data) || !read_reg(0xb4, &after, 4)) return false;
+  if (independent) {
+    uint32_t signature;
+    if (!read_reg(0xb0, &signature, sizeof signature)) return false;
+    if (signature != 0x47534c36 || before == after) {
+      strcpy(error, "ERROR independent scan stopped");
+      return false;
+    }
+  }
   char line[710];
-  int pos = snprintf(line, sizeof line, "F %04x %08lx %08lx %d ", address, before, after, irq);
+  int pos = snprintf(line, sizeof line, "%c %04x %08lx %08lx %d ", independent ? 'I' : 'F',
+                     address, before, after, irq);
   const char hex[] = "0123456789abcdef";
   for (unsigned i = 0; i < sizeof data; ++i) {
     line[pos++] = hex[data[i] >> 4];
@@ -353,6 +362,7 @@ void app_main(void) {
       case '~':
       case '@':
       case '9':
+      case '!':
       case 'U': {
         // Only replace the independent counter. Start each diagnostic once.
         uint32_t signature;
@@ -360,7 +370,10 @@ void app_main(void) {
         row = 16;
         tag = 0;
         if (!halt()) break;
-        if (cmd == 'U') {
+        if (cmd == '!') {
+          // The signature follows three scan intervals (about 56 ms on the Lite).
+          ok = upload(independent_touch, sizeof independent_touch) && set(0xe0, 0, 100);
+        } else if (cmd == 'U') {
           ok = upload(setup, sizeof setup) && set(0xe0, 0, 50);
         } else {
           ok = upload_independent(cmd) && set(0xe0, 0, 50) &&
@@ -368,7 +381,7 @@ void app_main(void) {
         }
         ok = ok && status();
         if (ok) {
-          row = 0;
+          if (cmd != '!') row = 0;
           tag = cmd;
         }
         break;
@@ -455,7 +468,7 @@ void app_main(void) {
         break;
       case 'A':
       case 'B':
-        ok = scanning && frame(cmd == 'A' ? 0x5f80 : 0x60c0);
+        ok = (scanning || tag == '!') && frame(cmd == 'A' ? 0x5f80 : 0x60c0, tag == '!');
         break;
       default:
         continue;
