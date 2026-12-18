@@ -42,6 +42,8 @@ python3 drift.py examples/drift-idle.log.gz
 python3 drift.py examples/drift-touch.log.gz --around 554
 python3 drift.py examples/a4-bezel-idle.log.gz
 python3 drift.py examples/a4-bezel-touch.log.gz --contacts
+python3 drift.py examples/a4-independent-bezel-idle.log.gz
+python3 drift.py examples/a4-independent-bezel-touch.log.gz --contacts
 python3 boot.py examples/boot.log.gz
 python3 held.py examples/held-idle.log.gz
 python3 held.py examples/held-touch.log.gz
@@ -891,3 +893,31 @@ Each contact line covers consecutive non-clear scans. A switch is a change of re
 that interval. The overlap count includes scans where both signals reached 180, even if a single
 finger caused both. Use `--around SCAN` to inspect individual channels. [Our results](FINDINGS.md#33-does-home-use-the-same-channel-on-the-a4-and-lite)
 compare both models and show why a switch does not establish a second touch.
+
+### 34. Report Home and the screen independently
+
+Use the counter build without a backup on the non-Lite A4. Keep the reader untouched for the
+idle run. Start the second command with both regions clear and wait for **Recording**.
+
+```sh
+python run.py a4 captures/a4-independent-bezel-idle.log --bezel 15
+python run.py a4 captures/a4-independent-bezel-touch.log --bezel 64
+python3 drift.py captures/a4-independent-bezel-touch.log --contacts
+```
+
+1. Tap Home twice, then tap the glass just above Home twice. Leave gaps between taps.
+2. Slide from center down to Home and lift. Slide from Home up to center and lift.
+3. Hold Home, add a finger at screen center, then lift the screen finger first. Release Home.
+4. Hold the center, add a finger on Home, then lift Home first. Release the center.
+
+Look for zero idle reports and one region per tap. During each combined hold, the first region
+should stay active throughout. The second should appear once and disappear once. Both counts
+include simultaneous scans. Use `--around SCAN` to see the point and bezel flag together.
+
+For contacts with overlap, **winner changes** counts how often the stronger region changed
+(bezel wins ties). **Region changes** counts changes to the set of regions at or above 180.
+Both exclude the initial press and final release. You can compare these counts on the recordings
+from experiments 33 and 34. Only the [new format](REVERSE_ENGINEERING.md#independent-bezel-report)
+preserves a screen point when the bezel wins.
+[The A4 results](FINDINGS.md#34-can-the-controller-report-home-and-a-screen-point-together)
+include both orders of contact and both slide directions.

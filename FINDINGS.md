@@ -772,3 +772,31 @@ screen and bezel **68 times** during the hold, with 157 bezel and 102 screen rep
 This gives us a test for reporting Home independently of the screen. A reader acting on each change
 of winner could create spurious presses. A transition at the bottom row also needs to be distinguished
 from a separate finger at the center. Detecting two fingers on the glass remains untested.
+
+## 34. Can the controller report Home and a screen point together?
+
+Yes. The [fixed-baseline probe](firmware/bezel.s) on the non-Lite A4 kept the first contact
+throughout both holds. The second appeared once and cleared once in each case. It uses one
+[flag in the point word](REVERSE_ENGINEERING.md#independent-bezel-report) for channel 140.
+The released five-scan recovery program is unchanged.
+
+The [idle run](examples/a4-independent-bezel-idle.log.gz) had zero reports in 896 scans.
+The [gesture run](examples/a4-independent-bezel-touch.log.gz) covered 3,584 scans. Both Home
+taps stayed on the bezel and both bottom-row taps stayed on the screen.
+
+| Gesture | Scans with both active | Screen position during overlap (across, down) |
+|---|---|---|
+| Slide down to Home | 1,247–1,257 (11) | 341–353, 864 |
+| Slide up from Home | 1,528–1,532 (5) | 332–342, 864 |
+| Hold Home, add center, lift center | 2,219–2,414 (196) | 284–303, 440–447 |
+| Hold center, add Home, lift Home | 3,125–3,265 (141) | 340–344, 438–440 |
+
+Home stayed active for 713 scans in the first hold. Applying the old strongest-signal rule to
+these same samples would have hidden the screen finger for all 196 scans of overlap. In the
+reverse order the point stayed present for 640 scans. The old rule would have dropped it for
+138 of the 141 overlapping scans. In experiment 33 the older report switched regions 68 times
+during one hold. Replaying its thresholds shows just two changes to the active regions.
+
+Both single-finger slides also raised the flag alongside a point. In all 16 such scans the point
+was at the bottom of the grid. A reader still needs to distinguish crossing that boundary from
+a separate Home press. We have yet to test two contacts on the glass or this format with lift recovery.

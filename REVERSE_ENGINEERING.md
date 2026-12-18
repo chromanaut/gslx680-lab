@@ -579,6 +579,25 @@ between peaks, masks and reports. A crossing starts when a channel reaches 180 a
 The first sample in a selected interval counts if already above threshold. The index alone cannot reveal a whole missed
 cycle of four changes. The reader timestamps apply to block observations. Individual scans carry no timestamp.
 
+### Independent bezel report
+
+Command `J` starts the [1,300-byte diagnostic](firmware/bezel.s) with signature `47534C3E`.
+It uses the same blocks and fixed baseline as `+`. The log header begins with `bezel`.
+Only this format assigns bit 31 of the point at register `84` to channel 140 reaching 180.
+Channels 0–139 alone select the screen peak. The other 31 bits hold the usual screen coordinate,
+or zero when the screen peak is below 180. The scan number at `80` and IRQ decision stay the same.
+
+| Point word | Meaning |
+|---|---|
+| `00000000` | Clear |
+| `80000000` | Bezel alone |
+| `014001C0` | Screen at (320, 448) |
+| `814001C0` | Same screen point with bezel active |
+
+Replay checks each region against its peak and mask, then checks that the screen point lies within
+one grid pitch of the peak on each axis. The block omits individual weights, so replay cannot verify
+the exact centroid. Neither the flag nor the coordinate establishes how many fingers touched the reader.
+
 ## Timing controller startup
 
 Each `*` request runs one trial in the [RAM bridge](bridge/main/probe.c) with the same 100 kHz bus and reset sequence.

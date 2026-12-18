@@ -188,11 +188,12 @@ def capture_wake(port, log, mode, device, devices):
     print(wake.summarize(mode, trials))
 
 
-def capture_drift(port, log, seconds):
+def capture_drift(port, log, seconds, *, separate=False):
     print("Keep the panel clear while collecting the baseline.", flush=True)
-    start = check(port, "+", "47534c38")
-    print("drift", start, file=log, flush=True)
-    run = drift.Run(start)
+    signature = "47534c3e" if separate else "47534c38"
+    start = check(port, "J" if separate else "+", signature)
+    print("bezel" if separate else "drift", start, file=log, flush=True)
+    run = drift.Run(start, separate=separate)
     print("Recording. For idle tests leave the panel untouched.", flush=True)
     try:
         while run.span < seconds * 1_000_000:
@@ -201,7 +202,7 @@ def capture_drift(port, log, seconds):
             frames = run.add(reply)
             if run.blocks % 50 == 0 or any(f.mask for f in frames):
                 print(run.summary(), flush=True)
-        final = check(port, "S", "47534c38")
+        final = check(port, "S", signature)
         run.finish(final)
     except (RuntimeError, ValueError) as exc:
         print("error", exc, file=log, flush=True)
@@ -599,6 +600,7 @@ def run():
     mode.add_argument("--wake", choices=wake.COMMANDS, help="read the first report after light sleep")
     mode.add_argument("--reader", choices=("idle", "touch", "missing"), help="read on rising edges with release recovery")
     mode.add_argument("--irq", choices=irq.COMMANDS, help="record GPIO9 edges alongside eight-byte reports")
+    mode.add_argument("--bezel", type=int, metavar="SECONDS", help="log independent bezel and screen signals")
     mode.add_argument("--drift", type=int, metavar="SECONDS", help="track every scan against a fixed baseline")
     mode.add_argument("--compact", type=int, metavar="SECONDS", help="time the eight-byte coordinate report")
     mode.add_argument("--coordinates", type=int, metavar="SECONDS", help="verify on-controller coordinates")
@@ -628,7 +630,7 @@ def run():
     diagnostic = (args.held_start or args.boot or args.setup or args.live or args.registers or args.startup or args.visibility
                   or args.freshness or args.word_map or args.counter_read or args.line_sweep or args.period_sweep
                   or args.eviction or args.independent)
-    durations = (args.touch, args.coordinates, args.compact, args.drift)
+    durations = (args.touch, args.coordinates, args.compact, args.drift, args.bezel)
     streaming = args.wake is not None or any(n is not None for n in durations)
     if args.seconds is not None and (diagnostic or args.handoff or streaming):
         parser.error("--seconds only applies to OEM scans, --irq and --reader")
@@ -670,9 +672,9 @@ def run():
                 with args.log.open("x") as log:
                     capture_irq(port, log, args.irq, args.seconds)
                 print(irq.summarize(*irq.load(args.log)))
-            elif args.drift is not None:
+            elif args.drift is not None or args.bezel is not None:
                 with args.log.open("x") as log:
-                    capture_drift(port, log, args.drift)
+                    capture_drift(port, log, args.drift or args.bezel, separate=args.bezel is not None)
             elif args.compact is not None:
                 with args.log.open("x") as log:
                     capture_compact(port, log, args.compact)

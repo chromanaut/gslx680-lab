@@ -18,7 +18,7 @@ def pack(words):
     return struct.pack("<796I", *words).hex()
 
 
-def block(end, updates=None):
+def block(end, updates=None, *, separate=False):
     """Synthetic scan samples, keyed by scan and raw channel."""
     words = [end, 0] + [0] * 282
     for scan in range(end - 63, end + 1):
@@ -35,7 +35,10 @@ def block(end, updates=None):
             if i < 140 and value > peak:
                 peak, channel = value, i
         bezel = samples.get(140, 0)
-        point = 0 if not mask else (0xffffffff if bezel >= peak else 0x014001c0)
+        if separate:
+            point = (0x80000000 if bezel >= 180 else 0) | (0x014001c0 if peak >= 180 else 0)
+        else:
+            point = 0 if not mask else (0xffffffff if bezel >= peak else 0x014001c0)
         words.extend([point, (channel << 16) + peak, ((bezel & 65535) << 16) + index])
         words.extend((mask >> i) & 0xffffffff for i in range(0, 141, 32))
     return f"/ {end * 18500} {end} {pack(words)}"
@@ -47,7 +50,8 @@ class DriftTests(unittest.TestCase):
         frames = run.add(block(128, {65: {0: 179, 140: -20}, 66: {0: 180, 140: 180},
                                      67: {0: 181}, 127: {31: 180, 32: 181, 139: 200}}))
         self.assertEqual(frames[0].bezel, -20)
-        self.assertEqual(frames[1].point, "bezel")
+        self.assertIsNone(frames[1].point)
+        self.assertTrue(frames[1].home)
         self.assertEqual(run.maximum[0][0], 181)
         self.assertEqual(run.maximum[1][0], 180)
         self.assertEqual(run.maximum[0][140], 0)
@@ -60,6 +64,35 @@ class DriftTests(unittest.TestCase):
         self.assertEqual(run.first_crossing, [67, 66])
         self.assertEqual(list(drift.bits(frames[-2].mask)), [31, 32, 139])
         run.finish(220)
+
+    def test_independent_reports(self):
+        samples = {65: {140: 180}, 66: {140: 500, 72: 180}, 67: {140: 180, 72: 180},
+                   68: {140: 180, 72: 500}, 69: {140: 179, 72: 180}}
+        run = drift.Run(86, separate=True)
+        frames = run.add(block(128, samples, separate=True))
+        self.assertEqual([f.kind for f in frames[:6]], ["bezel", "both", "both", "both", "screen", "clear"])
+        self.assertEqual([f.point for f in frames[:6]], [None] + [(320, 448)] * 4 + [None])
+        self.assertEqual((run.screen, run.bezel, run.both), (4, 4, 3))
+
+    def test_independent_report_must_agree_with_both_signals(self):
+        record = block(128, {65: {140: 180, 72: 300}}, separate=True)
+        prefix, body = record.rsplit(" ", 1)
+        for wrong in (0, 0x80000000, 0x014001c0, 0xffffffff, 0x80010001, 0x80200020):
+            words = list(struct.unpack("<796I", bytes.fromhex(body)))
+            words[284] = wrong
+            with self.subTest(wrong=wrong), self.assertRaises(ValueError):
+                drift.decode(prefix + " " + pack(words), 128, separate=True)
+        with self.assertRaises(ValueError):
+            drift.decode(record, 128)
+
+    def test_independent_capture(self):
+        log = StringIO()
+        replies = [block(n, separate=True) for n in range(128, 513, 64)]
+        with (patch("run.check", side_effect=[86, 545]) as check,
+              patch("run.command", side_effect=replies), redirect_stdout(StringIO())):
+            capture_drift(None, log, 6, separate=True)
+        self.assertEqual([c.args[1:] for c in check.call_args_list], [("J", "47534c3e"), ("S", "47534c3e")])
+        self.assertEqual(log.getvalue().splitlines(), ["bezel 86", *replies, "end 545"])
 
     def test_corruption(self):
         record = block(128)
@@ -131,7 +164,26 @@ class DriftTests(unittest.TestCase):
         self.assertIn("811–982  bezel to bezel, 0 switches, 0 screen, 172 bezel, overlap 0", rows[3])
         self.assertIn("1908–2059  screen to bezel, 1 switch, 118 screen, 34 bezel, overlap 11", rows[7])
         self.assertIn("2362–2515  bezel to screen, 1 switch, 108 screen, 46 bezel, overlap 4", rows[8])
+        self.assertIn("winner changes 68, region changes 2", rows[9])
         self.assertIn("2799–3471  bezel to bezel, 68 switches, 102 screen, 571 bezel, overlap 259", rows[9])
+
+    def test_a4_independent_bezel(self):
+        idle = drift.replay(EXAMPLES / "a4-independent-bezel-idle.log.gz")
+        self.assertEqual((idle.blocks, idle.screen, idle.bezel), (14, 0, 0))
+        path = EXAMPLES / "a4-independent-bezel-touch.log.gz"
+        with redirect_stdout(StringIO()) as out:
+            run = drift.replay(path, contacts=True)
+        self.assertEqual((run.blocks, run.screen, run.bezel, run.both), (56, 1041, 938, 353))
+        rows = out.getvalue().splitlines()
+        self.assertEqual(len(rows), 8)
+        self.assertIn("screen to bezel, 2 switches, 117 screen, 32 bezel, overlap 11", rows[4])
+        self.assertIn("bezel to screen, 2 switches, 65 screen, 27 bezel, overlap 5", rows[5])
+        self.assertIn("bezel to bezel, 2 switches, 196 screen, 713 bezel, overlap 196", rows[6])
+        self.assertIn("winner changes 0, region changes 2", rows[6])
+        self.assertIn("screen to screen, 2 switches, 640 screen, 141 bezel, overlap 141", rows[7])
+        with redirect_stdout(StringIO()) as trace:
+            drift.replay(path, around=2219)
+        self.assertIn("report (293, 445) + bezel", trace.getvalue())
 
     def test_idle_recording(self):
         run = drift.replay(EXAMPLES / "drift-idle.log.gz")
