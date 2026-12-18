@@ -1,4 +1,4 @@
-! All three variants issue the first ASI 2 store and perform 20 loads per pass.
+! All variants perform 20 loads per pass. Keep the branch delay slot in both pairs.
 .set COUNTER_TEST, 1
 .set EVICTION, 1
 
@@ -15,7 +15,11 @@ poll:
     ble wait_index                ! allow both buffers to fill
     cmp %l1, 1
     be,a read_buffers
+.ifdef SKIP_INITIAL
+    nop
+.else
     sta %l7, [%g0] 2              ! first recorded transition only
+.endif
     mov -1, %o7                   ! counter sentinel for subsequent rows
 .ifdef REPEAT_STORE
     sta %l7, [%g0] 2

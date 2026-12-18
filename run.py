@@ -170,7 +170,7 @@ def scan_index(marker, frame, number, last_index, *, sampled=True):
 
 DATA_WORDS = 75
 COUNTER_READS = {"frame": "1", "skip": "2", "shift": "3"}
-EVICTION = {"control": "4", "lines": "5", "repeat": "6"}
+EVICTION = {"control": "4", "lines": "5", "repeat": "6", "fixed-only": "7", "lines-only": "8"}
 
 
 def read_word_map(port, op):
@@ -189,6 +189,9 @@ def read_word_map(port, op):
         buffers = words[4:4 + DATA_WORDS], words[4 + DATA_WORDS:]
         if tuple(sum(bank) & 0xffffffff for bank in buffers) != (sum_a, sum_b):
             raise RuntimeError("Word map checksum mismatch")
+        if number == 1 and op in EVICTION.values():
+            a, b = [sum(word != 0xaaaaaaaa for word in bank) for bank in buffers]
+            print(f"First record, words different from AAAAAAAA (out of {DATA_WORDS})  A {a}  B {b}")
         if previous is not None:
             # Keep the changed bits so we can distinguish both channels in each word.
             maps = [{i: a ^ b for i, (a, b) in enumerate(zip(old, new)) if a != b}
@@ -346,7 +349,7 @@ def run():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--seconds", type=int, default=90, help="duration of an OEM scan capture")
     mode.add_argument("--eviction", choices=EVICTION,
-                      help="compare fixed loads, one load per predicted line and repeated ASI 2 writes")
+                      help="compare fixed and conflicting reads with ASI 2 writes or without them (-only)")
     mode.add_argument("--period-sweep", choices=["forward", "reverse"],
                       help="test reads from 0x0000 through 0x0f00 in 256-byte steps")
     mode.add_argument("--line-sweep", choices=["forward", "reverse"],

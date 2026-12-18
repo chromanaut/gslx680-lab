@@ -36,7 +36,7 @@ CI runs after publication, so keep backups outside the repository.
 Start with the counter test.
 It runs a tiny program on the touch controller without a firmware backup.
 You can also run [experiment 6](#6-set-and-restore-scan-registers) with the same build.
-Experiments 2–5 and 7–14 need a local backup of the original A4 or A4 Lite firmware (V1.1.7).
+Experiments 2–5 and 7–15 need a local backup of the original A4 or A4 Lite firmware (V1.1.7).
 
 > **Keep USB connected and skip the flash commands printed by ESP-IDF.**
 > `run.py` pauses normal operation, runs the experiment in RAM and resets the reader when it finishes.
@@ -371,3 +371,23 @@ The `repeat` run uses the same address as `control` and repeats the ASI 2 write 
 Check **Changed channels (0-140)** for the buffer named on the **Index** line.
 [On our Lite](FINDINGS.md#14-can-ordinary-reads-replace-repeated-asi-2-writes), the count was zero with `control` and 141 with both `lines` and `repeat`.
 The last cache line contains only channels beyond that range, so you may see 141 changed channels even when only nine lines show changes.
+
+### 15. Test whether the first ASI 2 write is needed
+
+Build with your local backup as in experiment 2.
+Keep the screen clear for each run.
+
+```sh
+python run.py a4lite captures/initial-fixed-only.txt --eviction fixed-only
+python run.py a4lite captures/initial-lines-only.txt --eviction lines-only
+python run.py a4lite captures/initial-lines.txt --eviction lines
+python run.py a4lite captures/initial-control.txt --eviction control
+```
+
+The two `-only` probes skip the initial ASI 2 write.
+Compare `lines-only` with `lines` for the 20 predicted conflicts, then `fixed-only` with `control` for 20 reads of the same address.
+
+**First record** counts words that differ from the startup fill in each buffer.
+**Changed channels (0-140)** shows whether the mapped channels keep updating.
+[On our Lite](FINDINGS.md#15-does-the-probe-need-the-first-asi-2-write), all four probes saw 75 words per buffer on the first check.
+Only the two probes reading predicted conflicts saw subsequent changes.

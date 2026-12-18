@@ -426,7 +426,8 @@ class ProbeTests(unittest.TestCase):
                   patch("run.command", side_effect=records), patch("sys.stdout", new=StringIO()) as output):
                 self.assertEqual(trace_word_map(None, mode), records)
                 self.assertEqual([c.args[1] for c in check.call_args_list], [op, "S"])
-                lines = output.getvalue().splitlines()[1:]
+                first, _, *lines = output.getvalue().splitlines()
+                self.assertTrue(first.endswith("A 75  B 75"))
                 self.assertEqual(len(lines), 20)
                 for step, selected in enumerate("BABA"):
                     index, a, b, blocks, channels = lines[5*step:5*step + 5]
@@ -441,6 +442,36 @@ class ProbeTests(unittest.TestCase):
                     self.assertTrue(blocks.endswith(f"A {expected[0]}  B {expected[1]}"))
                     expected[active] = 141 if count else 0
                     self.assertTrue(channels.endswith(f"A {expected[0]}  B {expected[1]}"))
+
+    def test_initial_store_recordings(self):
+        for mode, op in (("control", "4"), ("lines", "5"), ("fixed-only", "7"), ("lines-only", "8")):
+            path = Path(__file__).with_name("examples") / f"initial-{mode}.txt"
+            records = path.read_text().splitlines()
+            with (self.subTest(mode=mode), patch("run.check", side_effect=[74, 290]) as check,
+                  patch("run.command", side_effect=records), patch("sys.stdout", new=StringIO()) as output):
+                self.assertEqual(trace_word_map(None, mode), records)
+                self.assertEqual([c.args[1] for c in check.call_args_list], [op, "S"])
+                lines = output.getvalue().splitlines()
+                self.assertTrue(lines[0].endswith("A 75  B 75"))
+                channels = [line.split()[-4:] for line in lines if line.startswith("Changed channels")]
+                if mode in ("lines", "lines-only"):
+                    expected = [["A", "0", "B", "141"], ["A", "141", "B", "0"]] * 2
+                else:
+                    expected = [["A", "0", "B", "0"]] * 4
+                self.assertEqual(channels, expected)
+
+    def test_initial_fill_counts(self):
+        path = Path(__file__).with_name("examples") / "initial-fixed-only.txt"
+        records = path.read_text().splitlines()
+        fields = records[0].split()
+        # Simulate one word still holding the startup fill, with a matching sum.
+        fields[3] = f"{(int(fields[3], 16) - int(fields[5], 16) + 0xaaaaaaaa) & 0xffffffff:08x}"
+        fields[5] = "aaaaaaaa"
+        records[0] = " ".join(fields)
+        with (patch("run.check", side_effect=[74, 290]), patch("run.command", side_effect=records),
+              patch("sys.stdout", new=StringIO()) as output):
+            trace_word_map(None, "fixed-only")
+            self.assertTrue(output.getvalue().splitlines()[0].endswith("A 74  B 75"))
 
     def test_bezel(self):
         def row(t, addr, peak=0, report=""):

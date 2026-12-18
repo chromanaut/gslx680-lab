@@ -286,4 +286,25 @@ On two A updates with predicted conflicts, words 72–74 in the last line stayed
 Equal values alone cannot tell us whether that line was stale.
 
 [The probes](REVERSE_ENGINEERING.md#buffer-eviction) still use OEM startup and one initial ASI 2 write.
-Whether the first write is necessary remains open.
+
+## 15. Does the probe need the first ASI 2 write?
+
+**No. After OEM initialization, ordinary conflict reads alone exposed changes in all 141 mapped channels on every selected update.**
+The fixed-address controls saw the initial data and then stayed fixed, with or without the write.
+
+We ran all four variants twice, reversing the order for the second set.
+Each run recorded five scans, starting at index 3.
+All 75 data words in each buffer differed from the startup fill in the first record of every run.
+The table covers both sets and links to the second.
+
+| Reads per pass | Probe ASI 2 writes | Changed words per selected update | Updates with all 141 mapped channels changed |
+|---|---:|---:|---:|
+| [20 predicted conflicts](examples/initial-lines-only.txt) | 0 | 73–74 | 8/8 |
+| [20 predicted conflicts](examples/initial-lines.txt) | 1 | 72–74 | 8/8 |
+| [Same address 20 times](examples/initial-fixed-only.txt) | 0 | 0 | 0/8 |
+| [Same address 20 times](examples/initial-control.txt) | 1 | 0 | 0/8 |
+
+The unselected buffer stayed fixed on all 32 transitions.
+Both conflict probes saw changes in all ten lines of each selected buffer.
+[The comparison](REVERSE_ENGINEERING.md#initial-asi-2-write) covers the probe’s own ASI 2 write.
+Starting the scan engine without OEM initialization remains untested.

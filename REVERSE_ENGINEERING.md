@@ -333,6 +333,24 @@ The line count uses all 75 data words, including the three in the final line.
 **Inferred.** The address-dependent changes support eviction of cached scan data by ordinary loads.
 The test does not establish the exact ASI 2 operation or whether every sample is current.
 
+## Initial ASI 2 write
+
+**Measured.** The [fixed-address](firmware/eviction_fixed_only.s) and [conflict-read](firmware/eviction_lines_only.s) probes use tags `7` and `8` respectively.
+Each replaces the single `sta` in its [experiment 14](#buffer-eviction) counterpart (tags `4` and `5`) with a no-op in the same branch delay slot.
+CI compares the assembled pairs instruction by instruction.
+The firmware still runs OEM startup up to the hook at `1BCC`.
+OEM processing resumed after all eight captures.
+
+[The first record](FINDINGS.md#15-does-the-probe-need-the-first-asi-2-write) differs from [experiment 8](#buffer-visibility) in when the probe first reads the buffers.
+Experiment 8 read the startup fill before starting scans.
+Here the probe starts scanning, skips two index changes and first reads both buffers on the third change.
+The runner counts words different from `AAAAAAAA` in that record and compares subsequent records with their immediate predecessors.
+
+**Inferred.** The earlier reads in experiment 8 could have cached the startup fill.
+The fixed-address control in this experiment could instead have cached the first scan data it read.
+That would explain why it saw data initially but no later updates.
+The comparison does not isolate any ASI 2 operations in the OEM startup path.
+
 ## Sources
 
 - Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.
