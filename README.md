@@ -36,7 +36,7 @@ CI runs after publication, so keep backups outside the repository.
 Start with the counter test.
 It runs a tiny program on the touch controller without a firmware backup.
 You can also run [experiment 6](#6-set-and-restore-scan-registers) with the same build.
-Experiments 2–5 and 7–10 need a local backup of the original A4 or A4 Lite firmware (V1.1.7).
+Experiments 2–5 and 7–11 need a local backup of the original A4 or A4 Lite firmware (V1.1.7).
 
 > **Keep USB connected and skip the flash commands printed by ESP-IDF.**
 > `run.py` pauses normal operation, runs the experiment in RAM and resets the reader when it finishes.
@@ -296,3 +296,21 @@ A `#` marks a change and a `.` marks an equal value.
 
 With `once`, [our Lite](FINDINGS.md#10-which-words-change) showed a block of eight changes in B.
 With `each`, changes span nearly the whole selected buffer.
+
+### 11. Test whether reading the counter changes the result
+
+Use the build from experiment 10 or rebuild with your local backup.
+Leave the screen clear for all three runs.
+
+```sh
+python run.py a4lite captures/counter-frame.txt --counter-read frame
+python run.py a4lite captures/counter-skip.txt --counter-read skip
+python run.py a4lite captures/counter-shift.txt --counter-read shift
+```
+
+All three runs write through ASI 2 once.
+Before each pass through the buffers, `frame` reads the frame counter at `0x0500`.
+The `skip` run omits that read and `shift` reads `0x0520` instead.
+
+Compare the two **B** lines where the index selects B in each run.
+[On our Lite](FINDINGS.md#11-does-reading-the-counter-change-the-result), the eight `#` marks disappeared with `skip` and moved eight places to the right with `shift`.

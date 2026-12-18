@@ -46,7 +46,7 @@ def check_program(out, name, packed, pages):
     if len(packed) != 129 * pages or packed[::129] != bytes(range(pages)):
         raise SystemExit(f"Unexpected {name} page count or order")
     if name in ("live", "registers", "startup", "visibility", "visibility_nop", "freshness", "freshness_once",
-                "word_map", "word_map_once"):
+                "word_map", "word_map_once", "counter_read", "counter_skip", "counter_shift"):
         if len(code) > 128 * pages - 4:
             raise SystemExit("A live routine must reserve its last word for the byte count")
     elif not code.startswith(bytes.fromhex("01000000")):
@@ -75,6 +75,23 @@ def check_store_pair(out, name, control, stores):
         raise SystemExit(f"{name} and {control} must differ only at the last ASI 2 store")
 
 
+def check_counter_reads(out):
+    """Change only the load immediately before the buffer walk."""
+    programs = {}
+    for name in ("counter_read", "counter_skip", "counter_shift"):
+        check_program(out, name, images.assemble(out, name), 2)
+        code = (out / f"{name}.text").read_bytes()
+        programs[name] = [code[i:i+4].hex() for i in range(0, len(code), 4)]
+    reference = programs["counter_read"]
+    # One ASI 2 store, a pre-scan load into %o7 and two loads into %o4 (loop and end).
+    if reference.count("eea00040") != 1 or reference.count("de002500") != 1 or reference.count("d8002500") != 2:
+        raise SystemExit("Unexpected ASI 2 store or counter reads")
+    i = reference.index("d8002500")
+    for name, instruction in (("counter_skip", "01000000"), ("counter_shift", "d8002520")):
+        if programs[name] != reference[:i] + [instruction] + reference[i+1:]:
+            raise SystemExit(f"{name} must change only the in-loop counter read")
+
+
 def check_programs(out):
     images.build(out, None)
     check_program(out, "counter", (out / "counter.bin").read_bytes(), 1)
@@ -86,6 +103,7 @@ def check_programs(out):
     check_store_pair(out, "visibility", "visibility_nop", 1)
     check_store_pair(out, "freshness", "freshness_once", 2)
     check_store_pair(out, "word_map", "word_map_once", 2)
+    check_counter_reads(out)
     check_program(out, "monitor", images.assemble(out, "monitor"), 2)
     for name in ("live", "registers", "restart"):
         check_program(out, name, images.assemble(out, name), 1)

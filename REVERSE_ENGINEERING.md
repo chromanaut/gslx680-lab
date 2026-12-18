@@ -249,8 +249,31 @@ OEM processing resumed after all four captures.
 **Hypothesis.** [The eight changing words](FINDINGS.md#10-which-words-change) start at `60C0 + 16 × 4 = 6100` and span 32 bytes.
 The frame counter at `0500` and this block share the same low ten address bits.
 Reading the counter before each scan buffer pass might evict that block from cache.
-To test this, move the counter checks outside the five-record loop and see if those eight changes disappear.
 The measurements alone establish neither the cache geometry nor the effect of the counter read.
+
+## Counter read test
+
+**Measured.** Three variants of the [word map loop](firmware/freshness.s) issue a single ASI 2 store on the first recorded transition.
+To fit the two-page limit, all three omit experiment 10’s two preliminary first-word loads.
+The sum loop still reads all 75 data words from each buffer.
+CI checks that the assembled programs differ at exactly one instruction immediately before that loop.
+
+| Log tag | Instruction | Effect |
+|---|---|---|
+| [`1`](firmware/counter_read.s) | `ld [0x500], %o4` | Read the frame counter |
+| [`2`](firmware/counter_skip.s) | `nop` | Skip the read |
+| [`3`](firmware/counter_shift.s) | `ld [0x520], %o4` | Read 32 bytes farther along |
+
+The next instruction overwrites `%o4`, so the loaded value never enters the sums or the log.
+Word 2 of the first and last records holds separate counter readings taken before starting the scan engine and after the fifth pass.
+The three middle records carry `FFFFFFFF` in that field.
+The runner checks both endpoint readings for zero and verifies the three markers.
+OEM processing resumed after all six runs.
+
+**Inferred.** [The recurring changes](FINDINGS.md#11-does-reading-the-counter-change-the-result) started at `6100` for a read at `0500` and at `6120` for a read at `0520`.
+Both pairs are `5C00` bytes apart.
+A load could evict a 32-byte cache line containing older B samples and force the next buffer read to fetch new data.
+These results leave the cache size, associativity and exact ASI 2 operation open.
 
 ## Sources
 

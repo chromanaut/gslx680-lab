@@ -153,20 +153,25 @@ def trace_visibility(port, mode):
     return rows
 
 
-def scan_index(marker, frame, number, last_index):
+def scan_index(marker, frame, number, last_index, *, sampled=True):
     index, end = (marker >> 8) & 255, marker & 255
     if marker >> 16 != number or index > 3 or end != index:
         raise RuntimeError("Invalid record or scan index changed during read")
-    if frame:
+    if sampled and frame:
         raise RuntimeError("OEM frame counter active during masked capture")
+    if not sampled and frame != 0xffffffff:
+        raise RuntimeError("Missing sentinel for unsampled frame counter")
     if last_index is not None and index != (last_index + 1) % 4:
         raise RuntimeError("Nonconsecutive scan indices")
     return index
 
 
+COUNTER_READS = {"frame": "1", "skip": "2", "shift": "3"}
+
+
 def trace_word_map(port, mode):
     """Compare each word to the same buffer on the preceding scan."""
-    op = {"once": "Y", "each": "Z"}[mode]
+    op = {"once": "Y", "each": "Z", **COUNTER_READS}[mode]
     before = check(port, op, "5a5a5a5a")
     rows = []
     previous = None
@@ -176,7 +181,9 @@ def trace_word_map(port, mode):
     for number in range(1, 6):
         reply, words = trace_record(port, op, 4 + 2 * width)
         marker, frame, sum_a, sum_b = words[:4]
-        index = scan_index(marker, frame, number, last_index)
+        # Counter-read probes sample only before scanning and after the last pass.
+        sampled = mode not in COUNTER_READS or number in (1, 5)
+        index = scan_index(marker, frame, number, last_index, sampled=sampled)
         buffers = words[4:4 + width], words[4 + width:]
         if tuple(sum(bank) & 0xffffffff for bank in buffers) != (sum_a, sum_b):
             raise RuntimeError("Word map checksum mismatch")
@@ -298,6 +305,8 @@ def run():
     parser.add_argument("--devices", type=Path, default=Path.home() / ".config/gslx680-lab/devices")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--seconds", type=int, default=90, help="duration of an OEM scan capture")
+    mode.add_argument("--counter-read", choices=COUNTER_READS,
+                      help="before each buffer pass, read 0x500, skip the read or read 0x520")
     mode.add_argument("--word-map", choices=["once", "each"], help="show which scan buffer words change")
     mode.add_argument("--freshness", choices=["once", "each"], help="write through ASI 2 once or before every read")
     mode.add_argument("--visibility", choices=["nop", "asi2"], help="compare buffer counts with interrupts masked")
@@ -309,7 +318,7 @@ def run():
     mode.add_argument("--handoff", action="store_true", help="replace OEM processing with the SPARC monitor")
     args = parser.parse_args()
     diagnostic = (args.setup or args.live or args.registers or args.startup or args.visibility
-                  or args.freshness or args.word_map)
+                  or args.freshness or args.word_map or args.counter_read)
     if (diagnostic or args.handoff) and not args.log:
         parser.error("this experiment requires an output log")
     if args.seconds < 6:
@@ -330,8 +339,8 @@ def run():
             print("   ID       B0       B4       B8       BC       RAM[0]")
             check(port, "C", "47534c31")
             if diagnostic:
-                if args.word_map:
-                    rows = trace_word_map(port, args.word_map)
+                if args.word_map or args.counter_read:
+                    rows = trace_word_map(port, args.word_map or args.counter_read)
                 elif args.freshness:
                     rows = trace_freshness(port, args.freshness)
                 elif args.visibility:

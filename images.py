@@ -96,7 +96,7 @@ def build(out, image):
         programs["mask_first"] = startup_pages(programs["scan"], startup)
         programs["control_first"] = startup_pages(programs["scan"], startup, entry=0x4d88)
         for name in ("visibility", "visibility_nop", "freshness", "freshness_once",
-                     "word_map", "word_map_once"):
+                     "word_map", "word_map_once", "counter_read", "counter_skip", "counter_shift"):
             programs[name] = startup_pages(programs["scan"], assemble(out, name))
     with (out / "images.h").open("w") as f:
         print(f"#define HAVE_SCAN {int(bool(image))}", file=f)

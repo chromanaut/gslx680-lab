@@ -202,4 +202,25 @@ Across both pairs, every selected update with repeated writes changed words 0–
 Each word holds two channels, so a changed word only tells us that at least one changed.
 Equal values can also recur in fresh scans.
 
-Next, test whether [reading the frame counter](REVERSE_ENGINEERING.md#word-map) explains the eight-word block.
+## 11. Does reading the counter change the result?
+
+**Yes. The eight-word block followed the address the probe read before sampling the buffers.**
+Skipping that read eliminated the recurring changes.
+Reading 32 bytes farther along moved the block by 32 bytes.
+
+All three runs issued one ASI 2 write and recorded indices 3, 0, 1, 2, 3.
+The table lists the zero-based word positions that changed in B on its two turns.
+
+| Read before each pass | 3 → 0 | 1 → 2 |
+|---|---|---|
+| [Frame counter at `0500`](examples/counter-frame.txt) | 16–23 | 16–23 |
+| [No read](examples/counter-skip.txt) | 0 only | None |
+| [Word at `0520`](examples/counter-shift.txt) | 24–31 | 24–31 |
+
+A stayed fixed, and B stayed fixed whenever the index selected A.
+Repeating the three runs in reverse order gave the same positions, including the single change at B word 0.
+The recordings come from that repeat.
+
+[The address pattern](REVERSE_ENGINEERING.md#counter-read-test) supports a cache conflict.
+It explains why a small part of B looked fresh in experiment 10 even with just one ASI 2 write.
+The isolated change at word 0 remains unexplained.

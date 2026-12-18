@@ -19,6 +19,9 @@
     or %l7, %lo(0x0041000f), %l7
     mov -2, %l1                  ! allow both buffers to fill before recording
     lduh [%l5 + 0x48], %l3
+.ifdef COUNTER_TEST
+    ld [0x500], %o7              ! first record holds the pre-scan counter
+.endif
     st %i2, [%l6]                ! start scanning with the OEM control word
 wait_index:
     sethi %hi(65536), %l2
@@ -37,17 +40,30 @@ changed:
     ble wait_index
     cmp %l1, 1
     be,a read_buffers
-    sta %l7, [%g0] 2             ! both variants on the first recorded transition
+    sta %l7, [%g0] 2             ! all variants on the first recorded transition
+.ifdef COUNTER_TEST
+    mov -1, %o7                  ! later rows have no new counter sample here
+.else
 .ifdef ONCE
     nop
 .else
     sta %l7, [%g0] 2             ! only the repeated variant on later transitions
 .endif
+.endif
 read_buffers:
+.ifdef COUNTER_TEST
+    st %o7, [%o0 + 4]
+    ! The next sub discards the result of this load.
+.ifdef READ_ADDRESS
+    ld [READ_ADDRESS], %o4
+.else
+    nop
+.endif
+.else
     nop
     ld [0x500], %o4
     st %o4, [%o0 + 4]
-    ! Keep the first-word loads in both experiments so the read order matches.
+    ! Preserve the first-word loads in experiments 9 and 10.
     ld [%o1 - 128], %o4
 .ifndef WORD_MAP
     st %o4, [%o0 + 8]
@@ -55,6 +71,7 @@ read_buffers:
     ld [%o1 + 192], %o4
 .ifndef WORD_MAP
     st %o4, [%o0 + 12]
+.endif
 .endif
     sub %o1, 128, %o4
     mov 0, %o2
@@ -92,6 +109,10 @@ sum:
     cmp %l1, ROWS
     bne wait_index
     add %o0, STRIDE - ADVANCE, %o0
+.ifdef COUNTER_TEST
+    ld [0x500], %o4              ! replace the final sentinel after the last pass
+    st %o4, [%o0 - (STRIDE - 4)]
+.endif
     mov ROWS * STRIDE, %o4
     st %o4, [%o0 - (ROWS * STRIDE + 4)]  ! publish at 0x4e7c
 resume:
