@@ -4,8 +4,8 @@ import struct
 import unittest
 from unittest.mock import patch
 
-from images import live_pages, pages
-from run import compare_registers, handoff, live_scan, snapshots, verify_setup
+from images import live_pages, pages, startup_pages
+from run import compare_registers, handoff, live_scan, snapshots, trace_startup, verify_setup
 from view import analyze, load, read
 
 
@@ -175,6 +175,54 @@ class ProbeTests(unittest.TestCase):
             verify_setup([row.replace(original, configured) for row in rows])
         with self.assertRaisesRegex(RuntimeError, "16 setup"):
             verify_setup(rows[:-1])
+
+    def test_startup_pages(self):
+        words = list(range(32))
+        scan = struct.pack("<B32I", 55, *words) + bytes([154]) + bytes(128)
+        probe = bytes([0, 42]) + bytes(127) + bytes([1, 43]) + bytes(127)
+        for control_first, entry in ((False, 0x4d80), (True, 0x4d88)):
+            extra = startup_pages(scan, probe, control_first=control_first)
+            self.assertEqual(extra[::129], bytes([55, 155, 156]))
+            self.assertEqual(extra[130:258], probe[1:129])
+            self.assertEqual(extra[259:], probe[130:])
+            patch = list(struct.unpack("<32I", extra[1:129]))
+            self.assertEqual([i for i in range(32) if words[i] != patch[i]], [19, 20])
+            self.assertEqual(patch[19] >> 22, 0x30800000 >> 22)  # ba,a
+            self.assertEqual(0x1bcc + 4 * (patch[19] & 0x3fffff), entry)
+            self.assertEqual(sum(patch) % 2**32, sum(words))
+        with self.assertRaises(ValueError):
+            startup_pages(scan, probe[:-1] + b"x", control_first=True)
+        with self.assertRaises(ValueError):
+            startup_pages(scan[129:], probe, control_first=False)
+
+    def test_startup_recordings(self):
+        for order, op, changes in (("mask-first", "D", 0), ("control-first", "E", 6)):
+            path = Path(__file__).with_name("examples") / f"startup-{order}.txt"
+            records = path.read_text().splitlines()
+            with (patch("run.check", side_effect=[64, 160]) as check,
+                  patch("run.command", side_effect=records), patch("sys.stdout", new=StringIO()) as output):
+                self.assertEqual(trace_startup(None, order), records)
+            self.assertEqual([call.args[1:] for call in check.call_args_list], [(op, "5a5a5a5a"), ("S", "5a5a5a5a")])
+            self.assertIn(f"Observed index changes {changes}", output.getvalue())
+            self.assertIn("OEM frame counter advance 0", output.getvalue())
+            data = [[int(x, 16) for x in row.split()[2:]] for row in records]
+            self.assertEqual(data[:4], [[0] * 5] * 4)
+            self.assertTrue(all(row[2] == 0 for row in data[4:12]))
+            self.assertEqual(data[11][-2:], [0, 8 if changes else 0])
+            self.assertGreater(data[-1][2], 0)
+            self.assertEqual(data[-1][-2:], [75, 75])
+
+    def test_invalid_startup(self):
+        path = Path(__file__).with_name("examples") / "startup-mask-first.txt"
+        rows = path.read_text().splitlines()
+        for i, field, value in ((0, 1, "1"), (4, 1, "00000205"), (1, 1, "00000001"),
+                                (2, 6, "00000051"), (15, 3, "00000000")):
+            parts = rows[i].split()
+            parts[field] = value
+            with (self.subTest(row=i), patch("run.check", return_value=64),
+                  patch("run.command", side_effect=rows[:i] + [" ".join(parts)]), patch("sys.stdout", new=StringIO()),
+                  self.assertRaisesRegex(RuntimeError, "startup|change count")):
+                trace_startup(None, "mask-first")
 
     def test_bezel(self):
         def row(t, addr, peak=0, report=""):

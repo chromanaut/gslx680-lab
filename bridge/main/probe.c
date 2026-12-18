@@ -173,25 +173,31 @@ static bool frame(unsigned address) {
   return true;
 }
 
-// The on-chip probe stops writing after 16 records. Never read a partial capture.
-static bool snapshot(unsigned row, char tag) {
-  uint32_t used = 0, words[8];
-  if (!tag || row >= 16) return false;
-  if (row == 0) {
-    for (int retry = 0; retry < 100; ++retry) {
-      if (!memory(0x4dfc, (uint8_t*)&used, sizeof used)) return false;
-      if (used >= 512) break;
-      wait_ms(10);
-    }
-    if (used != 512) {
-      snprintf(error, sizeof error, "ERROR snapshot byte count %08lx", used);
-      return false;
-    }
+// The on-chip probes stop after 16 records. Never read a partial capture.
+static bool complete(unsigned base, unsigned bytes) {
+  uint32_t used = 0;
+  for (int retry = 0; retry < 100; ++retry) {
+    if (!memory(base - 4, (uint8_t*)&used, sizeof used)) return false;
+    if (used == bytes) return true;
+    if (used > bytes) break;
+    wait_ms(10);
   }
-  if (!memory(0x4e00 + row * sizeof words, (uint8_t*)words, sizeof words)) return false;
-  char line[90];
-  snprintf(line, sizeof line, "%c %08lx %08lx %08lx %08lx %08lx %08lx %08lx %08lx", tag,
-           words[0], words[1], words[2], words[3], words[4], words[5], words[6], words[7]);
+  snprintf(error, sizeof error, "ERROR snapshot byte count %08lx", used);
+  return false;
+}
+
+static bool snapshot(unsigned row, char tag) {
+  uint32_t words[8];
+  if (!tag || row >= 16) return false;
+  unsigned base = tag == 'J' ? 0x4e80 : 0x4e00;
+  unsigned count = tag == 'J' ? 6 : 8;
+  unsigned bytes = count * sizeof words[0];
+  if (row == 0 && !complete(base, 16 * bytes)) return false;
+  if (!memory(base + row * bytes, (uint8_t*)words, bytes)) return false;
+  char line[90] = {tag};
+  for (unsigned i = 0; i < count; ++i) {
+    snprintf(line + 1 + i * 9, 10, " %08lx", words[i]);
+  }
   send_line(line);
   return true;
 }
@@ -267,6 +273,8 @@ void app_main(void) {
         }
         break;
       }
+      case 'D':
+      case 'E':
       case 'I':
       case 'G':
       case 'F':
@@ -279,6 +287,16 @@ void app_main(void) {
         if (cmd == 'O') {
           ok = prepare() && upload_and_restart(scan, sizeof scan) && status();
           scanning = ok;
+        } else if (cmd == 'D' || cmd == 'E') {
+          // Single release. Let the probe finish separating the two startup writes.
+          const uint8_t* pages = cmd == 'D' ? mask_first : control_first;
+          _Static_assert(sizeof mask_first == sizeof control_first, "different startup page counts");
+          ok = prepare() && upload(scan, sizeof scan) && upload(pages, sizeof mask_first) &&
+               set(0xe0, 0, 50) && complete(0x4e80, 384) && status();
+          if (ok) {
+            row = 0;
+            tag = 'J';
+          }
         } else if (cmd == 'I') {
           // Baseline after the counter. Skip the dispatch table and load only our two pages.
           _Static_assert(sizeof settings == 2 * 129, "expected dispatch page and register sampler");

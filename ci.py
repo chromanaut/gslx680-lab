@@ -45,8 +45,8 @@ def check_program(out, name, packed, pages):
     code = (out / f"{name}.text").read_bytes()
     if len(packed) != 129 * pages or packed[::129] != bytes(range(pages)):
         raise SystemExit(f"Unexpected {name} page count or order")
-    if name in ("live", "registers"):
-        if len(code) > 124:
+    if name in ("live", "registers", "startup"):
+        if len(code) > 128 * pages - 4:
             raise SystemExit("A live routine must reserve its last word for the byte count")
     elif not code.startswith(bytes.fromhex("01000000")):
         raise SystemExit(f"Expected {name} to start with a SPARC nop")
@@ -67,6 +67,7 @@ def check_programs(out):
     if "#define HAVE_SCAN 0" not in (out / "images.h").read_text().splitlines():
         raise SystemExit("The independent build must disable OEM acquisition")
     # Assemble the diagnostics separately so CI never needs an OEM program.
+    check_program(out, "startup", images.assemble(out, "startup"), 2)
     check_program(out, "monitor", images.assemble(out, "monitor"), 2)
     for name in ("live", "registers", "restart"):
         check_program(out, name, images.assemble(out, name), 1)
