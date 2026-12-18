@@ -4,9 +4,9 @@ import struct
 import unittest
 from unittest.mock import patch
 
-from images import live_pages, pages, startup_pages
-from run import (compare_registers, handoff, live_scan, snapshots, trace_freshness, trace_line_sweep,
-                 trace_startup, trace_visibility, trace_word_map, verify_setup)
+from images import LINE_READS, PERIOD_READS, live_pages, pages, startup_pages
+from run import (compare_registers, handoff, live_scan, snapshots, trace_freshness,
+                 trace_startup, trace_sweep, trace_visibility, trace_word_map, verify_setup)
 from view import analyze, load, read
 
 
@@ -372,32 +372,45 @@ class ProbeTests(unittest.TestCase):
                   patch("sys.stdout", new=StringIO()), self.assertRaisesRegex(RuntimeError, reason)):
                 trace_word_map(None, "skip")
 
-    def test_line_sweep(self):
-        rows = (Path(__file__).with_name("examples") / "line-sweep.txt").read_text().splitlines()
-        self.assertEqual(len(rows), 50)
-        groups = [rows[i:i+5] for i in range(0, 50, 5)]
+    def check_sweep(self, filename, reads, expected):
+        """Replay both orders. Each expected address has a first changed word per buffer or None."""
+        rows = (Path(__file__).with_name("examples") / filename).read_text().splitlines()
+        self.assertEqual(len(rows), 5 * len(expected))
+        groups = [rows[i:i+5] for i in range(0, len(rows), 5)]
         for order in ("forward", "reverse"):
-            tags = "abcdefghij" if order == "forward" else "jihgfedcba"
+            cases = expected if order == "forward" else expected[::-1]
             records = rows if order == "forward" else [row for group in reversed(groups) for row in group]
-            with (self.subTest(order=order), patch("run.check", side_effect=[74, 290] * 10) as check,
+            with (self.subTest(order=order), patch("run.check", side_effect=[74, 290] * len(cases)) as check,
                   patch("run.command", side_effect=records), patch("sys.stdout", new=StringIO()) as output):
-                self.assertEqual(trace_line_sweep(None, order), records)
-                self.assertEqual([c.args[1] for c in check.call_args_list], [op for t in tags for op in (t, "S")])
-                summary = output.getvalue().splitlines()[-40:]
-                for i, tag in enumerate(tags):
-                    addr = 0x4fc + 4 * (ord(tag) - ord("a"))
-                    start = {"a": 8, "j": 24}.get(tag, 16)
-                    block = ",".join(str(n) for n in range(start, start + 8))
-                    for step, after in enumerate("0123"):
-                        changed = block if after in "02" else "-"
+                self.assertEqual(trace_sweep(None, order, reads), records)
+                commands = [op for tag, *_ in cases for op in (tag, "S")]
+                self.assertEqual([c.args[1] for c in check.call_args_list], commands)
+                summary = output.getvalue().splitlines()[-4 * len(cases):]
+                for i, (_, addr, start_a, start_b) in enumerate(cases):
+                    for step, (before, after) in enumerate(((3, 0), (0, 1), (1, 2), (2, 3))):
+                        a, b = "-", "-"
+                        if after % 2 == 1 and start_a is not None:
+                            a = ",".join(str(n) for n in range(start_a, start_a + 8))
+                        if after % 2 == 0 and start_b is not None:
+                            b = ",".join(str(n) for n in range(start_b, start_b + 8))
                         self.assertEqual(summary[4*i + step].split(),
-                                         [f"{addr:04x}", "3012"[step], "->", after, "-", changed])
+                                         [f"{addr:04x}", str(before), "->", str(after), a, b])
+
+    def test_line_sweep(self):
+        expected = [(tag, 0x4fc + 4*i, None, {"a": 8, "j": 24}.get(tag, 16))
+                    for i, tag in enumerate("abcdefghij")]
+        self.check_sweep("line-sweep.txt", LINE_READS, expected)
+
+    def test_period_sweep(self):
+        pattern = [(32, None), (None, 16), (None, None), (None, None)]
+        expected = [(tag, 0x100*i, *pattern[i % 4]) for i, tag in enumerate("klmnopqrstuvwxyz")]
+        self.check_sweep("period-sweep.txt", PERIOD_READS, expected)
 
     def test_line_sweep_rejects_repeated_address(self):
         rows = (Path(__file__).with_name("examples") / "line-sweep.txt").read_text().splitlines()
         with (patch("run.check", side_effect=[74, 290, 74]), patch("run.command", side_effect=rows[:5] + rows[:1]),
               patch("sys.stdout", new=StringIO()), self.assertRaisesRegex(RuntimeError, "startup record")):
-            trace_line_sweep(None, "forward")
+            trace_sweep(None, "forward", LINE_READS)
 
     def test_bezel(self):
         def row(t, addr, peak=0, report=""):

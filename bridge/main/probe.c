@@ -188,11 +188,11 @@ static bool complete(unsigned base, unsigned bytes) {
 
 enum { MAP_ROWS = 5, DATA_WORDS = 75, MAP_WORDS = 4 + 2 * DATA_WORDS };
 
-enum { LINE_FIRST = 'a', LINE_LAST = 'j' };
+enum { SWEEP_FIRST = 'a', SWEEP_LAST = 'z' };
 
 static bool is_word_map(char tag) {
   return tag == 'Y' || tag == 'Z' || tag == '1' || tag == '2' || tag == '3' ||
-         (tag >= LINE_FIRST && tag <= LINE_LAST);
+         (tag >= SWEEP_FIRST && tag <= SWEEP_LAST);
 }
 
 static bool snapshot(unsigned row, char tag) {
@@ -241,8 +241,8 @@ static bool start_trace(char cmd) {
     case '1': pages = counter_read; break;
     case '2': pages = counter_skip; break;
     case '3': pages = counter_shift; break;
-    case LINE_FIRST ... LINE_LAST:
-      pages = line_reads + (cmd - LINE_FIRST) * sizeof mask_first;
+    case SWEEP_FIRST ... SWEEP_LAST:
+      pages = sweep_reads + (cmd - SWEEP_FIRST) * sizeof mask_first;
       break;
     default: return false;
   }
@@ -252,8 +252,8 @@ static bool start_trace(char cmd) {
                  sizeof mask_first == sizeof word_map_once && sizeof mask_first == sizeof counter_read &&
                  sizeof mask_first == sizeof counter_skip && sizeof mask_first == sizeof counter_shift,
                  "different startup page counts");
-  _Static_assert(sizeof line_reads == (LINE_LAST - LINE_FIRST + 1) * sizeof mask_first,
-                 "unexpected line sweep size");
+  _Static_assert(sizeof sweep_reads == (SWEEP_LAST - SWEEP_FIRST + 1) * sizeof mask_first,
+                 "unexpected address sweep size");
   unsigned bytes = is_word_map(cmd) ? MAP_ROWS * MAP_WORDS * sizeof(uint32_t) : 384;
   if (!prepare() || !upload(scan, sizeof scan) || !upload(pages, sizeof mask_first) ||
       !set(0xe0, 0, 50) || !complete(0x4e80, bytes)) return false;
@@ -343,7 +343,7 @@ void app_main(void) {
       case '1':
       case '2':
       case '3':
-      case LINE_FIRST ... LINE_LAST:
+      case SWEEP_FIRST ... SWEEP_LAST:
 #if HAVE_SCAN
         scanning = false;
         ok = start_trace(cmd);

@@ -289,7 +289,22 @@ The runner compares records only within a group and checks that OEM processing r
 **Inferred.** For every tested address `p`, the [first changed word in B](FINDINGS.md#12-where-does-the-changing-block-move) started at `(p & ~0x1F) + 0x5C00`.
 For example, `04FC` falls in the block starting at `04E0`, which corresponds to `60E0` in B.
 The common offset suggests a cache conflict.
-Testing reads at other offsets from the same B block could establish how often that conflict repeats.
+
+## Conflict period
+
+**Measured.** The [period sweep](FINDINGS.md#13-how-often-do-the-same-words-change) reuses the line sweep’s five-record probe.
+Tags `k` through `z` select loads at `0000` through `0F00` in steps of `0100`.
+The probe discards the loaded value and starts with a fresh controller reset for each address.
+
+The two changing blocks start at `5F80 + 32 × 4 = 6000` in A and `60C0 + 16 × 4 = 6100` in B.
+In both cases the block and the test address shared their low ten bits.
+The other two offsets, `0200` and `0300` modulo `0400`, match no data word in either buffer.
+OEM processing resumed after all 32 starts.
+
+**Inferred.** A simple cache model uses five bits for the byte within a 32-byte line and the next five bits for one of 32 sets.
+In that model a load at `0500` can evict the line at `6100`, making new scan data visible on the next read.
+A direct-mapped cache with this layout would hold 1 KiB.
+The sweep measures the conflict period and leaves the number of lines per set unresolved.
 
 ## Sources
 

@@ -6,8 +6,10 @@ import struct
 import subprocess
 import sys
 
-# Ten fixed loads, tagged a through j in increasing address order.
-LINE_READS = {chr(ord("a") + i): addr for i, addr in enumerate(range(0x4fc, 0x524, 4))}
+# The bridge indexes the packed probes by tag, in alphabetical order.
+LINE_READS = dict(zip("abcdefghij", range(0x4fc, 0x524, 4), strict=True))
+PERIOD_READS = dict(zip("klmnopqrstuvwxyz", range(0, 0x1000, 0x100), strict=True))
+SWEEP_READS = LINE_READS | PERIOD_READS
 
 TABLE_SHA = "076ac8cb283d055660f79f7ea0e10a33533563065d6866c095ad3e74537f3051"
 
@@ -104,9 +106,9 @@ def build(out, image):
         for name in ("visibility", "visibility_nop", "freshness", "freshness_once",
                      "word_map", "word_map_once", "counter_read", "counter_skip", "counter_shift"):
             programs[name] = startup_pages(programs["scan"], assemble(out, name))
-        programs["line_reads"] = b"".join(
+        programs["sweep_reads"] = b"".join(
             startup_pages(programs["scan"], assemble(out, f"line_{tag}", read_address=addr))
-            for tag, addr in LINE_READS.items()
+            for tag, addr in SWEEP_READS.items()
         )
     with (out / "images.h").open("w") as f:
         print(f"#define HAVE_SCAN {int(bool(image))}", file=f)
