@@ -2,10 +2,13 @@
 
 import gzip
 import json
+from math import dist
 from pathlib import Path
 from statistics import median
 import struct
 import sys
+
+from coordinates import GRID, PITCH, THRESHOLD, position, reference
 
 
 def read(line):
@@ -16,7 +19,9 @@ def read(line):
     contact = None
     if report:
         header, y, x = struct.unpack("<IHH", bytes.fromhex(report[0]))
-        contact = [x & 4095, y & 4095, y >> 12] if header & 255 else []
+        # Keep the first point for replay, but only compare single-contact reports.
+        count = header & 255
+        contact = [x & 4095, y & 4095, y >> 12, count] if count else []
     return (float(t), address, (int(after, 16) - int(before, 16)) & 0xffffffff,
             int(irq), contact, tag, samples)
 
@@ -35,7 +40,7 @@ def analyze(rows):
             raise ValueError("cannot mix independent and OEM scans")
         delta = [round(x - y) for x, y in zip(samples, base[addr])]
         peak = max(delta[:150])
-        if t >= 5 and peak >= 180:
+        if t >= 5 and peak >= THRESHOLD:
             if t - last > .35:
                 peaks.append(len(frames))
             elif peak > frames[peaks[-1]][5]:
@@ -51,13 +56,24 @@ def load(log):
         return [read(line) for line in f]
 
 
+def locate(frames):
+    """Keep a sample aligned with each heatmap, excluding the initial baseline."""
+    return [(position(delta), reference(contact)) if t >= 5 else (None, None)
+            for t, _, _, _, contact, _, _, delta in frames]
+
+
 def render(log, out):
     rows = load(log)
     frames, peaks = analyze(rows)
+    points = locate(frames)
+    payload = dict(data=frames, peaks=peaks, points=points, grid=GRID, pitch=PITCH)
     html = Path(__file__).with_name("view.html").read_text()
     with out.open("x") as f:
-        f.write(html.replace("/*data*/", json.dumps([frames, peaks], separators=(",", ":"))))
+        f.write(html.replace("/*data*/", json.dumps(payload, separators=(",", ":"))))
     print(f"{len(rows)} reads, {len(peaks)} signal peaks, {out}")
+    errors = [dist(point, ref) for point, ref in points if isinstance(point, tuple) and ref is not None]
+    if errors:
+        print(f"{len(errors)} paired screen positions, median separation {median(errors):.1f} sensor units")
 
 
 if __name__ == "__main__":

@@ -24,15 +24,27 @@ pre{background:#132837;padding:16px;border-radius:10px;font-size:14px;line-heigh
 <small>Jump to a signal peak</small>
 <div id="peaks"></div>
 <pre id="status"></pre>
+<small>The green ring marks the estimate. A white cross marks a single OEM screen contact when available. Both use sensor units, 64 per cell, from the top left.</small>
 <p>Channel 140 at the lower left of the separate strip responds to the bottom-center sensor. Strip positions indicate memory order only.</p>
 <small>Each buffer read spans several scans. Independent scans contain raw readings only. For OEM scans, matching reports are sampled just before the read.</small>
 </section>
 </main>
 <script>
-const [data,peaks]=/*data*/;
+const {data,peaks,grid,pitch,points}=/*data*/;
 const $=id=>document.getElementById(id);
 const c=$('map').getContext('2d'), slider=$('time');
 slider.max=data.length-1;
+function marker(point,ring){
+ const [x,y]=point==='bezel'?[58,1238]:point.map(v=>18+80*v/pitch);
+ c.beginPath();
+ if(ring)c.arc(x,y,23,0,2*Math.PI);
+ else{
+  c.moveTo(x-14,y);c.lineTo(x+14,y);
+  c.moveTo(x,y-14);c.lineTo(x,y+14);
+ }
+ c.lineWidth=9;c.strokeStyle='#071621';c.stroke();
+ c.lineWidth=4;c.strokeStyle=ring?'#67ffb3':'#fff';c.stroke();
+}
 function draw(i){
  const [t,addr,span,irq,contact,peak,source,d]=data[i];
  slider.value=i;
@@ -41,7 +53,7 @@ function draw(i){
  c.font='23px monospace';
  for(let j=0;j<150;j++){
   const x=20+80*(j%10), y=j<140?20+80*Math.floor(j/10):1200;
-  const k=j<140?(13-Math.floor(j/10))*10+[0,5,1,6,2,7,3,8,4,9][j%10]:j;
+  const k=j<140?grid[j]:j;
   const v=d[k], f=Math.sqrt(Math.max(0,Math.min(1,(Math.abs(v)-45)/1750)));
   const col=v>0?[255,201,80]:[60,154,252];
   c.fillStyle='rgb('+[25,46,62].map((n,m)=>Math.round(n+f*(col[m]-n))).join(',')+')';
@@ -50,12 +62,22 @@ function draw(i){
   c.fillText(v,x+38,y+46);
  }
  c.fillStyle='#abc3d1';c.fillText('AUXILIARY CHANNELS 140–149',420,1175);
+ const [estimate,ref]=points[i];
+ if(estimate)marker(estimate,true);
+ if(ref)marker(ref,false);
  $('stamp').textContent=t.toFixed(2)+' s / '+data.at(-1)[0].toFixed(1)+' s';
- const report=contact===null?'unavailable':!contact.length?'no contact':
-  'X '+contact[0]+'  Y '+contact[1]+'  flag '+contact[2]+(contact[2]===1?' · bottom sensor':'');
- $('status').textContent=['Buffer     0x'+addr.toUpperCase()+'   Δ counter '+span,
- 'Peak       '+peak+'   channel '+d.indexOf(peak),source==='I'?'Independent scan · raw data only':'OEM        '+report,
- 'IRQ        '+irq+' at read start'].join('\n');
+ const xy=p=>'across '+p[0]+'  down '+p[1];
+ const result=t<5?'baseline':!estimate?'no contact':estimate==='bezel'?'bottom sensor':xy(estimate);
+ const lines=['Estimate   '+result];
+ if(source==='F'){
+  const report=contact===null?'unavailable':!contact.length?'no contact':
+   'X '+contact[0]+'  Y '+contact[1]+'  flag '+contact[2]+(contact[3]>1?' · first of '+contact[3]:'');
+  if(ref)lines.push('Reference  '+xy(ref));
+  lines.push('OEM raw    '+report);
+ }else lines.push('Source     Independent scan');
+ lines.push('Buffer     0x'+addr.toUpperCase()+'   Δ counter '+span,
+  'Peak       '+peak+'   channel '+d.indexOf(peak),'IRQ        '+irq+' at read start');
+ $('status').textContent=lines.join('\n');
 }
 let timer;
 function pause(){clearTimeout(timer);$('play').textContent='Play'}

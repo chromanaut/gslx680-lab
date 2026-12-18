@@ -13,9 +13,13 @@ Open it locally and select a peak or scrub through the recording.
 ```sh
 python3 -m unittest
 python3 view.py examples/independent-touch.log.gz independent-touch.html
+python3 view.py examples/paired.log.gz paired.html
 python3 view.py examples/sweeps.log.gz sweeps.html
 python3 view.py examples/bezel.log.gz bezel.html
 ```
+
+Open `independent-touch.html` to follow the estimate from raw scans alone.
+Open `paired.html` to [compare it with OEM reports](#19-compare-single-touch-coordinates) from a separate recording.
 
 ## Continuous integration
 
@@ -470,4 +474,16 @@ python3 view.py captures/touch.log captures/touch.html
 
 Select a peak to jump to a hold or drag the slider to follow a swipe.
 [On our Lite](FINDINGS.md#18-do-independent-scans-follow-a-finger), the bright cells followed the finger and the bottom-center hold lit up channel 140 in the separate strip.
-The viewer shows raw signal changes. The independent program does not yet report touch coordinates.
+The viewer estimates coordinates on your computer. The independent program still supplies raw scans only.
+
+### 19. Compare single-touch coordinates
+
+Use the [offline replay](#replay-without-hardware). No reader or backup is needed.
+
+1. Open `paired.html` and select the peak at 14.5 seconds. The green ring marks the estimate from the sensor readings. The white cross marks the OEM report.
+2. Drag through 30–35 seconds to follow the horizontal swipe. Watch the gap near either end.
+3. Select the last peak to see the bottom-center sensor light up separately from the screen.
+
+**Across** increases to the right and **down** increases toward the bottom. Each grid cell spans 64 sensor units.
+The viewer also prints the [median distance between paired screen positions](FINDINGS.md#19-how-close-are-the-estimates-to-oem-reports) in the terminal.
+For your own comparison, record with [experiment 2](#2-record-and-replay-a-touch-session). A recording from [experiment 18](#18-record-touches-without-an-oem-backup) shows the estimate alone.

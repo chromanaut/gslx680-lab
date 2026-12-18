@@ -420,6 +420,23 @@ These `I` records omit the OEM report. The runner sends `Q` to hold the controll
 B4 was already 1 on the first check. We increased the wait to allow more time for the third transition and verified it with the idle recording.
 Both runs used identical SPARC code.
 
+## Estimating one contact
+
+[The estimator](coordinates.py) works on one set of differences from the first five seconds of per-buffer, per-channel medians.
+The strongest of channels 0–140 must rise at least 180 counts, the existing replay threshold.
+Channel 140 wins ties with the screen and produces a separate bezel event. Positions 141–149 have no established mapping.
+
+For a screen peak, take its 3 × 3 neighborhood in the [upright grid](FINDINGS.md#2-oem-acquisition), clipping at the screen edges.
+Give each cell weight `max(0, delta − 64)` to suppress noise. The largest positive idle difference in experiment 18 was 34.
+Average the cell centers with those weights, rounding each result to the nearest integer.
+The pitch is 64 sensor units, so the top-left center is (32, 32) and the bottom-right center is (608, 864).
+The pitch and the 64-count noise allowance are separate choices with different units.
+
+**Inferred.** The earlier edge reports suggest a 640 × 896 sensor grid with OEM X increasing upward and Y increasing to the right.
+We compare the estimate to `(Y, 896 − X)` only for a single contact with flag zero.
+The eight-byte sample includes only the first point of a multi-contact report.
+The [paired recording](FINDINGS.md#19-how-close-are-the-estimates-to-oem-reports) tests this convention. We have no display-pixel calibration.
+
 ## Sources
 
 - Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.

@@ -379,3 +379,33 @@ The largest increase in a separate [ten-second idle recording](examples/independ
 
 B4 advanced about 54 times per second. Each host read spanned two or three index changes, so a single heatmap can mix scans.
 This confirms raw touch response along the tested paths. Pixel calibration and contact reporting remain open.
+
+## 19. How close are the estimates to OEM reports?
+
+**The median separation was 4 sensor units, one sixteenth of a cell.**
+The [paired recording](examples/paired.log.gz) contains 969 reads from one A4 Lite running OEM firmware.
+We estimated one position from each raw buffer on the computer, then compared it with the report sampled just before that read.
+The [estimator](REVERSE_ENGINEERING.md#estimating-one-contact) uses no report data.
+
+| Gesture interval | Paired screen positions | Median distance | Largest distance |
+|---|---:|---:|---:|
+| Center and four inset corner holds, 5–30 s | 124 | 2.2 | 10.3 |
+| Horizontal swipe, 30–38 s | 60 | 6.7 | 28.4 |
+| Vertical swipe, 38–75 s including the final bezel test | 42 | 8.8 | 32.6 |
+
+Distances are Euclidean in upright sensor units, with 64 units per cell.
+The largest gap occurred at 39.925 s near the start of the downward swipe.
+The estimate was (312, 50) and the report was (306, 18).
+Motion between the report and the buffer read can contribute to the gap.
+
+A weighted average cannot reach beyond the outer cell centers.
+In the earlier [bezel recording](examples/bezel.log.gz), 115 of 116 paired screen reports fell outside those centers on at least one axis.
+The median separation there was 26.0 units.
+
+In the new recording, after the five-second baseline, 226 reads gave two screen positions, 590 agreed on no contact and 49 agreed on the bezel.
+The estimate alone detected contact on six reads and the OEM report alone on three.
+We excluded 25 missing reports and five multi-contact reports.
+
+On the [independent recording](examples/independent-touch.log.gz), the center hold peaked at (325, 486) and the four corner holds landed in their expected quadrants.
+The [idle recording](examples/independent-idle.log.gz) produced no contacts.
+The independent program supplies no reference coordinates, so the distance measurements above apply only to the paired OEM run.
