@@ -58,7 +58,7 @@ def live_pages(scan, probe, *, first):
 
 
 def build(out, image):
-    programs = {"counter": assemble(out, "counter")}
+    programs = {name: assemble(out, name) for name in ("counter", "setup")}
     for name, data in programs.items():
         (out / f"{name}.bin").write_bytes(data)
     if image:

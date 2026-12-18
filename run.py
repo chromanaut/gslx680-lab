@@ -1,4 +1,4 @@
-"""Run the A4 counter, record scans or inspect the scan engine during or after OEM processing."""
+"""Run independent A4 probes, record OEM scans or inspect the scan engine."""
 
 import argparse
 import re
@@ -73,8 +73,8 @@ def capture(port, log, seconds):
 
 def snapshots(port, op, tag):
     """Read a full capture between two checks of the program that produced it."""
-    independent = tag in ("I", "P")
-    signature = "47534c33" if independent else "5a5a5a5a"
+    independent = {"I": "47534c33", "P": "47534c33", "U": "47534c34"}
+    signature = independent.get(tag, "5a5a5a5a")
     before = check(port, op, signature)
     rows = []
     previous = 40  # OEM dispatch starts at frame 41.
@@ -83,7 +83,7 @@ def snapshots(port, op, tag):
         if not re.fullmatch(tag + r"(?: [0-9a-f]{8}){8}", reply):
             raise RuntimeError("Invalid snapshot record")
         current = int(reply.split()[1], 16)
-        if independent:
+        if tag in independent:
             if current != (i + 1) * 65536:
                 raise RuntimeError("Unexpected sampler heartbeat")
         elif current <= previous:
@@ -95,6 +95,24 @@ def snapshots(port, op, tag):
     if after <= max(before, previous):
         raise RuntimeError("Counter did not advance past the capture")
     return rows
+
+
+def verify_setup(rows):
+    """Check the complete words, including the bits outside the dimension fields."""
+    if len(rows) != 16:
+        raise RuntimeError("Expected 16 setup records")
+    readings = [[int(word, 16) for word in row.split()[3:]] for row in rows]
+    baseline = readings[0]
+    if readings[-1] != baseline:
+        raise RuntimeError("Setup did not restore the six original register words")
+    expected = [(baseline[0] & ~0x1f) | 5, (baseline[1] & ~0x7ff) | 75] + [0x5f80, 0x60c0] * 2
+    if baseline == expected:
+        raise RuntimeError("All six words already matched, so setup is inconclusive")
+    for i, words in enumerate(readings[1:-1], start=2):
+        if words != expected:
+            raise RuntimeError(f"Unexpected setup readback in record {i}")
+    indices = sorted({int(row.split()[2], 16) for row in rows})
+    print(f"Verified 14 readbacks and restoration of all six words. Observed scan indices {indices}")
 
 
 def live_scan(port, position):
@@ -150,12 +168,13 @@ def run():
     parser.add_argument("--devices", type=Path, default=Path.home() / ".config/gslx680-lab/devices")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--seconds", type=int, default=90, help="duration of an OEM scan capture")
+    mode.add_argument("--setup", action="store_true", help="set, read back and restore scan dimensions and slots")
     mode.add_argument("--live", choices=["first", "last"], help="sample the scan engine during OEM processing")
     mode.add_argument("--registers", action="store_true", help="compare live and restarted scan registers")
     mode.add_argument("--handoff", action="store_true", help="replace OEM processing with the SPARC monitor")
     args = parser.parse_args()
-    if (args.handoff or args.live or args.registers) and not args.log:
-        parser.error("--handoff, --live and --registers require an output log")
+    if (args.setup or args.handoff or args.live or args.registers) and not args.log:
+        parser.error("--setup, --handoff, --live and --registers require an output log")
     if args.seconds < 6:
         parser.error("allow at least six seconds")
     import serial
@@ -173,10 +192,17 @@ def run():
                 raise RuntimeError("No A4 response")
             print("   ID       B0       B4       B8       BC       RAM[0]")
             check(port, "C", "47534c31")
-            if args.live or args.registers:
-                rows = compare_registers(port) if args.registers else live_scan(port, args.live)
+            if args.setup or args.live or args.registers:
+                if args.setup:
+                    rows = snapshots(port, "U", "U")
+                elif args.registers:
+                    rows = compare_registers(port)
+                else:
+                    rows = live_scan(port, args.live)
                 with args.log.open("x") as log:
                     print(*rows, sep="\n", file=log)
+                if args.setup:
+                    verify_setup(rows)
             elif args.log:
                 check(port, "O", "5a5a5a5a")
                 with args.log.open("x") as log:

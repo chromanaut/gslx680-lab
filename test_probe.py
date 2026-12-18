@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from images import live_pages, pages
-from run import compare_registers, handoff, live_scan, snapshots
+from run import compare_registers, handoff, live_scan, snapshots, verify_setup
 from view import analyze, load, read
 
 
@@ -135,6 +135,46 @@ class ProbeTests(unittest.TestCase):
         with (patch("run.check", side_effect=[0x90000, 0x100000]), patch("run.command", side_effect=rows),
               patch("sys.stdout", new=StringIO()), self.assertRaisesRegex(RuntimeError, "past the capture")):
             snapshots(None, "I", "I")
+
+    def test_setup_recording(self):
+        examples = Path(__file__).with_name("examples")
+        records = (examples / "setup.txt").read_text().splitlines()
+        with (patch("run.check", side_effect=[0x95000, 0x1b0000]) as check,
+              patch("run.command", side_effect=records) as command, patch("sys.stdout", new=StringIO())):
+            rows = snapshots(None, "U", "U")
+            verify_setup(rows)
+        self.assertEqual([call.args[1:] for call in check.call_args_list], [("U", "47534c34"), ("S", "47534c34")])
+        self.assertEqual([call.args[1] for call in command.call_args_list], ["R"] * 16)
+
+        # Compare the independently written words with the earlier measurements.
+        live = (examples / "live-first.txt").read_text().splitlines()
+        registers = (examples / "registers.txt").read_text().splitlines()
+        sizes = {tuple(row.split()[3:5]) for row in registers if row.startswith("G ")}
+        slots = {tuple(row.split()[3:7]) for row in live}
+        self.assertEqual({tuple(row.split()[3:5]) for row in rows[1:-1]}, sizes)
+        self.assertEqual({tuple(row.split()[5:]) for row in rows[1:-1]}, slots)
+        self.assertEqual(rows[0].split()[3:], ["00090006", "00000060"] + ["00004000"] * 4)
+        self.assertEqual({row.split()[2] for row in rows}, {"00000000"})
+
+    def test_setup_fields(self):
+        # Include nonzero bits outside both masks and four distinct starting addresses.
+        original = "a5a50006 80000860 00004000 00004100 00004200 00004300"
+        configured = "a5a50005 8000084b 00005f80 000060c0 00005f80 000060c0"
+        words = [original] + [configured] * 14 + [original]
+        rows = [f"U {i:04x}0000 00000000 {w}" for i, w in enumerate(words, 1)]
+        with patch("sys.stdout", new=StringIO()):
+            verify_setup(rows)
+        for index, field in ((1, 3), (7, 4), (14, 8), (15, 5)):
+            with self.subTest(record=index + 1), self.assertRaisesRegex(RuntimeError, "restore|readback"):
+                changed = rows.copy()
+                parts = changed[index].split()
+                parts[field] = f"{int(parts[field], 16) ^ 0x80000000:08x}"
+                changed[index] = " ".join(parts)
+                verify_setup(changed)
+        with self.assertRaisesRegex(RuntimeError, "inconclusive"):
+            verify_setup([row.replace(original, configured) for row in rows])
+        with self.assertRaisesRegex(RuntimeError, "16 setup"):
+            verify_setup(rows[:-1])
 
     def test_bezel(self):
         def row(t, addr, peak=0, report=""):

@@ -103,4 +103,22 @@ Four configuration words differed during scanning.
 Two live fields fit [a layout of 15 rows of five words](REVERSE_ENGINEERING.md#scan-registers), enough for the 150 halfwords before the padding.
 The two unchanged readings cannot tell us whether those registers retained their settings or reset to the same values.
 
-Next, test whether an independent program can set and read back the scan dimensions and buffer addresses without issuing a scan trigger.
+## 6. Can we set the scan registers without the OEM program?
+
+Yes. Two runs of the backup-free build produced [identical logs](examples/setup.txt).
+Each line contains `U`, heartbeat, scan index, both dimension words and the four address slots in order.
+All values below are hexadecimal.
+
+| Register | Before | All 14 readbacks | Restored |
+|---|---|---|---|
+| `FF050004` | `00090006` | `00090005` | `00090006` |
+| `FF050040` | `00000060` | `0000004B` | `00000060` |
+| `FF050080–FF05008C` | All `4000` | `5F80, 60C0, 5F80, 60C0` | All `4000` |
+
+All six words matched the live measurements in experiments 4 and 5.
+[Our program](firmware/setup.s) restored the original words before the bridge read the log.
+The index at `FF050048` was zero in every sample.
+We have verified independent register writes and readback.
+We have yet to acquire a scan independently.
+
+Next, trace which OEM startup writes precede the first scan interrupt.

@@ -173,7 +173,6 @@ static bool frame(unsigned address) {
   return true;
 }
 
-#if HAVE_SCAN
 // The on-chip probe stops writing after 16 records. Never read a partial capture.
 static bool snapshot(unsigned row, char tag) {
   uint32_t used = 0, words[8];
@@ -185,7 +184,7 @@ static bool snapshot(unsigned row, char tag) {
       wait_ms(10);
     }
     if (used != 512) {
-      snprintf(error, sizeof error, "ERROR live byte count %08lx", used);
+      snprintf(error, sizeof error, "ERROR snapshot byte count %08lx", used);
       return false;
     }
   }
@@ -197,6 +196,7 @@ static bool snapshot(unsigned row, char tag) {
   return true;
 }
 
+#if HAVE_SCAN
 // Keep GPIO3 high. The register comparison keeps the live sampler at 0x4d80.
 static bool handoff(const uint8_t* image, size_t n) {
   uint32_t state[2];
@@ -229,10 +229,8 @@ void app_main(void) {
   usb_serial_jtag_driver_config_t cfg = {.tx_buffer_size = 2048, .rx_buffer_size = 256};
   ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&cfg));
   bool ready = board(), scanning = false;
-#if HAVE_SCAN
   unsigned row = 16;
   char tag = 0;
-#endif
   for (;;) {
     char cmd;
     if (usb_serial_jtag_read_bytes(&cmd, 1, pdMS_TO_TICKS(120000)) != 1 || cmd == 'Q') {
@@ -252,13 +250,23 @@ void app_main(void) {
         send_line("A4");
         continue;
       case 'C':
-#if HAVE_SCAN
         row = 16;
         tag = 0;
-#endif
         scanning = false;
         ok = prepare() && upload_and_restart(counter, sizeof counter) && status();
         break;
+      case 'U': {
+        // Replace the independent counter with a single start so a second halt
+        // cannot interrupt the probe between applying and restoring the settings.
+        uint32_t signature;
+        if (!read_reg(0xb0, &signature, sizeof signature) || signature != 0x47534c31) break;
+        ok = halt() && upload(setup, sizeof setup) && set(0xe0, 0, 50) && status();
+        if (ok) {
+          row = 0;
+          tag = 'U';
+        }
+        break;
+      }
       case 'I':
       case 'G':
       case 'F':
@@ -296,11 +304,11 @@ void app_main(void) {
         continue;
 #endif
         break;
-#if HAVE_SCAN
       case 'R':
         ok = snapshot(row, tag);
         if (ok) ++row;
         break;
+#if HAVE_SCAN
       case 'T':
         // A restart needs the register sampler in RAM and all live rows read out.
         if (tag != 'G' || row != 16) break;

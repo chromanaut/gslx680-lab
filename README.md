@@ -35,7 +35,8 @@ CI runs after publication, so keep backups outside the repository.
 
 Start with the counter test.
 It runs a tiny program on the touch controller without a firmware backup.
-For the remaining tests, you’ll need a local backup of the original A4 or A4 Lite firmware (V1.1.7).
+You can also run [experiment 6](#6-set-and-restore-scan-registers) with the same build.
+Experiments 2–5 need a local backup of the original A4 or A4 Lite firmware (V1.1.7).
 
 > **Keep USB connected and skip the flash commands printed by ESP-IDF.**
 > `run.py` pauses normal operation, runs the experiment in RAM and resets the reader when it finishes.
@@ -198,3 +199,21 @@ On our Lite the scan index cycled only in the middle column.
 The log saves 16 samples per phase in that order.
 After the phase letter comes a heartbeat for `I` and `P` or a frame number for `G`.
 The next seven values follow [the register table](FINDINGS.md#5-which-scan-settings-change-after-restart) from top to bottom.
+
+### 6. Set and restore scan registers
+
+Use the build from experiment 1 or rebuild without a backup.
+No touches are needed.
+
+```sh
+./build.sh
+python run.py a4lite captures/setup.txt --setup
+```
+
+Look for `Verified 14 readbacks` in the terminal.
+The [probe](firmware/setup.s) saves the two dimension registers and four buffer addresses, applies the settings from experiments 4 and 5, then restores the original values.
+It does not request a scan.
+
+The first and last `U` lines should match apart from the heartbeat.
+In between, look for alternating addresses `5F80` and `60C0`.
+Compare your log with [the A4 Lite results](FINDINGS.md#6-can-we-set-the-scan-registers-without-the-oem-program).
