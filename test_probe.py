@@ -25,8 +25,8 @@ class ProbeTests(unittest.TestCase):
             frames, peaks = analyze(rows)
             self.assertEqual(len(peaks), events)
             if name == "bezel":
-                taps = [frames[i] for i in peaks if frames[i][4] == [928, 32, 1]]
-                self.assertEqual(len(taps), 4)
+                taps = [frames[i] for i in peaks if frames[i][4] and frames[i][4][:3] == [928, 32, 1]]
+                self.assertEqual([frame[4][3] for frame in taps], [1, 2, 1, 1])
                 self.assertTrue(all(frame[-1].index(frame[5]) == 140 for frame in taps))
 
     def test_independent_touch_recording(self):
@@ -603,7 +603,7 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(peaks, [9, 11])
         self.assertEqual(frames[9][2], 15)
         self.assertIsNone(frames[8][4])
-        self.assertEqual(frames[9][4], [928, 32, 1])
+        self.assertEqual(frames[9][4], [928, 32, 1, 1])
         self.assertEqual(frames[10][4], [])
         self.assertEqual(frames[9][-1][140], 1800)
         self.assertEqual(frames[8][-1][140], 800)
