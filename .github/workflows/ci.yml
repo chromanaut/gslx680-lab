@@ -34,5 +34,5 @@ jobs:
           fi
           echo /usr/lib/llvm-18/bin >> "$GITHUB_PATH"
 
-      - name: Check tracked files, replay captures and assemble both SPARC programs
+      - name: Check tracked files, replay captures and assemble SPARC programs
         run: python3 ci.py

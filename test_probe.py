@@ -4,8 +4,8 @@ import struct
 import unittest
 from unittest.mock import patch
 
-from images import pages
-from run import handoff
+from images import live_pages, pages
+from run import handoff, live_scan
 from view import analyze, load, read
 
 
@@ -58,6 +58,52 @@ class ProbeTests(unittest.TestCase):
             self.replay_handoff([sample[:-1]])
         with self.assertRaisesRegex(RuntimeError, "Invalid monitor record"):
             self.replay_handoff([sample.replace("47534c32", "47534c31")])
+
+    def test_live_pages(self):
+        calls = list(range(1, 23)) + [0x4a4c, 0x4bcc]
+        table = struct.pack("<B32I", 30, 0x5a5a0f00, *calls, *([0] * 7))
+        scan = table + bytes([154]) + bytes(128)
+        probe = bytes([0, 42]) + bytes(127)
+        for first in (True, False):
+            extra = live_pages(scan, probe, first=first)
+            self.assertEqual(extra[:5], table[:5])
+            self.assertEqual(extra[129:], bytes([155]) + probe[1:])
+            words = struct.unpack("<32I", extra[1:129])
+            expected = [0x4d80, *calls] if first else [*calls, 0x4d80]
+            self.assertEqual(list(words[1:26]), expected)
+            self.assertEqual(words[26], 0)
+            self.assertEqual(sum(words) % 2**32, sum(struct.unpack("<32I", table[1:])) % 2**32)
+        with self.assertRaises(ValueError):
+            live_pages(scan, probe[:-1] + b"x", first=True)
+        with self.assertRaises(ValueError):
+            live_pages(scan[:101] + b"x" + scan[102:], probe, first=False)
+
+    def test_live_recordings(self):
+        for position, op, first, step in (("first", "F", 41, 1), ("last", "L", 44, 4)):
+            path = Path(__file__).with_name("examples") / f"live-{position}.txt"
+            records = path.read_text().splitlines()
+            with (patch("run.check", side_effect=[74, 198]) as check,
+                  patch("run.command", side_effect=records), patch("sys.stdout", new=StringIO())):
+                self.assertEqual(live_scan(None, position), records)
+            self.assertEqual([call.args[1] for call in check.call_args_list], [op, "S"])
+            previous = None
+            for expected, record in zip(range(first, first + 16 * step, step), records, strict=True):
+                frame, index, *values = [int(x, 16) for x in record.split()[1:]]
+                self.assertEqual(frame, expected)
+                self.assertEqual(index, (frame + 1) % 4)
+                slots, samples = values[:4], values[4:]
+                self.assertEqual(slots, [0x5f80, 0x60c0] * 2)
+                if previous and position == "first":
+                    changed = [addr for addr, a, b in zip(slots[:2], previous, samples) if a != b]
+                    self.assertEqual(changed, [slots[(index + 3) & 3]])
+                previous = samples
+
+    def test_incomplete_live_capture(self):
+        sample = "L 00000029" + " 00000000" * 7
+        for record in (sample, sample[:-1]):
+            with (patch("run.check", return_value=74), patch("run.command", side_effect=[sample, record]),
+                  patch("sys.stdout", new=StringIO()), self.assertRaises(RuntimeError)):
+                live_scan(None, "first")
 
     def test_bezel(self):
         def row(t, addr, peak=0, report=""):

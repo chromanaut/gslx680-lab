@@ -83,15 +83,19 @@ static bool halt(void) {
   return true;
 }
 
-static bool upload_and_restart(const uint8_t* image, size_t n) {
+static bool upload(const uint8_t* image, size_t n) {
   for (size_t i = 0; i < n; i += 129) {
     if (!set(0xf0, image[i], 0) || !write_reg(0, image + i + 1, 64) || !write_reg(0x40, image + i + 65, 64))
       return false;
   }
-  return set(0xe0, 0, 10) && halt() && set(0xe0, 0, 50);
+  return true;
 }
 
-static bool start(const uint8_t* image, size_t n) {
+static bool upload_and_restart(const uint8_t* image, size_t n) {
+  return upload(image, n) && set(0xe0, 0, 10) && halt() && set(0xe0, 0, 50);
+}
+
+static bool prepare(void) {
   if (gpio_set_level(3, 0) != ESP_OK) return false;
   wait_ms(20);
   if (gpio_set_level(3, 1) != ESP_OK) return false;
@@ -105,7 +109,7 @@ static bool start(const uint8_t* image, size_t n) {
         (i == 0 && !halt()))
       return false;
   }
-  return upload_and_restart(image, n);
+  return true;
 }
 
 // Prime the page window before the actual read. Never read across a page boundary.
@@ -170,6 +174,29 @@ static bool frame(unsigned address) {
 }
 
 #if HAVE_SCAN
+// The on-chip probe stops writing after 16 records. Never read a partial capture.
+static bool snapshot(unsigned row) {
+  uint32_t used = 0, words[8];
+  if (row >= 16) return false;
+  if (row == 0) {
+    for (int retry = 0; retry < 100; ++retry) {
+      if (!memory(0x4dfc, (uint8_t*)&used, sizeof used)) return false;
+      if (used >= 512) break;
+      wait_ms(10);
+    }
+    if (used != 512) {
+      snprintf(error, sizeof error, "ERROR live byte count %08lx", used);
+      return false;
+    }
+  }
+  if (!memory(0x4e00 + row * sizeof words, (uint8_t*)words, sizeof words)) return false;
+  char line[90];
+  snprintf(line, sizeof line, "L %08lx %08lx %08lx %08lx %08lx %08lx %08lx %08lx",
+           words[0], words[1], words[2], words[3], words[4], words[5], words[6], words[7]);
+  send_line(line);
+  return true;
+}
+
 // Keep GPIO3 high. Use the normal software restart around the replacement of pages 0 and 1.
 static bool handoff(void) {
   uint32_t state[2];
@@ -202,6 +229,9 @@ void app_main(void) {
   usb_serial_jtag_driver_config_t cfg = {.tx_buffer_size = 2048, .rx_buffer_size = 256};
   ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&cfg));
   bool ready = board(), scanning = false;
+#if HAVE_SCAN
+  unsigned row = 16;
+#endif
   for (;;) {
     char cmd;
     if (usb_serial_jtag_read_bytes(&cmd, 1, pdMS_TO_TICKS(120000)) != 1 || cmd == 'Q') {
@@ -221,19 +251,38 @@ void app_main(void) {
         send_line("A4");
         continue;
       case 'C':
+#if HAVE_SCAN
+        row = 16;
+#endif
         scanning = false;
-        ok = start(counter, sizeof counter) && status();
+        ok = prepare() && upload_and_restart(counter, sizeof counter) && status();
         break;
+      case 'F':
+      case 'L':
       case 'O':
 #if HAVE_SCAN
-        scanning = start(scan, sizeof scan);
-        ok = scanning && status();
+        row = 16;
+        scanning = false;
+        if (cmd == 'O') {
+          ok = prepare() && upload_and_restart(scan, sizeof scan) && status();
+          scanning = ok;
+        } else {
+          // Only the live modes replace the dispatch page before releasing the core.
+          const uint8_t* pages = cmd == 'F' ? live_first : live_last;
+          _Static_assert(sizeof live_first == sizeof live_last, "different live page counts");
+          ok = prepare() && upload(scan, sizeof scan) && upload_and_restart(pages, sizeof live_first) && status();
+          if (ok) row = 0;
+        }
 #else
         send_line("ERROR rebuild with a local OEM backup to capture");
         continue;
 #endif
         break;
 #if HAVE_SCAN
+      case 'R':
+        ok = snapshot(row);
+        if (ok) ++row;
+        break;
       case 'H':
         ok = scanning && handoff();
         scanning = false;

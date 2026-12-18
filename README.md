@@ -26,7 +26,7 @@ python3 -m unittest -v
 python3 ci.py
 ```
 
-The checks replay the sensor and handoff recordings and verify both packed SPARC programs in a temporary directory.
+The checks replay the sensor, handoff and live recordings and verify all three packed SPARC programs in a temporary directory.
 They need no hardware, ESP-IDF or OEM backup.
 Run them before pushing to catch tracked `.bin`, `.elf`, `.o` and `images.h` files or the known uncompressed V1.1.7 table under another name.
 CI runs after publication, so keep backups outside the repository.
@@ -35,7 +35,7 @@ CI runs after publication, so keep backups outside the repository.
 
 Start with the counter test.
 It runs a tiny program on the touch controller without a firmware backup.
-For the other two tests, you’ll need a local backup of the original A4 or A4 Lite firmware (V1.1.7).
+For the remaining tests, you’ll need a local backup of the original A4 or A4 Lite firmware (V1.1.7).
 
 > **Keep USB connected and skip the flash commands printed by ESP-IDF.**
 > `run.py` pauses normal operation, runs the experiment in RAM and resets the reader when it finishes.
@@ -160,3 +160,24 @@ The remaining values are hexadecimal, in this order.
 The bridge reads the samples and counters in separate I²C transactions.
 
 </details>
+
+### 4. Watch the scan buffers during OEM processing
+
+Use the build from experiment 2 or rebuild with your local backup.
+No touches are needed.
+Run each command with a fresh log filename.
+
+```sh
+python run.py a4lite captures/first.txt --live first
+python run.py a4lite captures/last.txt --live last
+```
+
+The first run samples at the start of the processing loop.
+The second samples only when the loop reaches the end.
+Each run adds a [small routine](firmware/live.s) to the copy in RAM and saves 16 lines starting with `L`.
+The runner checks that the OEM counter keeps advancing after it reads the samples.
+
+Read the first two hexadecimal values after `L` as the frame number and scan index.
+The next four are buffer addresses, followed by the first word at `5F80` and the first word at `60C0`.
+Compare the frame numbers before interpreting the index.
+[On our Lite](FINDINGS.md#4-which-buffer-changes-during-live-acquisition), the second run sampled every fourth frame and always saw the same index.
