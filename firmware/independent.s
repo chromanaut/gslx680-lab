@@ -93,8 +93,19 @@ sampled:
     bne stopped
     mov %l0, %l3
     addcc %l1, 1, %l1
+.ifdef BOOT_TIMING
+    bl wait_index
+    nop
+    bne baseline
+    nop
+    st %g0, [%g1]                ! no usable report yet
+    ba wait_index
+    st %g7, [%g1 + 48]           ! B0 = 47534c35 after both warm-up intervals
+baseline:
+.else
     ble wait_index               ! skip the same two warm-up intervals
     nop
+.endif
 .ifdef COORDINATES
 .include "coordinates.inc"
 .else

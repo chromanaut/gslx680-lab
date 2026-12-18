@@ -23,7 +23,7 @@ Open `controller.html` to see [positions calculated by the controller](#20-read-
 Open `independent-touch.html` to follow the estimate from raw scans alone.
 Open `paired.html` to [compare it with OEM reports](#19-compare-single-touch-coordinates) from a separate recording.
 
-Print timing, interrupt, wake and baseline results in the terminal. These logs contain no heatmap data.
+Print timing, interrupt, wake, baseline and startup results in the terminal. These logs contain no heatmap data.
 
 ```sh
 python3 compact.py examples/compact.log.gz
@@ -40,6 +40,7 @@ python3 wake.py examples/wake-touch.log.gz
 python3 reader.py examples/reader-idle-30m.log.gz
 python3 drift.py examples/drift-idle.log.gz
 python3 drift.py examples/drift-touch.log.gz --around 554
+python3 boot.py examples/boot.log.gz
 ```
 
 ## Continuous integration
@@ -63,6 +64,7 @@ Start with the counter test.
 It runs a tiny program on the touch controller without a firmware backup.
 After the counter test, choose the data you want.
 
+- [Controller startup time](#26-time-controller-startup)
 - [Fixed baseline and false touches](#25-check-the-fixed-baseline)
 - [Touch wake from light sleep](#24-wake-the-reader-from-light-sleep)
 - [Interrupt-driven reads and release recovery](#23-read-on-interrupt-and-recover-a-missed-release)
@@ -673,3 +675,19 @@ The diagnostic keeps the same baseline throughout. Use `--blocks FIRST LAST` to 
 part of a run with gestures at either end. Blocks start at 1 and cover 64 scans each.
 Check the elapsed time in the summary. A missing block or final heartbeat invalidates the recording.
 [Our results](FINDINGS.md#25-does-the-fixed-baseline-stay-clear-at-idle) distinguish the two tests.
+
+### 26. Time controller startup
+
+Use the counter build without an OEM backup. Leave the screen and bezel untouched for about two minutes.
+
+```sh
+python run.py a4lite captures/boot.log --boot
+python3 boot.py captures/boot.log
+```
+
+The bridge resets the touch controller 120 times over USB power. Each group of four uses 32, 16, 8 and 4 baseline
+samples per buffer, in that order. The reader itself stays on.
+
+Look for **30/30** clean starts in each group. The total runs from reset assertion to two matching reads of
+the first usable report. The next scan must also be clear. Compare the median and 95th percentile in milliseconds.
+[Our results](FINDINGS.md#26-how-long-does-controller-startup-take) cover untouched startup only.

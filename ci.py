@@ -119,6 +119,18 @@ def check_eviction(out):
 def check_independent(out):
     for name, pages in images.INDEPENDENT_PAGES.items():
         check_program(out, name, (out / f"{name}.bin").read_bytes(), pages)
+    # Only the two scan limits, rounding constant and mean shift may change.
+    reference = (out / "boot32.text").read_bytes()
+    for shift in (2, 3, 4):
+        n = 1 << shift
+        expected = reference
+        for word, value, count in (("80a46040", 2 * n, 2), ("9a036010", n // 2, 1), ("9b336005", shift, 1)):
+            before = bytes.fromhex(word)
+            if reference.count(before) != count:
+                raise SystemExit(f"Unexpected boot32 instruction count for {word}")
+            expected = expected.replace(before, before[:3] + bytes([value]))
+        if (out / f"boot{n}.text").read_bytes() != expected:
+            raise SystemExit(f"Unexpected startup changes in boot{n}")
     # Match the two pulse programs outside the three-instruction signaling decision.
     periodic = (out / "irq_periodic.text").read_bytes()
     touch = (out / "irq_touch.text").read_bytes()

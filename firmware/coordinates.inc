@@ -1,5 +1,9 @@
-! %l1 counts accepted index changes after warm-up. Average 32 scans per
+! %l1 counts accepted index changes after warm-up. Average 2^BASELINE_SHIFT per
 ! buffer in two arrays of word sums, A at 4e80, B at 5100.
+.ifndef BASELINE_SHIFT
+.set BASELINE_SHIFT, 5
+.endif
+.set BASELINE_SCANS, (2 << BASELINE_SHIFT)
     mov 640, %o0
 evict:
     subcc %o0, 32, %o0
@@ -31,7 +35,7 @@ channel:
     ble accumulate
     mov 0, %o5
     ld [%o1], %o5
-    cmp %l1, 64
+    cmp %l1, BASELINE_SCANS
     bg difference
     nop
 accumulate:
@@ -39,8 +43,8 @@ accumulate:
     ba advance
     st %o5, [%o1]
 difference:
-    add %o5, 16, %o5
-    srl %o5, 5, %o5
+    add %o5, (1 << (BASELINE_SHIFT - 1)), %o5
+    srl %o5, BASELINE_SHIFT, %o5
     sub %o4, %o5, %o4
     ! Publish whole words. Halfword stores duplicated the last value on I2C.
     andcc %l6, 1, %g0
@@ -67,9 +71,16 @@ advance:
     cmp %l0, %l3
     bne stopped
     nop
-    cmp %l1, 64
+    cmp %l1, BASELINE_SCANS
+.ifdef BOOT_TIMING
+    bl wait_index
+    add %g7, 4, %o0
+    be,a wait_index
+    st %o0, [%g1 + 48]           ! B0 = 47534c39 after the last baseline sample
+.else
     ble wait_index
     nop
+.endif
 
     st %i2, [%o2 + 280]          ! channel 140 and zero padding
     cmp %i0, 180

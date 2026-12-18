@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 
+import boot
 import drift
 import irq
 import reader
@@ -57,6 +58,25 @@ def check(port, op, expected):
     if not counts[0] < counts[1] < counts[2]:
         raise RuntimeError("Counter did not advance")
     return counts[-1]
+
+
+def capture_boot(port, log):
+    print("Keep the panel and bezel clear until all 120 resets finish.", flush=True)
+    trials = []
+    for i, n in enumerate(boot.ORDER, 1):
+        try:
+            line = command(port, "*")
+        except RuntimeError as exc:
+            print("error", exc, file=log, flush=True)
+            raise
+        print(line, file=log, flush=True)
+        trial = boot.parse(line, n)
+        trials.append(trial)
+        if not trial.clean:
+            print(f"Unexpected startup report on trial {i}: {line}", flush=True)
+        if i % 20 == 0:
+            print(f"{i}/{len(boot.ORDER)} resets", flush=True)
+    print(boot.summarize(trials))
 
 
 def capture(port, log, seconds, *, independent=False):
@@ -569,6 +589,7 @@ def run():
     mode.add_argument("--compact", type=int, metavar="SECONDS", help="time the eight-byte coordinate report")
     mode.add_argument("--coordinates", type=int, metavar="SECONDS", help="verify on-controller coordinates")
     mode.add_argument("--touch", type=int, metavar="SECONDS", help="record independent scans without an OEM backup")
+    mode.add_argument("--boot", action="store_true", help="time 30 controller resets per baseline length")
     mode.add_argument("--independent", choices=INDEPENDENT, help="compare scan settings without OEM code")
     mode.add_argument("--eviction", choices=EVICTION,
                       help="compare fixed and conflicting reads with ASI 2 writes or without them (-only)")
@@ -588,7 +609,7 @@ def run():
     mode.add_argument("--registers", action="store_true", help="compare live and restarted scan registers")
     mode.add_argument("--handoff", action="store_true", help="replace OEM processing with the SPARC monitor")
     args = parser.parse_args()
-    diagnostic = (args.setup or args.live or args.registers or args.startup or args.visibility
+    diagnostic = (args.boot or args.setup or args.live or args.registers or args.startup or args.visibility
                   or args.freshness or args.word_map or args.counter_read or args.line_sweep or args.period_sweep
                   or args.eviction or args.independent)
     durations = (args.touch, args.coordinates, args.compact, args.drift)
@@ -617,7 +638,10 @@ def run():
                 raise RuntimeError("No A4 response")
             print("   ID       B0       B4       B8       BC       RAM[0]")
             check(port, "C", "47534c31")
-            if args.wake:
+            if args.boot:
+                with args.log.open("x") as log:
+                    capture_boot(port, log)
+            elif args.wake:
                 with args.log.open("x") as log:
                     capture_wake(port, log, args.wake, args.device, args.devices)
             elif args.reader:
@@ -675,7 +699,7 @@ def run():
                         capture(port, log, args.seconds)
         finally:
             try:
-                if port.is_open and (args.independent or streaming):
+                if port.is_open and (args.boot or args.independent or streaming):
                     command(port, "Q")  # hold the touch controller in reset before rebooting the reader
             finally:
                 if port.is_open:
