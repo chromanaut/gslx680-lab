@@ -63,8 +63,9 @@ def check_program(out, name, packed, pages):
 def check_programs(out):
     images.build(out, None)
     check_program(out, "counter", (out / "counter.bin").read_bytes(), 1)
+    check_program(out, "setup", (out / "setup.bin").read_bytes(), 2)
     if "#define HAVE_SCAN 0" not in (out / "images.h").read_text().splitlines():
-        raise SystemExit("The counter build must disable OEM acquisition")
+        raise SystemExit("The independent build must disable OEM acquisition")
     # Assemble the diagnostics separately so CI never needs an OEM program.
     check_program(out, "monitor", images.assemble(out, "monitor"), 2)
     for name in ("live", "registers", "restart"):

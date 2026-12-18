@@ -142,6 +142,18 @@ For the observed result `114`, the code following the branch at `1B0C` writes ba
 At `1B48` the code clears the upper ten bits of `FF08007C`.
 These operations account for the measured bit changes, though the function of those fields remains unknown.
 
+## Independent register setup
+
+**Measured.** The [setup program](firmware/setup.s) fits in pages zero and one.
+After checking the counter signature, the bridge halts the core, uploads both pages and starts it once.
+The probe publishes `47534C34` at B0 and records the index and six register words every 65,536 heartbeat ticks.
+
+After the first sample it changes only the low five bits of `FF050004` and low eleven bits of `FF050040`, then fills all four address slots.
+It uses individual 32-bit transfers for these registers and paired transfers for the saved words in aligned RAM.
+After sample 15 it restores the six words from the first record at `4E08–4E1F`.
+The final sample [verified the restoration](FINDINGS.md#6-can-we-set-the-scan-registers-without-the-oem-program).
+The probe never writes to the `FF080000` bank.
+
 ## Sources
 
 - Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.
