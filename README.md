@@ -16,6 +16,21 @@ python3 view.py examples/sweeps.log.gz sweeps.html
 python3 view.py examples/bezel.log.gz bezel.html
 ```
 
+## Continuous integration
+
+[CI](.github/workflows/ci.yml) runs on pull requests to `main` and pushes to `main`.
+To repeat the checks from the repository root, put LLVM's `llvm-mc` and `llvm-objcopy` on PATH and run these commands.
+
+```sh
+python3 -m unittest -v
+python3 ci.py
+```
+
+The checks replay both recordings and verify the packed SPARC counter in a temporary directory.
+They need no hardware, ESP-IDF or OEM backup.
+Run them before pushing to catch tracked `.bin`, `.elf`, `.o` and `images.h` files or the known uncompressed V1.1.7 table under another name.
+CI runs after publication, so keep backups outside the repository.
+
 ## Run on a reader
 
 Use an ESP-IDF 6.1 shell with its Python environment active, plus LLVM with the SPARC backend.

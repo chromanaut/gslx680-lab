@@ -1,0 +1,63 @@
+"""Check the public checkout without a reader, ESP-IDF or an OEM image."""
+
+import json
+import os
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+
+import images
+import view
+
+
+def check_files():
+    # Include force-added files that would normally be ignored. Never print file contents.
+    entries = subprocess.check_output(["git", "ls-files", "--stage", "-z"])
+    for entry in entries.rstrip(b"\0").split(b"\0"):
+        info, name = entry.split(b"\t", 1)
+        mode, oid, _ = info.split()
+        path = Path(os.fsdecode(name))
+        if path.suffix.lower() in {".bin", ".elf", ".o"} or path.name == "images.h":
+            raise SystemExit(f"Tracked firmware or build output: {path}")
+        if not mode.startswith(b"100"):
+            continue
+        # Read exactly the indexed blob even when a later edit changed the local file.
+        blob = subprocess.check_output(["git", "cat-file", "blob", oid.decode("ascii")])
+        try:
+            images.pages(blob)
+        except ValueError:
+            continue
+        raise SystemExit(f"Found the A4 V1.1.7 OEM table in {path}")
+
+
+def check_replays(out):
+    before, after = Path("view.html").read_text().split("/*data*/")
+    for name in ("sweeps", "bezel"):
+        html = out / f"{name}.html"
+        view.render(Path("examples") / f"{name}.log.gz", html)
+        payload = html.read_text().removeprefix(before).removesuffix(after)
+        frames, peaks = json.loads(payload)
+        if not frames or not peaks:
+            raise SystemExit(f"Missing sensor data in {html.name}")
+
+
+def check_counter(out):
+    images.build(out, None)
+    code = (out / "counter.text").read_bytes()
+    page = (out / "counter.bin").read_bytes()
+    # Page zero starts with a SPARC nop. Check all word conversions and the trailing padding.
+    if len(page) != 129 or page[:5] != bytes.fromhex("00 00 00 00 01"):
+        raise SystemExit("Expected one counter page starting with a nop")
+    decoded = b"".join(page[i:i+4][::-1] for i in range(1, 129, 4))
+    if decoded != code.ljust(128, b"\0"):
+        raise SystemExit("Packed counter differs from the assembled SPARC instructions")
+    if "#define HAVE_SCAN 0" not in (out / "images.h").read_text().splitlines():
+        raise SystemExit("The counter build must disable OEM acquisition")
+    print(f"Verified {len(code)} bytes of SPARC code in one page")
+
+
+if __name__ == "__main__":
+    check_files()
+    with TemporaryDirectory() as tmp:
+        check_replays(Path(tmp))
+        check_counter(Path(tmp))
