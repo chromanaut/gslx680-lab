@@ -105,9 +105,11 @@ At the start of processing, the first word of the buffer selected by routine `13
 At the end we saw only every fourth frame, consistent with early exits.
 The interval between these calls does not establish the touch report rate.
 
+[The startup test](#startup-write-order) isolates the write that starts the index advancing.
+
 **Hypothesis.** The early accumulation may establish a calibration baseline.
 Writes to `FF080000` and nearby registers appear to configure the analog front end.
-The individual fields and the trigger for a new scan remain unknown.
+The individual fields remain unidentified.
 
 ## How the live probe works
 
@@ -153,6 +155,36 @@ It uses individual 32-bit transfers for these registers and paired transfers for
 After sample 15 it restores the six words from the first record at `4E08–4E1F`.
 The final sample [verified the restoration](FINDINGS.md#6-can-we-set-the-scan-registers-without-the-oem-program).
 The probe never writes to the `FF080000` bank.
+
+## Startup write order
+
+**Measured.** At `1AE8` startup writes `80010101` to `FF080000`.
+Its final two stores write `FFFFFFFF` to `FF030004` at `1BD0` and `80010000` to `FF080000` at `1BD4`.
+The latter clears bits 8 and 0 relative to the earlier write.
+
+For `--startup`, [the builder](images.py) replaces the instruction at `1BCC` with an unconditional branch that skips its delay slot.
+The skipped word at `1BD0` balances the original checksum.
+The [probe](firmware/startup.s) enters at `4D80` for mask first or `4D88` for control first.
+It uses the original register window to issue both writes and return to the caller.
+The bridge starts the modified RAM copy once and waits for a byte count of 384 at `4E7C`.
+
+The 16 records in `4E80–4FFF` cover four intervals before either store, eight between stores and four after both.
+Each `J` line gives six hexadecimal words.
+
+| Word | Meaning |
+|---|---|
+| 1 | Record number in the low byte. Bit 8 marks the mask write and bit 9 the control write. |
+| 2–3 | Last index at `FF050048` and cumulative changes observed while polling it 8,192 times per interval |
+| 4 | Frame counter at `0500` |
+| 5–6 | Counts of 32-bit words different from `AAAAAAAA` among the 80 words at each of `5F80` and `60C0` |
+
+**Inferred.** [The two orders](FINDINGS.md#7-which-write-advances-the-scan-index) separate scan index progress from CPU frame handling.
+The fields are read sequentially and interrupts can extend an interval.
+The observed change count gives a lower bound on index transitions.
+
+**Hypothesis.** The call at `23D8` to `0DB8` may affect cache visibility.
+That routine writes `0041000F` through ASI 2 at address zero before the handler reads the frame counter.
+The eight visible words in buffer B alone cannot establish the purpose of that operation.
 
 ## Sources
 

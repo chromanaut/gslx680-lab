@@ -97,6 +97,36 @@ def snapshots(port, op, tag):
     return rows
 
 
+def trace_startup(port, order):
+    """Compare scan progress with the OEM frame counter around the two final stores."""
+    op, middle = {"mask-first": ("D", 1), "control-first": ("E", 2)}[order]
+    before = check(port, op, "5a5a5a5a")
+    rows = []
+    counters = [(0, 0)]  # Index changes and frames, indexed by record number.
+    print("  phase+row index    changes  frame    words A  words B")
+    phases = [0] * 4 + [middle] * 8 + [3] * 4
+    for number, phase in enumerate(phases, 1):
+        reply = command(port, "R")
+        if not re.fullmatch(r"J(?: [0-9a-f]{8}){6}", reply):
+            raise RuntimeError("Invalid startup record")
+        marker, index, total, frame, a, b = (int(field, 16) for field in reply.split()[1:])
+        if marker != ((phase << 8) | number):
+            raise RuntimeError("Unexpected startup phase or record number")
+        if index > 0xffff or max(a, b) > 80:
+            raise RuntimeError("Invalid startup index or buffer count")
+        if not 0 <= total - counters[-1][0] <= 8192:
+            raise RuntimeError("Invalid scan index change count")
+        counters.append((total, frame))
+        rows.append(reply)
+        print(reply)
+    if check(port, "S", "5a5a5a5a") <= before:
+        raise RuntimeError("OEM counter stalled after startup")
+    print("Between writes (decimal)")
+    print("Observed index changes", counters[12][0] - counters[4][0])
+    print("OEM frame counter advance", counters[12][1] - counters[4][1])
+    return rows
+
+
 def verify_setup(rows):
     """Check the complete words, including the bits outside the dimension fields."""
     if len(rows) != 16:
@@ -168,13 +198,16 @@ def run():
     parser.add_argument("--devices", type=Path, default=Path.home() / ".config/gslx680-lab/devices")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--seconds", type=int, default=90, help="duration of an OEM scan capture")
+    mode.add_argument("--startup", choices=["mask-first", "control-first"],
+                      help="separate the last two OEM startup writes")
     mode.add_argument("--setup", action="store_true", help="set, read back and restore scan dimensions and slots")
     mode.add_argument("--live", choices=["first", "last"], help="sample the scan engine during OEM processing")
     mode.add_argument("--registers", action="store_true", help="compare live and restarted scan registers")
     mode.add_argument("--handoff", action="store_true", help="replace OEM processing with the SPARC monitor")
     args = parser.parse_args()
-    if (args.setup or args.handoff or args.live or args.registers) and not args.log:
-        parser.error("--setup, --handoff, --live and --registers require an output log")
+    diagnostic = args.setup or args.live or args.registers or args.startup
+    if (diagnostic or args.handoff) and not args.log:
+        parser.error("--setup, --startup, --handoff, --live and --registers require an output log")
     if args.seconds < 6:
         parser.error("allow at least six seconds")
     import serial
@@ -192,8 +225,10 @@ def run():
                 raise RuntimeError("No A4 response")
             print("   ID       B0       B4       B8       BC       RAM[0]")
             check(port, "C", "47534c31")
-            if args.setup or args.live or args.registers:
-                if args.setup:
+            if diagnostic:
+                if args.startup:
+                    rows = trace_startup(port, args.startup)
+                elif args.setup:
                     rows = snapshots(port, "U", "U")
                 elif args.registers:
                     rows = compare_registers(port)

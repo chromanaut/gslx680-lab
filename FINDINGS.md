@@ -121,4 +121,22 @@ The index at `FF050048` was zero in every sample.
 We have verified independent register writes and readback.
 We have yet to acquire a scan independently.
 
-Next, trace which OEM startup writes precede the first scan interrupt.
+## 7. Which write advances the scan index?
+
+**The scan index advanced after the write to `FF080000` even with interrupts masked.**
+We separated the last two writes in [OEM startup](REVERSE_ENGINEERING.md#startup-write-order) and tested both orders twice.
+Each order produced two identical logs.
+
+| First write | Index changes during pause | Frame counter advance | Words different from `AAAAAAAA` at end of pause (A, B) |
+|---|---:|---:|---:|
+| [Interrupt mask](examples/startup-mask-first.txt) at `FF030004` | 0 | 0 | 0, 0 |
+| [Scan control](examples/startup-control-first.txt) at `FF080000` | 6 | 0 | 0, 8 |
+
+Before either write, the index and frame count stayed at zero and both buffers held the fill value.
+After both writes, the frame counter advanced and each buffer reached 75 words different from the fill.
+The counts above are decimal.
+They describe what the CPU read, which may differ from what the scan engine had written to RAM.
+
+The OEM program had already configured the panel.
+This result does not establish that the control write alone starts a freshly reset chip or which of the two cleared bits matters.
+Next, test whether the call to `0DB8` at the start of the frame handler changes how much buffer data the CPU can see while interrupts remain masked.

@@ -57,6 +57,28 @@ def live_pages(scan, probe, *, first):
     return bytes(table) + bytes([155]) + probe[1:]
 
 
+def startup_pages(scan, probe, *, control_first):
+    """Redirect the last two writes in the verified V1.1.7 startup routine."""
+    if len(probe) != 258 or probe[::129] != bytes([0, 1]) or probe[-4:] != bytes(4):
+        raise ValueError("expected two startup probe pages with a final byte count")
+    site = 0x1bcc
+    page, offset = divmod(site, 128)
+    numbers = scan[::129]
+    if len(scan) % 129 or numbers.count(page) != 1 or max(numbers) != 154:
+        raise ValueError("unexpected startup memory layout")
+    start = numbers.index(page) * 129
+    patch = bytearray(scan[start:start + 129])
+    # ba,a annuls its delay slot. Use that skipped word to preserve the OEM sum.
+    # The probe performs both stores and returns in the original register window.
+    a, b = struct.unpack_from("<II", patch, offset + 1)
+    entry = 0x4d88 if control_first else 0x4d80
+    branch = 0x30800000 | ((entry - site) // 4)
+    struct.pack_into("<II", patch, offset + 1, branch, (a + b - branch) & 0xffffffff)
+    code = bytearray(probe)
+    code[0], code[129] = 155, 156
+    return bytes(patch + code)
+
+
 def build(out, image):
     programs = {name: assemble(out, name) for name in ("counter", "setup")}
     for name, data in programs.items():
@@ -69,6 +91,9 @@ def build(out, image):
         programs["live_last"] = live_pages(programs["scan"], probe, first=False)
         programs["settings"] = live_pages(programs["scan"], assemble(out, "registers"), first=True)
         programs["restart_probe"] = assemble(out, "restart")
+        startup = assemble(out, "startup")
+        programs["mask_first"] = startup_pages(programs["scan"], startup, control_first=False)
+        programs["control_first"] = startup_pages(programs["scan"], startup, control_first=True)
     with (out / "images.h").open("w") as f:
         print(f"#define HAVE_SCAN {int(bool(image))}", file=f)
         for name, data in programs.items():
