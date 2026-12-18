@@ -1,11 +1,12 @@
 from io import StringIO
+from itertools import groupby
 from pathlib import Path
 import struct
 import unittest
 from unittest.mock import patch
 
 from images import LINE_READS, PERIOD_READS, live_pages, pages, startup_pages
-from run import (changed_channels, compare_registers, handoff, live_scan, snapshots, trace_freshness,
+from run import (capture, changed_channels, compare_registers, handoff, live_scan, snapshots, trace_freshness,
                  trace_startup, trace_sweep, trace_visibility, trace_word_map, verify_setup)
 from view import analyze, load, read
 
@@ -27,6 +28,47 @@ class ProbeTests(unittest.TestCase):
                 taps = [frames[i] for i in peaks if frames[i][4] == [928, 32, 1]]
                 self.assertEqual(len(taps), 4)
                 self.assertTrue(all(frame[-1].index(frame[5]) == 140 for frame in taps))
+
+    def test_independent_touch_recording(self):
+        examples = Path(__file__).with_name("examples")
+        idle, peaks = analyze(load(examples / "independent-idle.log.gz"))
+        self.assertEqual(len(idle), 128)
+        self.assertEqual(peaks, [])
+        self.assertEqual(max(f[5] for f in idle), 34)
+
+        rows = load(examples / "independent-touch.log.gz")
+        self.assertEqual(len(rows), 1189)
+        for i, (_, addr, span, _, contact, tag, samples) in enumerate(rows):
+            self.assertEqual(addr, ("5f80", "60c0")[i % 2])
+            self.assertIn(span, (2, 3))
+            self.assertIsNone(contact)
+            self.assertEqual(tag, "I")
+            self.assertEqual(samples[150:], (0xaaaa,) * 10)
+        frames, peaks = analyze(rows)
+        self.assertEqual([frames[i][-1].index(frames[i][5]) for i in peaks],
+                         [67, 135, 134, 4, 5, 67, 140, 140])
+
+        # Follow the strongest channel during each swipe, collapsing repeated positions.
+        def path(start, end, coordinate):
+            positions = (coordinate(delta.index(peak)) for t, *_, peak, tag, delta in frames
+                         if start <= t < end and peak >= 180)
+            return [pos for pos, _ in groupby(positions)]
+
+        self.assertEqual(path(33, 38, lambda i: i % 10), [0, 5, 1, 6, 2, 7, 3, 8, 4, 9])
+        self.assertEqual(path(38, 42, lambda i: i // 10), [*range(13, -1, -1), 14])
+
+    def test_independent_frame_type(self):
+        frame = "I 5f80 00000001 00000004 0 " + "0000" * 160
+        with self.assertRaisesRegex(ValueError, "unrecognized"):
+            read("0 " + frame + " 0000000000000000")
+        rows = load(Path(__file__).with_name("examples") / "independent-idle.log.gz")
+        with self.assertRaisesRegex(ValueError, "mix"):
+            analyze(rows + [read("11 " + frame.replace("I", "F"))])
+        for independent, reply in ((False, frame), (True, frame.replace("I", "F")),
+                                   (True, frame.replace("5f80", "60c0"))):
+            with (self.subTest(reply=reply[:6]), patch("run.command", return_value=reply),
+                  patch("sys.stdout", new=StringIO()), self.assertRaisesRegex(RuntimeError, "Unexpected scan")):
+                capture(None, StringIO(), 6, independent=independent)
 
     def replay_handoff(self, records):
         status = "S b4820000 47534c32 00000001 00000000 00000000 01000000"

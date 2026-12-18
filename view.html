@@ -18,14 +18,14 @@ pre{background:#132837;padding:16px;border-radius:10px;font-size:14px;line-heigh
 <section>
 <b>EEGOREAD A4 &nbsp; / &nbsp; GSLX680</b>
 <h1>Touch sensor readings</h1>
-<p>The grid follows the upright display. Brighter cells show a larger increase from the first five seconds of idle readings. Blue indicates a decrease.</p>
+<p>The grid uses the channel order measured with the original firmware and the display upright. Brighter cells show a larger increase from the first five seconds of idle readings. Blue indicates a decrease.</p>
 <div><button id="play">Play</button> <span id="stamp"></span></div>
 <input type="range" id="time" min="0" aria-label="Read time">
 <small>Jump to a signal peak</small>
 <div id="peaks"></div>
 <pre id="status"></pre>
-<p>Channel 140 at the lower left of the separate strip responds to the bottom-center key. Strip positions indicate memory order only.</p>
-<small>Each buffer read spans several scans. A matching pair of OEM reports, when available, precedes the read. The firmware may suppress an edge touch.</small>
+<p>Channel 140 at the lower left of the separate strip responds to the bottom-center sensor. Strip positions indicate memory order only.</p>
+<small>Each buffer read spans several scans. Independent scans contain raw readings only. For OEM scans, matching reports are sampled just before the read.</small>
 </section>
 </main>
 <script>
@@ -34,7 +34,7 @@ const $=id=>document.getElementById(id);
 const c=$('map').getContext('2d'), slider=$('time');
 slider.max=data.length-1;
 function draw(i){
- const [t,addr,span,irq,contact,peak,d]=data[i];
+ const [t,addr,span,irq,contact,peak,source,d]=data[i];
  slider.value=i;
  c.clearRect(0,0,840,1300);
  c.textAlign='center';
@@ -52,9 +52,9 @@ function draw(i){
  c.fillStyle='#abc3d1';c.fillText('AUXILIARY CHANNELS 140–149',420,1175);
  $('stamp').textContent=t.toFixed(2)+' s / '+data.at(-1)[0].toFixed(1)+' s';
  const report=contact===null?'unavailable':!contact.length?'no contact':
-  'X '+contact[0]+'  Y '+contact[1]+'  flag '+contact[2]+(contact[2]===1?' · Home':'');
+  'X '+contact[0]+'  Y '+contact[1]+'  flag '+contact[2]+(contact[2]===1?' · bottom sensor':'');
  $('status').textContent=['Buffer     0x'+addr.toUpperCase()+'   Δ counter '+span,
- 'Peak       '+peak+'   channel '+d.indexOf(peak),'OEM        '+report,
+ 'Peak       '+peak+'   channel '+d.indexOf(peak),source==='I'?'Independent scan · raw data only':'OEM        '+report,
  'IRQ        '+irq+' at read start'].join('\n');
 }
 let timer;

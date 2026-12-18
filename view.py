@@ -10,7 +10,7 @@ import sys
 
 def read(line):
     t, tag, address, before, after, irq, data, *report = line.split()
-    if tag != "F" or address not in ("5f80", "60c0") or len(report) > 1:
+    if tag not in ("I", "F") or address not in ("5f80", "60c0") or len(report) > 1 or (tag == "I" and report):
         raise ValueError("unrecognized buffer record")
     samples = struct.unpack("<160H", bytes.fromhex(data))
     contact = None
@@ -18,7 +18,7 @@ def read(line):
         header, y, x = struct.unpack("<IHH", bytes.fromhex(report[0]))
         contact = [x & 4095, y & 4095, y >> 12] if header & 255 else []
     return (float(t), address, (int(after, 16) - int(before, 16)) & 0xffffffff,
-            int(irq), contact, samples)
+            int(irq), contact, tag, samples)
 
 
 def analyze(rows):
@@ -30,7 +30,9 @@ def analyze(rows):
         base[addr] = list(map(median, zip(*idle)))
     frames, peaks = [], []
     last = -1
-    for t, addr, dt, irq, contact, samples in rows:
+    for t, addr, dt, irq, contact, tag, samples in rows:
+        if tag != rows[0][-2]:
+            raise ValueError("cannot mix independent and OEM scans")
         delta = [round(x - y) for x, y in zip(samples, base[addr])]
         peak = max(delta[:150])
         if t >= 5 and peak >= 180:
@@ -39,7 +41,7 @@ def analyze(rows):
             elif peak > frames[peaks[-1]][5]:
                 peaks[-1] = len(frames)
             last = t
-        frames.append((t, addr, dt, irq, contact, peak, delta))
+        frames.append((t, addr, dt, irq, contact, peak, tag, delta))
     return frames, peaks
 
 

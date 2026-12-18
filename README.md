@@ -12,6 +12,7 @@ Open it locally and select a peak or scrub through the recording.
 
 ```sh
 python3 -m unittest
+python3 view.py examples/independent-touch.log.gz independent-touch.html
 python3 view.py examples/sweeps.log.gz sweeps.html
 python3 view.py examples/bezel.log.gz bezel.html
 ```
@@ -35,7 +36,8 @@ CI runs after publication, so keep backups outside the repository.
 
 Start with the counter test.
 It runs a tiny program on the touch controller without a firmware backup.
-With the same build, you can [set and restore scan registers](#6-set-and-restore-scan-registers), [start the scan engine](#16-capture-raw-scans-without-an-oem-backup) or [check all 141 mapped positions](#17-check-scan-coverage).
+To see your touches on a heatmap, go straight to [experiment 18](#18-record-touches-without-an-oem-backup) after the counter test.
+The same build also supports [register setup](#6-set-and-restore-scan-registers), [scan startup](#16-capture-raw-scans-without-an-oem-backup) and [coverage checks](#17-check-scan-coverage).
 Experiments 2–5 and 7–15 need a local backup of the original A4 or A4 Lite firmware (V1.1.7).
 
 > **Keep USB connected and skip the flash commands printed by ESP-IDF.**
@@ -445,3 +447,27 @@ python run.py a4lite captures/seq15.txt --independent seq15
 ```
 
 The number after `seq` counts register writes. All five probes run the same loops and start the scan engine.
+
+### 18. Record touches without an OEM backup
+
+Use the build from the counter test. Keep the reader upright with USB connected.
+The display stays unchanged during capture.
+
+```sh
+python run.py a4lite captures/touch.log --touch 90
+```
+
+1. Leave the panel clear until the terminal prints `Touch now`. The first five seconds set the baseline.
+2. Hold the center, then the top left, top right, bottom right and bottom left for about two seconds each. Lift between targets.
+3. Swipe slowly from left to right across the middle. Lift, then swipe from top to bottom down the middle.
+4. Hold the bottom-center bezel. Leave the panel clear until the 90 seconds finish and the reader resets.
+
+Generate the offline replay and open `captures/touch.html` in a browser.
+
+```sh
+python3 view.py captures/touch.log captures/touch.html
+```
+
+Select a peak to jump to a hold or drag the slider to follow a swipe.
+[On our Lite](FINDINGS.md#18-do-independent-scans-follow-a-finger), the bright cells followed the finger and the bottom-center hold lit up channel 140 in the separate strip.
+The viewer shows raw signal changes. The independent program does not yet report touch coordinates.

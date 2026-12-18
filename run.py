@@ -53,7 +53,8 @@ def check(port, op, expected):
     return counts[-1]
 
 
-def capture(port, log, seconds):
+def capture(port, log, seconds, *, independent=False):
+    tag = "I" if independent else "F"
     print("Keep the panel clear for five seconds.", flush=True)
     start = time.monotonic()
     index = 0
@@ -62,7 +63,8 @@ def capture(port, log, seconds):
         op = "AB"[index % 2]
         frame = command(port, op)
         elapsed = time.monotonic() - start
-        if not frame.startswith("F 5f80 " if op == "A" else "F 60c0 "):
+        address = "5f80" if op == "A" else "60c0"
+        if not frame.startswith(f"{tag} {address} "):
             raise RuntimeError("Unexpected scan buffer")
         print(f"{elapsed:.4f} {frame}", file=log, flush=True)
         if not announced and elapsed >= 5:
@@ -389,6 +391,7 @@ def run():
     parser.add_argument("--devices", type=Path, default=Path.home() / ".config/gslx680-lab/devices")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--seconds", type=int, default=90, help="duration of an OEM scan capture")
+    mode.add_argument("--touch", type=int, metavar="SECONDS", help="record independent scans without an OEM backup")
     mode.add_argument("--independent", choices=INDEPENDENT, help="compare scan settings without OEM code")
     mode.add_argument("--eviction", choices=EVICTION,
                       help="compare fixed and conflicting reads with ASI 2 writes or without them (-only)")
@@ -411,9 +414,9 @@ def run():
     diagnostic = (args.setup or args.live or args.registers or args.startup or args.visibility
                   or args.freshness or args.word_map or args.counter_read or args.line_sweep or args.period_sweep
                   or args.eviction or args.independent)
-    if (diagnostic or args.handoff) and not args.log:
+    if (diagnostic or args.handoff or args.touch is not None) and not args.log:
         parser.error("this experiment requires an output log")
-    if args.seconds < 6:
+    if args.seconds < 6 or (args.touch is not None and args.touch < 6):
         parser.error("allow at least six seconds")
     import serial
     from esptool.reset import HardReset
@@ -430,7 +433,12 @@ def run():
                 raise RuntimeError("No A4 response")
             print("   ID       B0       B4       B8       BC       RAM[0]")
             check(port, "C", "47534c31")
-            if diagnostic:
+            if args.touch is not None:
+                check(port, "!", "47534c36")
+                with args.log.open("x") as log:
+                    capture(port, log, args.touch, independent=True)
+                check(port, "S", "47534c36")
+            elif diagnostic:
                 if args.independent:
                     rows = trace_word_map(port, args.independent)
                 elif args.line_sweep:
@@ -464,7 +472,7 @@ def run():
                         capture(port, log, args.seconds)
         finally:
             try:
-                if args.independent:
+                if args.independent or args.touch is not None:
                     command(port, "Q")  # hold the touch controller in reset before rebooting the reader
             finally:
                 HardReset(port, uses_usb=True)()

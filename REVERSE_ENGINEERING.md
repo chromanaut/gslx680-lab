@@ -403,6 +403,23 @@ CI checks that adjacent variants differ only at the store instructions, with no-
 **Measured.** [The comparison](FINDINGS.md#17-which-registers-extend-scan-coverage) links the first 14 writes to coverage of raw positions 0–139 and the write to `FF0800D8` to variation at position 140.
 We tested groups of settings. Individual register-to-electrode assignments remain open.
 
+## Continuous independent acquisition
+
+The [380-byte program](firmware/independent_touch.s) shares initialization and the bounded index poll with `seq16`.
+It checks each new index against the previous index plus one modulo four.
+After two warm-up transitions, it publishes `47534C36` at B0 and counts subsequent changes at B4.
+A timeout or unexpected index returns the scan engine to its pre-start state and clears B0.
+
+USB command `!` replaces the independent counter with this three-page program.
+The bridge waits 100 ms for startup. Commands `A` and `B` then read 320 bytes directly from `5F80` and `60C0` over I2C.
+The SPARC program never reads the buffers, so it needs no cache eviction loop.
+The bridge checks the B0 signature and requires B4 to advance during each read.
+These `I` records omit the OEM report. The runner sends `Q` to hold the controller in reset before rebooting the reader.
+
+[The gesture recording](FINDINGS.md#18-do-independent-scans-follow-a-finger) used a 50 ms startup wait.
+B4 was already 1 on the first check. We increased the wait to allow more time for the third transition and verified it with the idle recording.
+Both runs used identical SPARC code.
+
 ## Sources
 
 - Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.
