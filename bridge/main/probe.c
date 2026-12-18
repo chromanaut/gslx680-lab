@@ -196,11 +196,22 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
   return true;
 }
 
-// Both variants save the original differences for the middle two sensor rows.
+// All three images save the original differences for the middle two sensor rows.
+static uint32_t held_signature(char tag) {
+  if (tag == '|') return 0x47534c3b;
+  if (tag == '{') return 0x47534c3a;
+  return 0x47534c37;
+}
+
 static bool held_start(char tag) {
-  bool recover = tag == '{';
-  if (!prepare() || !upload(recover ? recovery : irq_touch, recover ? sizeof recovery : sizeof irq_touch) ||
-      !set(0xe0, 0, 1100)) return false;
+  if (!prepare()) return false;
+  switch (tag) {
+    case '(': if (!upload(irq_touch, sizeof irq_touch)) return false; break;
+    case '{': if (!upload(recovery, sizeof recovery)) return false; break;
+    case '|': if (!upload(recovery6, sizeof recovery6)) return false; break;
+    default: return false;
+  }
+  if (!set(0xe0, 0, 1100)) return false;
   uint32_t state[3], sums[2][20];
   int64_t deadline = esp_timer_get_time() + 500000;
   do {
@@ -209,7 +220,7 @@ static bool held_start(char tag) {
       strcpy(error, "ERROR no first held report");
       return false;
     }
-  } while (state[0] != (recover ? 0x47534c3a : 0x47534c37) || state[1] != 65);
+  } while (state[0] != held_signature(tag) || state[1] != 65);
   for (unsigned bank = 0; bank < 2; ++bank)
     if (!memory(0x4e80 + 640 * bank + 4 * 60, (uint8_t*)sums[bank], sizeof sums[bank])) return false;
   char line[400];
@@ -221,9 +232,10 @@ static bool held_start(char tag) {
   return true;
 }
 
-static bool held_frame(unsigned scan, bool recover) {
+static bool held_frame(unsigned scan, char tag) {
   uint32_t state[2], header[3], values[10];
-  uint32_t signature = recover ? 0x47534c3a : 0x47534c37;
+  bool recover = tag != '(';
+  uint32_t signature = held_signature(tag);
   int64_t deadline = esp_timer_get_time() + 100000;
   do {
     if (!read_reg(0xb0, state, sizeof state)) return false;
@@ -680,6 +692,7 @@ void app_main(void) {
       case '?':
         send_line("A4");
         continue;
+      case '|':
       case '{':
       case '(':
         tag = 0;
@@ -689,7 +702,7 @@ void app_main(void) {
         if (ok) tag = cmd;
         break;
       case ')':
-        ok = (tag == '(' || tag == '{') && held_frame(row, tag == '{');
+        ok = (tag == '(' || tag == '{' || tag == '|') && held_frame(row, tag);
         if (ok) ++row;
         break;
       case '*':

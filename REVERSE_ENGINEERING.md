@@ -660,6 +660,18 @@ RAM at `3000` holds 141 correction words followed by that state.
 the report threshold. Other channels can raise the peak or contribute to the decision. In `--model` mode only
 the 20 recorded channels participate. That mode estimates detection and cannot reconstruct the full centroid.
 
+## Six-scan lift recovery
+
+Command `|` loads the [1,304-byte variant](firmware/recovery6.s) with signature `47534C3B`.
+It uses the same 11 pages and 32 baseline samples per buffer. The first eligible scan is 70.
+For scan `n`, the [loop](firmware/recovery.inc) reads slots `(n − 5) & 7` through `n & 7` in order,
+wrapping at eight. The two older slots could contain a finger still on the panel.
+All other channel and correction limits stay the same.
+
+Scan 1,088 is the last chance to commit. A pending search closes at 1,089, about 19 seconds after baseline.
+The `six-idle` reference follows that transition before 30 shorter starts. The `six-touch` and `six-window`
+runs use the same frame layout as `recover-touch` and `recover-window`. The startup tag distinguishes the programs.
+
 ## Sources
 
 - Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.

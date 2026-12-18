@@ -6,10 +6,10 @@
     bne recovery_end
     cmp %l0, 0
     bne recovery_close           ! never adjust after a reported contact
-    cmp %l1, 576
-    bg recovery_close            ! only the first 512 reports
-    cmp %l1, 72
-    bl recovery_end              ! need eight post-baseline scans
+    cmp %l1, (BASELINE_SCANS + LIFT_WINDOW)
+    bg recovery_close
+    cmp %l1, (BASELINE_SCANS + LIFT_SCANS)
+    bl recovery_end              ! need a complete post-baseline history
     nop
 
     mov 0, %i2                   ! number of qualifying channels
@@ -23,11 +23,21 @@ recovery_channel:
     bg recovery_next
     sethi %hi(0x5400), %o2
     add %o2, %o0, %o2
-    mov 8, %o3
+    mov LIFT_SCANS, %o3
     mov %o1, %o4                 ! minimum
     mov %o1, %o5                 ! maximum
 recovery_sample:
+.if LIFT_SCANS == 8
     ldsh [%o2], %o1
+.else
+    ! Slot zero is not necessarily the oldest. Visit scan - 5 through
+    ! scan, wrapping at eight slots and skipping the two stale entries.
+    add %l1, 1, %i3
+    sub %i3, %o3, %i3
+    and %i3, 7, %i3
+    umul %i3, 320, %i3
+    ldsh [%o2 + %i3], %o1
+.endif
     cmp %o1, -180
     bg recovery_next
     cmp %o1, -1536
@@ -42,7 +52,11 @@ recovery_min:
 recovery_max:
     subcc %o3, 1, %o3
     bne recovery_sample
+.if LIFT_SCANS == 8
     add %o2, 320, %o2
+.else
+    nop
+.endif
 
     sub %o5, %o4, %o0
     cmp %o0, 64

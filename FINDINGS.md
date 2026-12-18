@@ -647,3 +647,35 @@ Only the original differences in channels 60–79 drive the [model](recovery.py)
 
 Six stable scans with a 1,024-scan search is a candidate for a fresh test. The two-row model cannot establish
 what the full array will report. A shorter stability check or a longer search may also accept more disturbances.
+
+## 30. Do six stable scans and a longer search prevent missed taps?
+
+**The Lite detected 4/6 quick retaps and 2/3 taps after long holds.** All nine [gestures](examples/six-window.log.gz)
+were distinct, with no early reports. The [six-scan program](firmware/recovery6.s) kept 32 baseline samples per buffer
+and doubled the search to 1,024 scans. We used one USB-powered Lite without an OEM backup.
+
+The [untouched reference](examples/six-idle.log.gz) stayed clear until the search closed at scan 1,089.
+All 30 subsequent starts passed with 96 scans each. Across all 3,905 scans the highest controller peak was 26.
+There were no corrections or contacts.
+
+| Missed trial | First clear scan | Correction scan | Tap scans | Reference peak | Controller peak |
+|---|---:|---:|---:|---:|---:|
+| 1 · quick | 164 | 179 | 170–172 | 598 | 80 |
+| 6 · quick | 163 | 178 | 169–171 | 602 | 157 |
+| 8 · long | 728 | 733 | 827–830 | 473 | 118 |
+
+**Six clear scans can include a settling scan.** In trials 1 and 6, channels 62 and 67 varied by
+99 and 90 counts, then 65 and 93 counts respectively. Each exceeded the 64-count stability limit.
+Both channels settled for the last five scans. The controller corrected only after the tap ended.
+
+**The longer search reached all three lifts.** Corrections came at scans 734, 733 and 727.
+In trial 8, channel 62 varied by 82 counts over scans 728–733. The controller committed on other channels.
+One scan later the range on channel 62 fell to 17, but the one-time correction was already fixed.
+That channel peaked at 118 during the tap, below the threshold of 180.
+
+[Replay](held.py) with five stable scans and a 1,024-scan search predicts 6/6 quick and 2/3 long on this recording
+and 6/6 quick and 3/3 long on the previous one. These are estimates from two rows. Trial 7 reached 724 on the
+controller while the untouched reference in those rows peaked at 249. The two runs used different gestures.
+
+Keep the six-scan image experimental. Next, record which channels participate in each correction and test
+whether a channel that settles one scan later can join safely before the next contact.

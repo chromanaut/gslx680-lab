@@ -603,7 +603,7 @@ def run():
     mode.add_argument("--compact", type=int, metavar="SECONDS", help="time the eight-byte coordinate report")
     mode.add_argument("--coordinates", type=int, metavar="SECONDS", help="verify on-controller coordinates")
     mode.add_argument("--touch", type=int, metavar="SECONDS", help="record independent scans without an OEM backup")
-    mode.add_argument("--held-start", choices=("idle", "touch", "recover-idle", "recover-touch", "recover-window"),
+    mode.add_argument("--held-start", choices=tuple(held.MODES),
                       help="test held starts and lift recovery against an untouched reference")
     mode.add_argument("--boot", action="store_true", help="time 30 controller resets per baseline length")
     mode.add_argument("--independent", choices=INDEPENDENT, help="compare scan settings without OEM code")

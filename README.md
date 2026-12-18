@@ -46,6 +46,8 @@ python3 held.py examples/held-touch.log.gz
 python3 held.py examples/recovery-idle.log.gz
 python3 held.py examples/recovery-touch.log.gz
 python3 held.py examples/recovery-window.log.gz --compare
+python3 held.py examples/six-idle.log.gz
+python3 held.py examples/six-window.log.gz --compare
 ```
 
 ## Continuous integration
@@ -69,6 +71,7 @@ Start with the counter test.
 It runs a tiny program on the touch controller without a firmware backup.
 After the counter test, choose the data you want.
 
+- [Six-scan lift recovery](#30-test-six-scan-lift-recovery)
 - [Quick retaps and long holds](#29-test-quick-retaps-and-long-holds)
 - [Recovery after lifting a finger](#28-recover-after-lifting-a-finger-held-through-startup)
 - [Startup with a finger down](#27-start-with-a-finger-on-the-screen)
@@ -761,6 +764,25 @@ python3 held.py captures/window.log --compare
 
 Leave the screen clear between rounds. The gap is the number of clear scans between contacts.
 If no distinct tap is visible in the reference, replay marks the attempt unresolved.
-The first summary scores the controller. The four extra lines from `--compare` estimate the effects of changing
+The first summary scores the controller. The extra lines from `--compare` estimate the effects of changing
 one or both timing limits using only the middle two rows. [Our results](FINDINGS.md#29-when-does-lift-recovery-miss-a-tap)
 include both kinds of miss.
+
+### 30. Test six-scan lift recovery
+
+Use the counter build without a backup. Keep the screen and bezel clear for about two minutes.
+
+```sh
+python run.py a4lite captures/six-idle.log --held-start six-idle
+```
+
+Look for a clear reference through scan 1,089 and 30/30 clean starts. Wait for the reader to reboot.
+Start the next run with the panel clear and follow the [same nine gestures](#29-test-quick-retaps-and-long-holds).
+
+```sh
+python run.py a4lite captures/six-window.log --held-start six-window
+python3 held.py captures/six-window.log --compare
+```
+
+For the ten trials with a pause between lift and tap, use `--held-start six-touch` with a fresh log path.
+[Our results](FINDINGS.md#30-do-six-stable-scans-and-a-longer-search-prevent-missed-taps) cover the idle and nine-gesture runs.

@@ -76,13 +76,13 @@ class RecoveryTests(unittest.TestCase):
     def test_lift_and_tap_timing(self):
         with gzip.open(EXAMPLES / "recovery-touch.log.gz", "rt") as log:
             self.assertEqual(next(log).strip(), "recover-touch")
-            reference = held.Start(next(log).strip(), recover=True).means
+            reference = held.Start(next(log).strip(), tag="{").means
             trials = []
             states = []
             peaks = []
             for line in log:
                 if line.startswith("{"):
-                    start = held.Start(line.strip(), reference, recover=True)
+                    start = held.Start(line.strip(), reference, tag="{")
                     trials.append([])
                     states.append({})
                     peaks.append({})

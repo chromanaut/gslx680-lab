@@ -13,6 +13,14 @@ from recovery import CLOSED, Recovery
 from reports import unpack_point
 
 
+MODES = {
+    "idle": "(", "touch": "(",
+    "recover-idle": "{", "recover-touch": "{", "recover-window": "{",
+    "six-idle": "|", "six-touch": "|", "six-window": "|",
+}
+LABELS = {"(": "", "{": "recovery ", "|": "six-scan recovery "}
+
+
 @dataclass(frozen=True)
 class Frame:
     scan: int
@@ -30,11 +38,15 @@ class Frame:
 
 
 class Start:
-    def __init__(self, reply, reference=None, *, recover=False, model=False):
-        self.recover = recover
+    def __init__(self, reply, reference=None, *, tag="(", model=False):
+        self.tag = tag
+        self.recover = tag != "("
         self.model = model
-        self.rule = Recovery(20) if recover or model else None
-        tag = "{" if recover else "("
+        self.rule = None
+        if tag == "|":
+            self.rule = Recovery(20, stable=6, window=1024)
+        elif self.recover or model:
+            self.rule = Recovery(20)
         if not reply.startswith(tag) or not re.fullmatch(r" [0-3]( [0-9a-f]{8}){40}", reply[1:]):
             raise ValueError("invalid startup sums")
         _, index, *words = reply.split()
@@ -176,13 +188,14 @@ def project(trial, stable, window):
 
 def window_trials(start, read, cue, compare):
     reference = start.means
+    tag = start.tag
     trials = []
     for trial in range(1, 10):
         long_hold = trial > 6
         kind = "long" if long_hold else "quick"
         cue(f"{trial}/9 Hold the center ({kind})")
         wait_for(start, read, True, 16)
-        start = Start(read("{"), reference, recover=True)
+        start = Start(read(tag), reference, tag=tag)
         trials.append(window_trial(start, read, cue, long_hold))
 
     def summary(results):
@@ -190,37 +203,42 @@ def window_trials(start, read, cue, compare):
                 f"{results.count(None)} unresolved")
 
     measured = [score_tap(*t)[0] if t else None for t in trials]
-    lines = ["recovery window  " + summary(measured)]
+    lines = [f"{LABELS[tag]}window  " + summary(measured)]
     if compare:
-        for stable, window in ((8, 512), (6, 512), (8, 1024), (6, 1024)):
+        for stable, window in ((8, 512), (6, 512), (8, 1024), (6, 1024), (5, 1024)):
             results = [project(t, stable, window) for t in trials]
             lines.append(f"two-row model  {stable} stable, {window} window  " + summary(results))
     return "\n".join(lines)
 
 
 def experiment(mode, read, cue, *, model=False, compare=False):
-    if compare and mode != "recover-window":
-        raise ValueError("timing comparison requires a recover-window log")
-    recover = mode.startswith("recover-")
-    if recover and model:
-        raise ValueError("use the model with an original held-start recording")
-    mode = mode.removeprefix("recover-")
-    op = "{" if recover else "("
-    if mode not in ("idle", "touch") and not (recover and mode == "window"):
+    if compare and mode not in ("recover-window", "six-window"):
+        raise ValueError("timing comparison requires a recover-window or six-window log")
+    if mode not in MODES:
         raise ValueError("unknown held-start mode")
-    start = Start(read(op), recover=recover, model=model)
+    op = MODES[mode]
+    if op != "(" and model:
+        raise ValueError("use the model with an original held-start recording")
+    start = Start(read(op), tag=op, model=model)
     reference = start.means
-    for _ in range(32):
+    extended = mode == "six-idle"
+    mode = mode.rpartition("-")[2]
+    for _ in range(1025 if extended else 32):
         if start.frame(read(")")).point is not None:
             raise ValueError("reference startup was not clear")
+    if extended:
+        if start.decision != 1089 or start.rule.state != CLOSED:
+            raise ValueError("unexpected recovery during idle search")
+        cue("Idle reference stayed clear through scan 1089")
     if mode == "window":
         return window_trials(start, read, cue, compare)
     results = []
-    for trial in range(1, 11):
+    count = 30 if extended else 10
+    for trial in range(1, count + 1):
         if mode == "touch":
             cue(f"{trial}/10 Hold the center")
             wait_for(start, read, True, 16)
-        start = Start(read(op), reference, recover=recover, model=model)
+        start = Start(read(op), reference, tag=op, model=model)
         if mode == "touch":
             results.append(check_tap(start, read, cue, trial))
         else:
@@ -228,11 +246,9 @@ def experiment(mode, read, cue, *, model=False, compare=False):
             peak = max(f.peak for f in frames)
             reports = sum(f.point is not None for f in frames)
             results.append(peak < THRESHOLD and not reports and (not start.rule or not start.rule.state))
-            cue(f"{trial}/10 idle peak {peak}, {reports} reports")
-    label = "recovery " if recover else ""
-    if model:
-        label = "model "
-    return f"{label}{mode}  {sum(results)}/10 clean trials"
+            cue(f"{trial}/{count} idle peak {peak}, {reports} reports")
+    label = "model " if model else LABELS[op]
+    return f"{label}{mode}  {sum(results)}/{count} clean trials"
 
 
 def replay(path, cue=print, *, model=False, compare=False):
@@ -249,6 +265,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("path", type=Path)
     parser.add_argument("--model", action="store_true", help="project lift recovery on the original two rows")
-    parser.add_argument("--compare", action="store_true", help="compare timing rules on a recover-window log")
+    parser.add_argument("--compare", action="store_true", help="compare timing rules on a window log")
     args = parser.parse_args()
     print(replay(args.path, model=args.model, compare=args.compare))

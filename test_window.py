@@ -18,7 +18,7 @@ class WindowTests(unittest.TestCase):
     def test_recording(self):
         messages = []
         result = held.replay(RECORDING, messages.append, compare=True)
-        expected = [(5, 2), (5, 2), (6, 2), (5, 3), (6, 3)]
+        expected = [(5, 2), (5, 2), (6, 2), (5, 3), (6, 3), (6, 3)]
         for line, (quick, long) in zip(result.splitlines(), expected, strict=True):
             self.assertIn(f"{quick}/6 quick, {long}/3 long clean trials, 0 unresolved", line)
         rows = [m for m in messages if m.startswith("First clear")]
@@ -32,11 +32,66 @@ class WindowTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "recover-window"):
             held.replay(EXAMPLES / "recovery-touch.log.gz", compare=True)
 
+    def test_six_idle(self):
+        path = EXAMPLES / "six-idle.log.gz"
+        messages = []
+        self.assertEqual(held.replay(path, messages.append), "six-scan recovery idle  30/30 clean trials")
+        self.assertEqual(messages[0], "Idle reference stayed clear through scan 1089")
+        lines = gzip.decompress(path.read_bytes()).decode("ascii").splitlines()
+        self.assertEqual(sum(line.startswith("|") for line in lines), 31)
+        peaks = [int(line.split()[4], 16) & 0xffff for line in lines if line.startswith(")")]
+        self.assertEqual((len(peaks), max(peaks)), (1025 + 30 * 96, 26))
+        with self.assertRaisesRegex(ValueError, "startup sums"):
+            held.experiment("recover-idle", lambda op: lines[1], messages.append)
+        # Closing one scan early is inconsistent with the extended idle control.
+        replies = iter(line.replace(" 00000000 00000000 ", " 00000000 ffff0000 ", 1)
+                       if line.startswith(") 1088 ") else line for line in lines[1:])
+        with self.assertRaisesRegex(ValueError, "idle search"):
+            held.experiment("six-idle", lambda op: next(replies), messages.append)
+
+    def test_six_window(self):
+        messages = []
+        result = held.replay(EXAMPLES / "six-window.log.gz", messages.append, compare=True)
+        expected = [(4, 2), (4, 1), (4, 1), (4, 2), (4, 2), (6, 2)]
+        for line, (quick, long) in zip(result.splitlines(), expected, strict=True):
+            self.assertIn(f"{quick}/6 quick, {long}/3 long clean trials, 0 unresolved", line)
+        rows = [m for m in messages if m.startswith("First clear")]
+        self.assertEqual(len(rows), 9)
+        self.assertTrue(all("early reports 0" in row for row in rows))
+        self.assertEqual([i for i, row in enumerate(rows, 1) if row.endswith("failed")], [1, 6, 8])
+        self.assertIn("tap scans 170-172, gap 6, correction 179", rows[0])
+        self.assertIn("tap scans 169-171, gap 6, correction 178", rows[5])
+        self.assertIn("tap scans 827-830, gap 99, correction 733", rows[7])
+        self.assertIn("reference peak 473, controller peak 118", rows[7])
+
+    def test_six_channel_at_lift(self):
+        # Trial 8 committed on other channels. Channel 62 settled one scan later.
+        with gzip.open(EXAMPLES / "six-window.log.gz", "rt") as log:
+            trial = -1
+            samples = {}
+            for line in log:
+                if line.startswith("|"):
+                    trial += 1
+                    if trial == 8:
+                        start = held.Start(line.strip(), tag="|")
+                elif trial == 8:
+                    frame = start.frame(line.strip())
+                    samples[frame.scan] = frame.samples[2]
+        self.assertEqual(start.decision, 733)
+        self.assertEqual(start.rule.shift[2], 0)
+        self.assertEqual([samples[i] for i in range(728, 735)], [-336, -418, -406, -404, -404, -401, -410])
+        self.assertEqual(max(samples[i] for i in range(827, 831)), 118)
+
     def test_capture(self):
-        lines = gzip.decompress(RECORDING.read_bytes()).decode("ascii").splitlines()
+        for path in (RECORDING, EXAMPLES / "six-window.log.gz"):
+            with self.subTest(path=path):
+                self.check_capture(path)
+
+    def check_capture(self, path):
+        lines = gzip.decompress(path.read_bytes()).decode("ascii").splitlines()
         log = StringIO()
         with (patch("run.command", side_effect=lines[1:-1]) as cmd, redirect_stdout(StringIO()) as out):
-            capture_held(None, log, "recover-window")
+            capture_held(None, log, lines[0])
         self.assertEqual(log.getvalue().splitlines(), lines)
         self.assertEqual([call.args[1] for call in cmd.call_args_list], [line[0] for line in lines[1:-1]])
         self.assertEqual(out.getvalue().splitlines().count("Again"), 6)
