@@ -45,8 +45,9 @@ def check_program(out, name, packed, pages):
     code = (out / f"{name}.text").read_bytes()
     if len(packed) != 129 * pages or packed[::129] != bytes(range(pages)):
         raise SystemExit(f"Unexpected {name} page count or order")
-    if name in ("live", "registers", "startup", "visibility", "visibility_nop", "freshness", "freshness_once",
-                "word_map", "word_map_once", "counter_read", "counter_skip", "counter_shift"):
+    if name.startswith("line_") or name in (
+            "live", "registers", "startup", "visibility", "visibility_nop", "freshness", "freshness_once",
+            "word_map", "word_map_once", "counter_read", "counter_skip", "counter_shift"):
         if len(code) > 128 * pages - 4:
             raise SystemExit("A live routine must reserve its last word for the byte count")
     elif not code.startswith(bytes.fromhex("01000000")):
@@ -77,19 +78,26 @@ def check_store_pair(out, name, control, stores):
 
 def check_counter_reads(out):
     """Change only the load immediately before the buffer walk."""
-    programs = {}
-    for name in ("counter_read", "counter_skip", "counter_shift"):
-        check_program(out, name, images.assemble(out, name), 2)
+    def instructions(name, address=None):
+        packed = images.assemble(out, name, read_address=address)
+        check_program(out, name, packed, 2)
         code = (out / f"{name}.text").read_bytes()
-        programs[name] = [code[i:i+4].hex() for i in range(0, len(code), 4)]
-    reference = programs["counter_read"]
+        return [code[i:i+4].hex() for i in range(0, len(code), 4)]
+
+    reference = instructions("counter_read")
     # One ASI 2 store, a pre-scan load into %o7 and two loads into %o4 (loop and end).
     if reference.count("eea00040") != 1 or reference.count("de002500") != 1 or reference.count("d8002500") != 2:
         raise SystemExit("Unexpected ASI 2 store or counter reads")
     i = reference.index("d8002500")
-    for name, instruction in (("counter_skip", "01000000"), ("counter_shift", "d8002520")):
-        if programs[name] != reference[:i] + [instruction] + reference[i+1:]:
+
+    def compare(name, instruction, address=None):
+        if instructions(name, address) != reference[:i] + [instruction] + reference[i+1:]:
             raise SystemExit(f"{name} must change only the in-loop counter read")
+
+    compare("counter_skip", "01000000")
+    compare("counter_shift", "d8002520")
+    for tag, addr in images.LINE_READS.items():
+        compare(f"line_{tag}", f"{0xd8002000 | addr:08x}", addr)  # ld [addr], %o4
 
 
 def check_programs(out):

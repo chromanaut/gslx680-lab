@@ -36,7 +36,7 @@ CI runs after publication, so keep backups outside the repository.
 Start with the counter test.
 It runs a tiny program on the touch controller without a firmware backup.
 You can also run [experiment 6](#6-set-and-restore-scan-registers) with the same build.
-Experiments 2–5 and 7–11 need a local backup of the original A4 or A4 Lite firmware (V1.1.7).
+Experiments 2–5 and 7–12 need a local backup of the original A4 or A4 Lite firmware (V1.1.7).
 
 > **Keep USB connected and skip the flash commands printed by ESP-IDF.**
 > `run.py` pauses normal operation, runs the experiment in RAM and resets the reader when it finishes.
@@ -314,3 +314,23 @@ The `skip` run omits that read and `shift` reads `0x0520` instead.
 
 Compare the two **B** lines where the index selects B in each run.
 [On our Lite](FINDINGS.md#11-does-reading-the-counter-change-the-result), the eight `#` marks disappeared with `skip` and moved eight places to the right with `shift`.
+
+### 12. Find the boundaries of the changing block
+
+Build with your local backup as in experiment 2.
+Keep the screen clear.
+Each command starts the touch controller ten times and takes about 40 seconds on our Lite.
+
+```sh
+python run.py a4lite captures/lines-forward.txt --line-sweep forward
+python run.py a4lite captures/lines-reverse.txt --line-sweep reverse
+```
+
+The first run tests every aligned word from `0x04FC` through `0x0520`.
+The second visits the same addresses in reverse order.
+In the final table, **Read** gives the hexadecimal address and the A and B columns list the decimal word positions that changed.
+A dash means no changes.
+
+Compare the **3 → 0** and **1 → 2** rows for each address.
+[On our Lite](FINDINGS.md#12-where-does-the-changing-block-move), B showed the same eight positions throughout `0x0500–0x051C`.
+Look one word beyond either end to see the block move.

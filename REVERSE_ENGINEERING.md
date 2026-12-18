@@ -275,6 +275,22 @@ Both pairs are `5C00` bytes apart.
 A load could evict a 32-byte cache line containing older B samples and force the next buffer read to fetch new data.
 These results leave the cache size, associativity and exact ASI 2 operation open.
 
+## Line boundaries
+
+**Measured.** [The builder](images.py) assembles the [counter read probe](firmware/counter_read.s) ten times with a fixed `READ_ADDRESS` for each variant.
+CI checks each program against experiment 11, allowing only the address in the load before the buffer walk to vary.
+The bridge selects a prebuilt program by tag and resets the controller for each address.
+Each program still issues just one ASI 2 store.
+
+Tags `a` through `j` correspond to `04FC` through `0520` in four-byte steps, even in reverse order.
+Each tag starts a new group of five [word maps](#word-map) with experiment 11’s counter markers.
+The runner compares records only within a group and checks that OEM processing resumes for each address.
+
+**Inferred.** For every tested address `p`, the [first changed word in B](FINDINGS.md#12-where-does-the-changing-block-move) started at `(p & ~0x1F) + 0x5C00`.
+For example, `04FC` falls in the block starting at `04E0`, which corresponds to `60E0` in B.
+The common offset suggests a cache conflict.
+Testing reads at other offsets from the same B block could establish how often that conflict repeats.
+
 ## Sources
 
 - Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.
