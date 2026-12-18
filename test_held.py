@@ -1,0 +1,84 @@
+from contextlib import redirect_stdout
+import gzip
+from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import held
+from run import capture_held
+
+
+EXAMPLES = Path(__file__).with_name("examples")
+
+
+def sums(a=0, b=0, index=0):
+    words = [32000] * 40
+    words[0] += 32 * a
+    words[20] += 32 * b
+    return f"( {index}" + "".join(f" {word:08x}" for word in words)
+
+
+def frame(scan, delta, point=0):
+    return f") {scan} {scan} {point:08x} {delta & 65535:08x}" + " 00000000" * 9
+
+
+class HeldTests(unittest.TestCase):
+    def test_recover_reference_in_each_bank(self):
+        reference = held.Start(sums()).means
+        start = held.Start(sums(700, 600), reference)
+        lift = start.frame(frame(65, -700))
+        self.assertEqual((lift.peak, lift.low, lift.down), (0, -700, False))
+        tap = start.frame(frame(66, 16))
+        self.assertEqual((tap.peak, tap.delta, tap.point, tap.down), (616, 16, None, True))
+        other = held.Start(sums(700, 600, index=1), reference)
+        self.assertEqual(other.frame(frame(65, -421)).peak, 179)
+        self.assertTrue(other.frame(frame(66, -520)).down)
+
+    def test_invalid_samples(self):
+        for bad in (sums(index=4), sums()[:-1], sums(65536)):
+            with self.assertRaises(ValueError):
+                held.Start(bad)
+        for bad in (frame(66, 0), frame(65, 0)[:-1], frame(65, 180),
+                    frame(65, 0).replace("65 65", "65 72")):
+            with self.assertRaises(ValueError):
+                held.Start(sums()).frame(bad)
+        start = held.Start(sums())
+        start.frame(frame(65, 0).replace("65 65", "65 67"))
+        with self.assertRaisesRegex(ValueError, "stale"):
+            start.frame(frame(66, 0))
+
+    def test_score(self):
+        screen = 0x014001c0
+        for early, points, expected in ((0, [screen], True), (screen, [screen], False),
+                                        (0, [0], False), (0, [0xffffffff], False),
+                                        (0, [screen, 0, screen], False)):
+            start = held.Start(sums(600, 600), held.Start(sums()).means)
+            samples = [(0, early)] + [(0, 0)] * 23 + [(-600, 0)] * 24
+            samples += [(0, p) for p in points] + [(-600, 0)] * 24
+            rows = iter(frame(i, d, p) for i, (d, p) in enumerate(samples, 65))
+            with self.subTest(early=early, points=points):
+                self.assertEqual(held.check_tap(start, lambda op: next(rows), lambda msg: None, 1), expected)
+
+    def test_recordings(self):
+        for mode, count in (("idle", 10), ("touch", 7)):
+            path = EXAMPLES / f"held-{mode}.log.gz"
+            lines = gzip.decompress(path.read_bytes()).decode("ascii").splitlines()
+            log = StringIO()
+            with (patch("run.command", side_effect=lines[1:-1]) as cmd, redirect_stdout(StringIO())):
+                capture_held(None, log, mode)
+            self.assertEqual(log.getvalue().splitlines(), lines)
+            self.assertEqual([call.args[1] for call in cmd.call_args_list], [line[0] for line in lines[1:-1]])
+            messages = []
+            self.assertEqual(held.replay(path, messages.append), f"{mode}  {count}/10 clean trials")
+            if mode == "touch":
+                missed = [m.split("/")[0] for m in messages if "0 reported contacts" in m]
+                self.assertEqual(missed, ["2", "4", "5"])
+                self.assertEqual(sum("0 early reports" in m for m in messages), 10)
+                self.assertTrue(any("tap peaks 716/16," in m for m in messages))
+            with TemporaryDirectory() as tmp:
+                partial = Path(tmp) / "partial.log"
+                partial.write_text("\n".join(lines[:-1]))
+                with self.assertRaisesRegex(ValueError, "missing end"):
+                    held.replay(partial, messages.append)

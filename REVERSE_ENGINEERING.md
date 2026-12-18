@@ -609,6 +609,31 @@ A clean trial needs scans 2N + 1 and 2N + 2, both clear. Only clean trials contr
 The total ends at Ready. The follow-up tests continuity. The 95th percentile uses nearest rank, the 29th of 30 sorted values.
 Timing excludes USB loading, the counter test and host delays between trials.
 
+## Held start reference
+
+Command `(` resets the controller and loads the unchanged [touch program](firmware/irq_touch.s).
+At scan 65 the bridge reads B8 and 20 word sums from each baseline array at `4E80` and `5100`, starting at channel 60.
+These are the middle two sensor rows, channels 60–79. The reply contains the initial index in decimal and the 40 sums
+in hex, A first. The [runner](run.py) first records an untouched startup and keeps those rounded means on the host.
+
+Command `)` reads one consecutive verification slot starting with scan 65. It returns the slot scan number and B4 in decimal,
+then the point and ten packed words in hex. Each word holds two signed differences, even channel in the low half.
+The bridge checks the slot number and requires B4 to stay within six scans after the requested scan.
+[Replay](held.py) checks the scan sequence and heartbeat. Odd values of B8 plus the scan number select A.
+The two warm-up changes leave the parity unchanged.
+
+For each channel, add its rounded startup mean to the signed difference and subtract its rounded untouched mean.
+This reconstructs the difference from the reference even when the current program reports zero.
+The host treats a peak of at least 180 in these rows as evidence of a center contact. The controller continues to use
+its own baseline and all 141 channels. The reference never feeds back into the controller.
+
+The log starts with `idle` or `touch` and ends with `end`. After 32 clear reference reports, idle mode checks
+96 scans after each of ten resets. Touch mode waits for 16 consecutive center detections before each reset.
+Both new baselines must show an increase of at least 180 somewhere in the recorded rows and all 24 initial scans
+must still show contact against the reference. After the lift cue, 24 clear reference scans arm the tap cue.
+The first new detection starts the tap. Another 24 clear scans end the observation.
+A pass requires silence from scan 65 until the tap, then one continuous screen contact confined to reference contact scans.
+
 ## Sources
 
 - Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.

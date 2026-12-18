@@ -23,7 +23,7 @@ Open `controller.html` to see [positions calculated by the controller](#20-read-
 Open `independent-touch.html` to follow the estimate from raw scans alone.
 Open `paired.html` to [compare it with OEM reports](#19-compare-single-touch-coordinates) from a separate recording.
 
-Print timing, interrupt, wake, baseline and startup results in the terminal. These logs contain no heatmap data.
+Replay the following measurements in the terminal. These logs contain no heatmap data.
 
 ```sh
 python3 compact.py examples/compact.log.gz
@@ -41,6 +41,8 @@ python3 reader.py examples/reader-idle-30m.log.gz
 python3 drift.py examples/drift-idle.log.gz
 python3 drift.py examples/drift-touch.log.gz --around 554
 python3 boot.py examples/boot.log.gz
+python3 held.py examples/held-idle.log.gz
+python3 held.py examples/held-touch.log.gz
 ```
 
 ## Continuous integration
@@ -64,6 +66,7 @@ Start with the counter test.
 It runs a tiny program on the touch controller without a firmware backup.
 After the counter test, choose the data you want.
 
+- [Startup with a finger down](#27-start-with-a-finger-on-the-screen)
 - [Controller startup time](#26-time-controller-startup)
 - [Fixed baseline and false touches](#25-check-the-fixed-baseline)
 - [Touch wake from light sleep](#24-wake-the-reader-from-light-sleep)
@@ -691,3 +694,25 @@ samples per buffer, in that order. The reader itself stays on.
 Look for **30/30** clean starts in each group. The total runs from reset assertion to two matching reads of
 the first usable report. The next scan must also be clear. Compare the median and 95th percentile in milliseconds.
 [Our results](FINDINGS.md#26-how-long-does-controller-startup-take) cover untouched startup only.
+
+### 27. Start with a finger on the screen
+
+Use the counter build without a backup. Start with the screen and bezel clear for each command.
+Wait for the reader to reboot between runs.
+
+```sh
+python run.py a4lite captures/held-idle.log --held-start idle
+python run.py a4lite captures/held-touch.log --held-start touch
+```
+
+For **idle**, leave the screen untouched. Look for ten clean trials.
+
+For **touch**, follow the terminal cues ten times.
+
+1. **Hold** one finger steady near the center while the controller resets.
+2. **Lift** when prompted and wait with the screen clear.
+3. **Tap** the same spot once, then lift. Wait for the next hold cue.
+
+Keep each gesture in the middle two sensor rows. The runner uses an untouched reference to detect the gestures even
+when the controller misses a tap. A trial needs zero early reports and one screen contact during the tap.
+[Our recording](FINDINGS.md#27-what-happens-with-a-finger-down-at-startup) includes three misses.
