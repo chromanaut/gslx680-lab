@@ -117,18 +117,28 @@ def check_eviction(out):
 
 
 def check_independent(out):
-    for name in images.INDEPENDENT:
-        check_program(out, name, (out / f"{name}.bin").read_bytes(), 3)
-    # Each comparison replaces one register write with a nop at the same address.
-    for active, control, store in (
-        ("independent", "independent_idle", "cc210000"),        # FF080000
-        ("independent", "independent_mask", "e021204c"),        # FF08004C
-        ("independent_mask", "independent_basic", "ee20e058"),  # FF050058
+    for name, pages in images.INDEPENDENT_PAGES.items():
+        check_program(out, name, (out / f"{name}.bin").read_bytes(), pages)
+    # Each control replaces just the listed stores with nops, preserving both loops.
+    for active, control, stores in (
+        ("independent", "independent_idle", ["cc210000"]),        # FF080000
+        ("independent", "independent_mask", ["e021204c"]),        # FF08004C
+        ("independent_mask", "independent_basic", ["ee20e058"]),  # FF050058
+        ("independent_seq7", "independent_seq0", ["e02120a0", "e0248000"]),
+        ("independent_seq14", "independent_seq7", ["e0248000"]),
+        ("independent_seq15", "independent_seq14", ["e02120d8"]),
+        ("independent_seq16", "independent_seq15", ["e02120dc"]),
     ):
         code = (out / f"{active}.text").read_bytes()
         expected = (out / f"{control}.text").read_bytes()
-        instruction = bytes.fromhex(store)
-        if code.count(instruction) != 1 or code.replace(instruction, bytes.fromhex("01000000")) != expected:
+        differences = [(code[i:i+4].hex(), expected[i:i+4].hex()) for i in range(0, len(code), 4)
+                       if code[i:i+4] != expected[i:i+4]]
+        # Both loops store via %l2. All other store instructions should be unique.
+        for store in stores:
+            count = 2 if active == "independent_seq14" and store == "e0248000" else 1
+            if code.count(bytes.fromhex(store)) != count:
+                raise SystemExit(f"Unexpected store count in {active}")
+        if len(code) != len(expected) or differences != [(store, "01000000") for store in stores]:
             raise SystemExit(f"Unexpected register write difference between {active} and {control}")
 
 

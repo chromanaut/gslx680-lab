@@ -43,6 +43,9 @@
 .else
     st %l7, [%g3 + 0x58]
 .endif
+.ifdef SEQUENCE
+.include "sequence.inc"
+.endif
     sethi %hi(0x00197fff), %l0
     or %l0, %lo(0x00197fff), %l0
 .ifdef OMIT_CONTROL

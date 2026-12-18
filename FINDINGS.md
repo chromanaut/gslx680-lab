@@ -25,7 +25,7 @@ The last ten always read `AAAA`.
 | [Bezel](examples/bezel.log.gz), 1,609 reads | At 37 s and around 59–62 s, the bottom-center hold and three taps peaked at channel 140 with X 928, Y 32 and flag 1. The two lower corners reported ordinary contacts. |
 | Other edges | Top and left produced coordinates. The right edge changed the raw signal but rarely yielded a report. Finger placement and capacitive coupling limit conclusions about electrode boundaries. |
 
-The bottom center behaves as an unmarked Home key on this Lite.
+The bottom center produces a distinct report on this Lite despite having no marked key.
 Channels 141–149 remain unidentified.
 The sweeps establish the spatial order, not a pixel calibration.
 
@@ -332,3 +332,28 @@ Channels 0–39 and 110–149 stayed at `1FFE`.
 
 These recordings establish varying raw values after a controller reset.
 They do not establish touch response, physical channel order or startup from a full power loss.
+
+## 17. Which registers extend scan coverage?
+
+**Fifteen consecutive writes starting at `FF0800A0` gave us varying samples at all 141 positions mapped in the OEM recordings.**
+The [480-byte probe](REVERSE_ENGINEERING.md#scan-register-sequence) generates the settings on the controller.
+The bridge was built without an OEM backup.
+
+We ran the five probes in both orders on one A4 Lite, resetting the reader between runs.
+Each position below changed at least once across four transitions in each run.
+The links point to the reverse run.
+
+| Probe | Last register written in sequence | Varying positions | Total |
+|---|---|---|---:|
+| [seq0](examples/independent-seq0.txt) | None | 40–109 | 70 |
+| [seq7](examples/independent-seq7.txt) | `FF0800B8` | 0–109 | 110 |
+| [seq14](examples/independent-seq14.txt) | `FF0800D4` | 0–139 | 140 |
+| [seq15](examples/independent-seq15.txt) | `FF0800D8` | 0–140, 145–149 | 146 |
+| [seq16](examples/independent-seq16.txt) | `FF0800DC` | 0–140, 145–149 | 146 |
+
+All ten runs recorded indices 3, 0, 1, 2, 3. Only the selected buffer changed on each of the 40 transitions.
+The sixteenth write added no coverage in these runs.
+Positions 145–149 remain unidentified.
+
+The [earlier sweeps](#2-oem-acquisition) placed the screen at 0–139 and the bottom-center sensor at 140 under OEM firmware.
+We still need to test touch response and physical order with the independent program.

@@ -178,7 +178,10 @@ def scan_index(marker, frame, number, last_index, *, sampled=True):
 
 DATA_WORDS = 75
 COUNTER_READS = {"frame": "1", "skip": "2", "shift": "3"}
-INDEPENDENT = {"idle": "0", "basic": "-", "mask": "K", "start": "9"}
+INDEPENDENT = {
+    "idle": "0", "basic": "-", "mask": "K", "start": "9",
+    "seq0": ":", "seq7": "=", "seq14": "_", "seq15": "~", "seq16": "@",
+}
 EVICTION = {"control": "4", "lines": "5", "repeat": "6", "fixed-only": "7", "lines-only": "8"}
 
 
@@ -258,6 +261,8 @@ def trace_word_map(port, mode):
             print(f"Lines with changes (out of 10)  A {a}  B {b}")
             print(f"Changed channels (0-140)  A {changed_channels(maps[0])}  B {changed_channels(maps[1])}")
     if mode in INDEPENDENT:
+        print(f"Varying positions 0-139  {len(varying.intersection(range(140)))}/140"
+              f"  position 140  {int(140 in varying)}/1  positions 141-149  {len(varying.difference(range(141)))}/9")
         print(f"Varying channels across both buffers ({len(varying)})")
         print("".join("#" if i in varying else "." for i in range(2 * DATA_WORDS)))
     return rows
