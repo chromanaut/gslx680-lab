@@ -26,7 +26,7 @@ python3 -m unittest -v
 python3 ci.py
 ```
 
-The checks replay both recordings and verify the packed SPARC counter in a temporary directory.
+The checks replay the sensor and handoff recordings and verify both packed SPARC programs in a temporary directory.
 They need no hardware, ESP-IDF or OEM backup.
 Run them before pushing to catch tracked `.bin`, `.elf`, `.o` and `images.h` files or the known uncompressed V1.1.7 table under another name.
 CI runs after publication, so keep backups outside the repository.
@@ -73,3 +73,22 @@ The packed OEM table and bridge image stay in the ignored build directory.
 Keep the backup outside this project and do not distribute the generated bridge image.
 The MIT license covers project code.
 It does not grant rights to the OEM program.
+
+### 3. Observe the scan engine after a software restart
+
+Use the build with the local backup from experiment 2.
+
+```sh
+python run.py a4lite captures/handoff.txt --handoff
+```
+
+After checking the counter and OEM startup, the bridge keeps GPIO3 high, replaces pages zero and one with the [monitor](firmware/monitor.s) and performs the software restart.
+The monitor reads the acquisition registers without changing them.
+Each of the 24 records starts with elapsed seconds and the letter `M`.
+The next three words hold the signature (`47534C32`), heartbeat and index change count.
+The remaining words hold four address slots, the current index and the first word at each original buffer address.
+The monitor reads the slots once at startup, then polls the index and both sample words.
+The bridge reads the samples and counters in separate I²C transactions.
+Numbers after M are hexadecimal.
+The runner requires an advancing heartbeat even when the scan index stays still.
+See [the two recorded runs](FINDINGS.md#3-can-the-scan-engine-keep-running-after-software-restart) for how to interpret the result.

@@ -1,20 +1,19 @@
-"""Load the A4 probe into ESP32-S3 RAM, check both programs and record alternating scan buffers."""
+"""Run the A4 counter, record OEM scans or hand off to the SPARC monitor in RAM."""
 
 import argparse
+import re
 from pathlib import Path
 import subprocess
 import sys
 import time
-
-from esptool.reset import HardReset
-import serial
-from serial.tools import list_ports
 
 ROOT = Path(__file__).resolve().parent
 BUILD = ROOT / "build"
 
 
 def locate(name, config):
+    from serial.tools import list_ports
+
     # Resolve by USB serial each run. macOS can reuse the same port for a different reader.
     lines = config.read_text().splitlines()
     serials = [fields[1].lower() for line in lines
@@ -71,15 +70,51 @@ def capture(port, log, seconds):
     print(f"Recorded {index} buffer reads in {log.name}")
 
 
+def handoff(port, log):
+    # The bridge checks the OEM counter before replacing the first two pages.
+    time.sleep(0.5)
+    reply = command(port, "H")
+    print(reply)
+    status = reply.split()
+    if len(status) != 7 or status[0] != "S" or status[2] != "47534c32" or status[6] != "01000000":
+        raise RuntimeError("Unexpected monitor signature or reset instruction")
+
+    print("elapsed  signature B4       B8       address slots (4 words)            index    A[0:2]   B[0:2]")
+    start = time.monotonic()
+    previous = None
+    for i in range(24):
+        if i:
+            time.sleep(0.1)
+        reply = command(port, "M")
+        fields = reply.split()
+        if (len(fields) != 11 or fields[:2] != ["M", "47534c32"] or
+                any(not re.fullmatch("[0-9a-f]{8}", word) for word in fields[2:])):
+            raise RuntimeError("Invalid monitor record")
+        heartbeat = int(fields[2], 16)
+        if previous is not None and heartbeat <= previous:
+            raise RuntimeError("Monitor heartbeat stalled")
+        previous = heartbeat
+        line = f"{time.monotonic() - start:.4f} {reply}"
+        print(line, file=log, flush=True)
+        print(line)
+
+
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("device", choices=["a4", "a4lite"])
     parser.add_argument("log", type=Path, nargs="?", help="omit for the independent counter only")
     parser.add_argument("--devices", type=Path, default=Path.home() / ".config/gslx680-lab/devices")
-    parser.add_argument("--seconds", type=int, default=90)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--seconds", type=int, default=90, help="duration of an OEM scan capture")
+    mode.add_argument("--handoff", action="store_true", help="replace OEM processing with the SPARC monitor")
     args = parser.parse_args()
+    if args.handoff and not args.log:
+        parser.error("--handoff requires an output log")
     if args.seconds < 6:
         parser.error("allow at least six seconds")
+    import serial
+    from esptool.reset import HardReset
+
     device = locate(args.device, args.devices)
     if args.log and args.log.exists():
         parser.error(f"{args.log} already exists")
@@ -95,7 +130,10 @@ def run():
             if args.log:
                 check(port, "O", "5a5a5a5a")
                 with args.log.open("x") as log:
-                    capture(port, log, args.seconds)
+                    if args.handoff:
+                        handoff(port, log)
+                    else:
+                        capture(port, log, args.seconds)
         finally:
             HardReset(port, uses_usb=True)()
 
