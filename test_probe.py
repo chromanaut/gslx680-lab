@@ -5,7 +5,8 @@ import unittest
 from unittest.mock import patch
 
 from images import live_pages, pages, startup_pages
-from run import compare_registers, handoff, live_scan, snapshots, trace_startup, trace_visibility, verify_setup
+from run import (compare_registers, handoff, live_scan, snapshots, trace_freshness,
+                 trace_startup, trace_visibility, verify_setup)
 from view import analyze, load, read
 
 
@@ -261,6 +262,41 @@ class ProbeTests(unittest.TestCase):
                   patch("run.command", side_effect=bad), patch("sys.stdout", new=StringIO()),
                   self.assertRaisesRegex(RuntimeError, reason)):
                 trace_visibility(None, "asi2")
+
+    def test_freshness_recordings(self):
+        for mode, op, first, sums in (("once", "W", 0, 8), ("each", "X", 15, 15)):
+            path = Path(__file__).with_name("examples") / f"freshness-{mode}.txt"
+            records = path.read_text().splitlines()
+            with (patch("run.check", side_effect=[71, 160]) as check,
+                  patch("run.command", side_effect=records), patch("sys.stdout", new=StringIO()) as output):
+                self.assertEqual(trace_freshness(None, mode), records)
+            self.assertEqual([call.args[1:] for call in check.call_args_list], [(op, "5a5a5a5a"), ("S", "5a5a5a5a")])
+            self.assertIn(f"First word {first} 0", output.getvalue())
+            self.assertIn(f"75-word sum {sums} 0", output.getvalue())
+            data = [[int(x, 16) for x in row.split()[1:]] for row in records]
+            self.assertEqual([row[0] & 255 for row in data], [3, 0, 1, 2] * 4)
+            for last, current in zip(data, data[1:]):
+                changed = [i for i in range(2, 6) if last[i] != current[i]]
+                if current[0] & 1:  # A selected
+                    self.assertEqual(changed, [2, 4] if mode == "each" else [])
+                else:  # B selected
+                    self.assertEqual(changed, [3, 5] if mode == "each" else [5])
+
+    def test_invalid_freshness(self):
+        path = Path(__file__).with_name("examples") / "freshness-each.txt"
+        rows = path.read_text().splitlines()
+        for field, value, reason in ((0, "W", "startup record"), (1, "00030000", "Invalid record"),
+                                     (1, "00020001", "changed during read"), (1, "00020101", "Nonconsecutive"),
+                                     (1, "00020404", "Invalid record"), (2, "00000001", "frame counter")):
+            parts = rows[1].split()
+            parts[field] = value
+            with (self.subTest(value=value), patch("run.check", return_value=71),
+                  patch("run.command", side_effect=[rows[0], " ".join(parts)]), patch("sys.stdout", new=StringIO()),
+                  self.assertRaisesRegex(RuntimeError, reason)):
+                trace_freshness(None, "each")
+        with (patch("run.check", side_effect=[71, 71]), patch("run.command", side_effect=rows),
+              patch("sys.stdout", new=StringIO()), self.assertRaisesRegex(RuntimeError, "stalled")):
+            trace_freshness(None, "each")
 
     def test_bezel(self):
         def row(t, addr, peak=0, report=""):

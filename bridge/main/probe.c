@@ -189,7 +189,7 @@ static bool complete(unsigned base, unsigned bytes) {
 static bool snapshot(unsigned row, char tag) {
   uint32_t words[8];
   if (!tag || row >= 16) return false;
-  bool startup = tag == 'J' || tag == 'N' || tag == 'V';
+  bool startup = tag == 'J' || tag == 'N' || tag == 'V' || tag == 'W' || tag == 'X';
   unsigned base = startup ? 0x4e80 : 0x4e00;
   unsigned count = startup ? 6 : 8;
   unsigned bytes = count * sizeof words[0];
@@ -204,6 +204,28 @@ static bool snapshot(unsigned row, char tag) {
 }
 
 #if HAVE_SCAN
+// Startup probes all replace the dispatch site and two pages in RAM.
+static bool start_trace(char cmd) {
+  const uint8_t* pages;
+  switch (cmd) {
+    case 'D': pages = mask_first; break;
+    case 'E': pages = control_first; break;
+    case 'N': pages = visibility_nop; break;
+    case 'V': pages = visibility; break;
+    case 'W': pages = freshness_once; break;
+    case 'X': pages = freshness; break;
+    default: return false;
+  }
+  _Static_assert(sizeof mask_first == sizeof control_first && sizeof mask_first == sizeof visibility &&
+                 sizeof mask_first == sizeof visibility_nop && sizeof mask_first == sizeof freshness_once &&
+                 sizeof mask_first == sizeof freshness, "different startup page counts");
+  if (!prepare() || !upload(scan, sizeof scan) || !upload(pages, sizeof mask_first) ||
+      !set(0xe0, 0, 50) || !complete(0x4e80, 384)) return false;
+  // The freshness probes publish their log just before enabling frame interrupts.
+  if (cmd == 'W' || cmd == 'X') wait_ms(20);
+  return status();
+}
+
 // Keep GPIO3 high. The register comparison keeps the live sampler at 0x4d80.
 static bool handoff(const uint8_t* image, size_t n) {
   uint32_t state[2];
@@ -278,6 +300,15 @@ void app_main(void) {
       case 'V':
       case 'D':
       case 'E':
+      case 'W':
+      case 'X':
+#if HAVE_SCAN
+        scanning = false;
+        ok = start_trace(cmd);
+        row = ok ? 0 : 16;
+        tag = cmd == 'D' || cmd == 'E' ? 'J' : cmd;
+        break;
+#endif
       case 'I':
       case 'G':
       case 'F':
@@ -290,23 +321,6 @@ void app_main(void) {
         if (cmd == 'O') {
           ok = prepare() && upload_and_restart(scan, sizeof scan) && status();
           scanning = ok;
-        } else if (cmd == 'D' || cmd == 'E' || cmd == 'N' || cmd == 'V') {
-          // Single release. Let the probe finish separating the two startup writes.
-          const uint8_t* pages;
-          if (cmd == 'N' || cmd == 'V') {
-            pages = cmd == 'N' ? visibility_nop : visibility;
-          } else {
-            pages = cmd == 'D' ? mask_first : control_first;
-          }
-          _Static_assert(sizeof visibility == sizeof mask_first && sizeof visibility_nop == sizeof mask_first,
-                         "different visibility page counts");
-          _Static_assert(sizeof mask_first == sizeof control_first, "different startup page counts");
-          ok = prepare() && upload(scan, sizeof scan) && upload(pages, sizeof mask_first) &&
-               set(0xe0, 0, 50) && complete(0x4e80, 384) && status();
-          if (ok) {
-            row = 0;
-            tag = cmd == 'N' || cmd == 'V' ? cmd : 'J';
-          }
         } else if (cmd == 'I') {
           // Baseline after the counter. Skip the dispatch table and load only our two pages.
           _Static_assert(sizeof settings == 2 * 129, "expected dispatch page and register sampler");
