@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from images import live_pages, pages
-from run import handoff, live_scan
+from run import compare_registers, handoff, live_scan, snapshots
 from view import analyze, load, read
 
 
@@ -104,6 +104,37 @@ class ProbeTests(unittest.TestCase):
             with (patch("run.check", return_value=74), patch("run.command", side_effect=[sample, record]),
                   patch("sys.stdout", new=StringIO()), self.assertRaises(RuntimeError)):
                 live_scan(None, "first")
+
+    def test_register_comparison(self):
+        records = (Path(__file__).with_name("examples") / "registers.txt").read_text().splitlines()
+        counts = [0x90000, 0x1b0000, 74, 164, 0x90000, 0x1b0000]
+        with (patch("run.check", side_effect=counts) as check, patch("run.command", side_effect=records),
+              patch("sys.stdout", new=StringIO()) as output):
+            self.assertEqual(compare_registers(None), records)
+        self.assertEqual([call.args[1:] for call in check.call_args_list], [
+            ("I", "47534c33"), ("S", "47534c33"), ("G", "5a5a5a5a"), ("S", "5a5a5a5a"),
+            ("T", "47534c33"), ("S", "47534c33")])
+        self.assertIn("FF050040  00000060 -> 0000004b -> 00000060", output.getvalue())
+        self.assertIn("FF08007C  ffc00000 -> 00000000 -> ffc00000", output.getvalue())
+        initial, live, post = [records[i:i+16] for i in (0, 16, 32)]
+        self.assertEqual([row[1:] for row in initial], [row[1:] for row in post])
+        for i, row in enumerate(live):
+            frame, index, width, total, mapping, variant, mask, mode = [int(x, 16) for x in row.split()[1:]]
+            self.assertEqual((frame, index), (41 + i, (2 + i) % 4))
+            self.assertEqual((width & 0x1f, total & 0x7ff), (5, 75))
+            self.assertEqual((mapping, variant, mask, mode), (0x12345, 0x114, 0, 6))
+
+    def test_invalid_register_capture(self):
+        # Reject the previous phase even if the bridge labels stale OEM frames as post-restart.
+        for row, message in (("G 00000029", "Invalid snapshot"), ("P 00000029", "sampler heartbeat")):
+            with (patch("run.check", return_value=0x90000),
+                  patch("run.command", return_value=row + " 00000000" * 7),
+                  self.assertRaisesRegex(RuntimeError, message)):
+                snapshots(None, "T", "P")
+        rows = [f"I {n:04x}0000" + " 00000000" * 7 for n in range(1, 17)]
+        with (patch("run.check", side_effect=[0x90000, 0x100000]), patch("run.command", side_effect=rows),
+              patch("sys.stdout", new=StringIO()), self.assertRaisesRegex(RuntimeError, "past the capture")):
+            snapshots(None, "I", "I")
 
     def test_bezel(self):
         def row(t, addr, peak=0, report=""):

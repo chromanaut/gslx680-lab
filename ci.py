@@ -45,9 +45,9 @@ def check_program(out, name, packed, pages):
     code = (out / f"{name}.text").read_bytes()
     if len(packed) != 129 * pages or packed[::129] != bytes(range(pages)):
         raise SystemExit(f"Unexpected {name} page count or order")
-    if name == "live":
+    if name in ("live", "registers"):
         if len(code) > 124:
-            raise SystemExit("The live routine must reserve its last word for the byte count")
+            raise SystemExit("A live routine must reserve its last word for the byte count")
     elif not code.startswith(bytes.fromhex("01000000")):
         raise SystemExit(f"Expected {name} to start with a SPARC nop")
     # Reverse each wire word and compare the complete image, including page padding.
@@ -65,9 +65,10 @@ def check_programs(out):
     check_program(out, "counter", (out / "counter.bin").read_bytes(), 1)
     if "#define HAVE_SCAN 0" not in (out / "images.h").read_text().splitlines():
         raise SystemExit("The counter build must disable OEM acquisition")
-    # Assemble both diagnostics separately so CI never needs an OEM program.
+    # Assemble the diagnostics separately so CI never needs an OEM program.
     check_program(out, "monitor", images.assemble(out, "monitor"), 2)
-    check_program(out, "live", images.assemble(out, "live"), 1)
+    for name in ("live", "registers", "restart"):
+        check_program(out, name, images.assemble(out, name), 1)
 
 
 if __name__ == "__main__":

@@ -67,6 +67,8 @@ def build(out, image):
         probe = assemble(out, "live")
         programs["live_first"] = live_pages(programs["scan"], probe, first=True)
         programs["live_last"] = live_pages(programs["scan"], probe, first=False)
+        programs["settings"] = live_pages(programs["scan"], assemble(out, "registers"), first=True)
+        programs["restart_probe"] = assemble(out, "restart")
     with (out / "images.h").open("w") as f:
         print(f"#define HAVE_SCAN {int(bool(image))}", file=f)
         for name, data in programs.items():

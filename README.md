@@ -26,7 +26,7 @@ python3 -m unittest -v
 python3 ci.py
 ```
 
-The checks replay the sensor, handoff and live recordings and verify all three packed SPARC programs in a temporary directory.
+The checks replay the example recordings and verify the packed SPARC programs in a temporary directory.
 They need no hardware, ESP-IDF or OEM backup.
 Run them before pushing to catch tracked `.bin`, `.elf`, `.o` and `images.h` files or the known uncompressed V1.1.7 table under another name.
 CI runs after publication, so keep backups outside the repository.
@@ -181,3 +181,20 @@ Read the first two hexadecimal values after `L` as the frame number and scan ind
 The next four are buffer addresses, followed by the first word at `5F80` and the first word at `60C0`.
 Compare the frame numbers before interpreting the index.
 [On our Lite](FINDINGS.md#4-which-buffer-changes-during-live-acquisition), the second run sampled every fourth frame and always saw the same index.
+
+### 5. Compare scan registers before and after restart
+
+Use the build from experiment 2 with your local backup.
+No touches are needed.
+
+```sh
+python run.py a4lite captures/registers.txt --registers
+```
+
+Look for the seven-register comparison at the end of the terminal output.
+Each line shows the distinct values seen before OEM startup, during scanning and after software restart.
+On our Lite the scan index cycled only in the middle column.
+
+The log saves 16 samples per phase in that order.
+After the phase letter comes a heartbeat for `I` and `P` or a frame number for `G`.
+The next seven values follow [the register table](FINDINGS.md#5-which-scan-settings-change-after-restart) from top to bottom.
