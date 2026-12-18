@@ -512,6 +512,23 @@ Queue overflow fails the run. An attempt count of zero means none of four read p
 It associates reports only with stable reads whose batch contains a single rise at or before read start.
 A delayed read can see a newer report. The ISR timestamps include interrupt latency.
 
+## Interrupt-driven reads
+
+The [bridge](bridge/main/probe.c) queues rising edges on GPIO9. Each USB `&` request waits for one edge.
+While idle, a 500 ms timeout returns control to the host without reading the panel.
+A screen or bezel report arms a 30 ms timeout from the end of the read, longer than the usual 18.5 ms scan interval.
+If no edge arrives, the bridge checks the report again. Only a stable clear report returns it to idle.
+USB delays can postpone a check beyond its deadline. Queued edges preserve timestamps, but the controller exposes only the latest compact report.
+
+The [missing-release test](firmware/irq_missing.s) runs the normal scan loop and overrides the point just before publication.
+It reports (320, 448) for the first four scans of each 32-scan group and zero for the rest.
+Only the four contact scans trigger GPIO9. The bridge uses the same reader logic in every mode.
+
+[Reader logs](reader.py) start with the mode. Each `&` line starts with the request time on the ESP32-S3 in microseconds.
+An idle line ends with the time the wait expired. A read line gives the rising edge time (zero for a timeout)
+followed by the [compact record](#compact-report-timing). A queued edge can predate the USB request.
+Startup and final checks of the controller signature and heartbeat fall outside the recording.
+
 ## Sources
 
 - Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.

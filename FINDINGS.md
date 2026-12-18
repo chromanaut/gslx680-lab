@@ -476,4 +476,26 @@ On independent scan 2,131, the reader started reading 11.558 ms after the rise, 
 Queuing the edge preserved the notification even though the pin was low.
 
 The independent run spent 3.5% of elapsed time in reads, including reads after the 100 ms timeout and excluding the wait itself, compared with 77.0% during continuous polling in experiment 21.
-These runs include different amounts of idle time. We have yet to test sleep wakeup, power consumption or recovery from a missed release.
+These runs include different amounts of idle time. Experiment 23 tests recovery from a missed release.
+
+## 23. Can the reader stop polling while idle?
+
+**Yes. The reader made zero touch-report reads during 10 seconds of idle time and recovered all 34 deliberately missed releases.**
+The [reader](REVERSE_ENGINEERING.md#interrupt-driven-reads) waits for GPIO9 to rise and checks for silence only while a contact is active.
+
+| A4 Lite recording | Reads on rising edges | Reads on timeout | Releases |
+|---|---:|---:|---:|
+| [Idle, 10.05 s](examples/reader-idle.log.gz) | 0 | 0 | 0 |
+| [Gestures, 60.46 s](examples/reader-touch.log.gz) | 362 | 0 | 3 |
+| [Synthetic contacts without release pulses, 20.26 s](examples/reader-missing.log.gz) | 136 | 34 | 34 |
+
+The unchanged touch program from experiment 22 produced 102 center reports, 164 swipe reports and 93 bezel reports.
+Each gesture ended with a clear report on the next scan. Scan numbers were consecutive within each gesture through release.
+The swipe went from 32 to 608 across. The reader started reading a median of 33 µs after the rising edge and took two matching reads on every first attempt.
+
+With the release pulse suppressed, the reader found a clear report on the first timeout every time.
+The interval from completing the last contact read to completing the clear read ranged from 31.232 to 32.874 ms.
+This interval includes the 30 ms timeout, scheduler timing and I²C work. It does not measure physical lift latency.
+
+The controller kept scanning and the reader stayed awake. Sleep wakeup and power consumption remain untested.
+A contact whose every pulse is lost can still go undetected.
