@@ -33,62 +33,130 @@ CI runs after publication, so keep backups outside the repository.
 
 ## Run on a reader
 
-Use an ESP-IDF 6.1 shell with its Python environment active, plus LLVM with the SPARC backend.
-Set `LLVM_BIN` to the directory containing `llvm-mc` and `llvm-objcopy` if necessary.
-Run `python -m serial.tools.list_ports -v` and identify the reader by its USB serial.
-Put a line like `a4lite 02:00:00:00:00:01` with its real serial in `~/.config/gslx680-lab/devices`, or pass `--devices FILE` to use another list.
-Use `a4` for the full model.
+Start with the counter test.
+It runs a tiny program on the touch controller without a firmware backup.
+For the other two tests, you’ll need a local backup of the original A4 or A4 Lite firmware (V1.1.7).
 
-The runner interrupts the reader, loads a temporary ESP32-S3 bridge over USB and resets the board on exit.
-Keep USB connected.
-If loading fails, reset the reader.
-**Use only the runner. Ignore the flash instructions printed by ESP-IDF.**
-The bridge and controller programs run entirely in RAM.
+> **Keep USB connected and skip the flash commands printed by ESP-IDF.**
+> `run.py` pauses normal operation, runs the experiment in RAM and resets the reader when it finishes.
+> If loading fails, reset the reader to return to its installed firmware.
 
-### 1. Execute our SPARC counter
+### Set up the tools
+
+1. Install [ESP-IDF 6.1 for the ESP32-S3](https://docs.espressif.com/projects/esp-idf/en/v6.1/esp32s3/get-started/index.html) and open a shell with its Python environment active.
+2. Install LLVM with the SPARC backend.
+   The build needs `llvm-mc` and `llvm-objcopy` on your `PATH` or in the directory named by `LLVM_BIN`.
+3. Run the commands below from the repository root.
+
+On macOS with [Homebrew](https://formulae.brew.sh/formula/llvm), you can set up LLVM with these commands.
+
+```sh
+brew install llvm
+export LLVM_BIN="$(brew --prefix llvm)/bin"
+```
+
+### Register your reader once
+
+Connect the reader with a USB data cable and list the serial ports.
+
+```sh
+python -m serial.tools.list_ports -v
+```
+
+Find the entry with `VID:PID=303A:1001` and copy the value after `SER=`.
+If several devices match, unplug the reader and run the command again to see which entry disappears, then reconnect it.
+
+Create the configuration directory and open the device list in a text editor.
+
+```sh
+mkdir -p ~/.config/gslx680-lab
+nano ~/.config/gslx680-lab/devices
+```
+
+Add one line for your reader, replacing the example serial with yours.
+
+| Reader | Example line |
+|---|---|
+| A4 Lite | `a4lite 02:00:00:00:00:01` |
+| A4 | `a4 02:00:00:00:00:02` |
+
+In nano, press **Ctrl+O**, **Enter**, then **Ctrl+X** to save and exit.
+If you already have a device list in this format, pass `--devices FILE` to `run.py` to use it instead.
+
+### 1. Test the connection with the SPARC counter
+
+The examples use `a4lite`.
+For the A4, substitute `a4`.
 
 ```sh
 ./build.sh
 python run.py a4lite
 ```
 
-This build needs no OEM image.
-It checks the startup instruction, program signature and three increasing counts.
+**Watch the terminal** for results.
+The e-ink display stays unchanged during the test.
+Look for three lines starting with `S`.
+The `B0` column should show `47534c31` on all three, and the hexadecimal count under `B4` should increase each time.
+The runner also checks the first instruction and exits with an error if any check fails.
 
-### 2. Record raw scans with the OEM program
+### 2. Record and replay a touch session
+
+Keep your backup outside the repository and replace the path below with its location.
+The build extracts the verified touch program and includes it in the temporary bridge image.
 
 ```sh
-./build.sh /path/to/local-v1.1.7-backup.bin
+./build.sh "/path/to/local-v1.1.7-backup.bin"
 python run.py a4lite captures/session.log --seconds 90
+```
+
+1. Wait for `Touch now` in the terminal.
+   The first five seconds establish a baseline, so keep your fingers off the screen.
+2. Hold the center and then each corner for a few seconds, lifting between touches.
+3. Swipe slowly across the screen and then down it.
+   Try the bezel separately, especially the bottom center.
+
+When the runner prints `Recorded`, generate the heatmap.
+
+```sh
 python3 view.py captures/session.log captures/session.html
 ```
 
-This repeats the counter test, then loads the verified digitizer program from a local A4 or Lite backup.
-Keep the screen clear for the first five seconds.
-Hold the center and each corner, lift between touches and sweep slowly along each axis.
-Test the bezel separately, including the bottom center.
-Use a new output name for each run.
+Open `captures/session.html` in your browser and select a peak to see where you touched the screen.
+Choose fresh filenames each time because the runner and viewer won’t overwrite existing files.
 
-The packed OEM table and bridge image stay in the ignored build directory.
-Keep the backup outside this project and do not distribute the generated bridge image.
-The MIT license covers project code.
-It does not grant rights to the OEM program.
+> Keep the generated bridge image and packed OEM table in the ignored `build/` directory.
+> The MIT license covers the project code.
+> It does not grant rights to distribute the OEM program.
 
 ### 3. Observe the scan engine after a software restart
 
-Use the build with the local backup from experiment 2.
+Reuse the build from experiment 2.
+No touches are needed for this test.
 
 ```sh
 python run.py a4lite captures/handoff.txt --handoff
 ```
 
+Look for 24 records with the signature `47534c32` and an increasing heartbeat.
+The scan index can stay still while the monitor runs.
+Compare your results with [the two recorded runs](FINDINGS.md#3-can-the-scan-engine-keep-running-after-software-restart).
+
+<details>
+<summary>How to read the monitor log</summary>
+
 After checking the counter and OEM startup, the bridge keeps GPIO3 high, replaces pages zero and one with the [monitor](firmware/monitor.s) and performs the software restart.
-The monitor reads the acquisition registers without changing them.
-Each of the 24 records starts with elapsed seconds and the letter `M`.
-The next three words hold the signature (`47534C32`), heartbeat and index change count.
-The remaining words hold four address slots, the current index and the first word at each original buffer address.
-The monitor reads the slots once at startup, then polls the index and both sample words.
+The monitor reads the four address slots once, then repeatedly samples the index and the first word of each buffer.
+
+Each line starts with elapsed seconds and the letter `M`.
+The remaining values are hexadecimal, in this order.
+
+| Fields after `M` | Meaning |
+|---|---|
+| 1–3 | Signature, heartbeat and index change count |
+| 4–7 | Four address slots read once at startup |
+| 8 | Current scan index |
+| 9–10 | First word at each original buffer address |
+
 The bridge reads the samples and counters in separate I²C transactions.
-Numbers after M are hexadecimal.
-The runner requires an advancing heartbeat even when the scan index stays still.
-See [the two recorded runs](FINDINGS.md#3-can-the-scan-engine-keep-running-after-software-restart) for how to interpret the result.
+
+</details>
