@@ -224,3 +224,22 @@ The recordings come from that repeat.
 [The address pattern](REVERSE_ENGINEERING.md#counter-read-test) supports a cache conflict.
 It explains why a small part of B looked fresh in experiment 10 even with just one ASI 2 write.
 The isolated change at word 0 remains unexplained.
+
+## 12. Where does the changing block move?
+
+**The block moved at `0500` and `0520`, exactly 32 bytes apart.**
+All eight aligned reads between those boundaries gave the same result.
+A read one word before or after that group moved the changes to the neighboring block in B.
+
+| Address read before each pass | Changed B words | Byte range in B | B selections observed |
+|---|---|---|---:|
+| `04FC` | 8–15 | `60E0–60FF` | 4 |
+| `0500` through `051C`, step 4 | 16–23 | `6100–611F` | 32 |
+| `0520` | 24–31 | `6120–613F` | 4 |
+
+The [forward recording](examples/line-sweep.txt) contains five scans per address.
+Reversing the order reproduced every changed position.
+A stayed fixed across all 80 transitions, and B changed only when selected.
+
+This supports a [32-byte cache line](REVERSE_ENGINEERING.md#line-boundaries) on this Lite.
+The sweep does not determine how many lines the controller holds.

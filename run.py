@@ -7,6 +7,8 @@ import subprocess
 import sys
 import time
 
+from images import LINE_READS
+
 ROOT = Path(__file__).resolve().parent
 BUILD = ROOT / "build"
 
@@ -166,38 +168,65 @@ def scan_index(marker, frame, number, last_index, *, sampled=True):
     return index
 
 
+DATA_WORDS = 75
 COUNTER_READS = {"frame": "1", "skip": "2", "shift": "3"}
 
 
-def trace_word_map(port, mode):
+def read_word_map(port, op):
     """Compare each word to the same buffer on the preceding scan."""
-    op = {"once": "Y", "each": "Z", **COUNTER_READS}[mode]
     before = check(port, op, "5a5a5a5a")
     rows = []
     previous = None
     last_index = None
-    width = 75
-    print("Buffer  words 0 through 74 (# changed, . unchanged)")
+    changes = []
     for number in range(1, 6):
-        reply, words = trace_record(port, op, 4 + 2 * width)
+        reply, words = trace_record(port, op, 4 + 2 * DATA_WORDS)
         marker, frame, sum_a, sum_b = words[:4]
         # Counter-read probes sample only before scanning and after the last pass.
-        sampled = mode not in COUNTER_READS or number in (1, 5)
+        sampled = op in ("Y", "Z") or number in (1, 5)
         index = scan_index(marker, frame, number, last_index, sampled=sampled)
-        buffers = words[4:4 + width], words[4 + width:]
+        buffers = words[4:4 + DATA_WORDS], words[4 + DATA_WORDS:]
         if tuple(sum(bank) & 0xffffffff for bank in buffers) != (sum_a, sum_b):
             raise RuntimeError("Word map checksum mismatch")
         if previous is not None:
-            selected = "A" if index & 1 else "B"
-            print(f"Index {last_index} -> {index} selects {selected}")
-            for name, old, new in zip("AB", previous, buffers):
-                marks = "".join("#" if a != b else "." for a, b in zip(old, new))
-                print(f"{name}  {marks.count('#'):2}   {marks}")
+            maps = [{i for i, (a, b) in enumerate(zip(old, new)) if a != b}
+                    for old, new in zip(previous, buffers)]
+            changes.append((last_index, index, maps))
         previous = buffers
         last_index = index
         rows.append(reply)
     if check(port, "S", "5a5a5a5a") <= before:
         raise RuntimeError("OEM counter stalled after word map capture")
+    return rows, changes
+
+
+def trace_word_map(port, mode):
+    op = {"once": "Y", "each": "Z", **COUNTER_READS}[mode]
+    rows, changes = read_word_map(port, op)
+    print("Buffer  words 0 through 74 (# changed, . unchanged)")
+    for last_index, index, maps in changes:
+        selected = "A" if index & 1 else "B"
+        print(f"Index {last_index} -> {index} selects {selected}")
+        for name, positions in zip("AB", maps):
+            marks = "".join("#" if i in positions else "." for i in range(DATA_WORDS))
+            print(f"{name}  {len(positions):2}   {marks}")
+    return rows
+
+
+def trace_line_sweep(port, order):
+    """Start a fresh scan for each fixed load and compare all four transitions."""
+    rows = []
+    summary = []
+    for tag in (LINE_READS if order == "forward" else reversed(LINE_READS)):
+        address = LINE_READS[tag]
+        print(f"Testing read at 0x{address:04x}")
+        records, changes = read_word_map(port, tag)
+        rows.extend(records)
+        for before, after, maps in changes:
+            a, b = [",".join(map(str, sorted(positions))) or "-" for positions in maps]
+            summary.append(f"{address:04x}    {before} -> {after}   {a:<24}  {b}")
+    print("Read    Index    A changed words           B changed words")
+    print(*summary, sep="\n")
     return rows
 
 
@@ -305,6 +334,8 @@ def run():
     parser.add_argument("--devices", type=Path, default=Path.home() / ".config/gslx680-lab/devices")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--seconds", type=int, default=90, help="duration of an OEM scan capture")
+    mode.add_argument("--line-sweep", choices=["forward", "reverse"],
+                      help="test each aligned word from 0x04fc through 0x0520")
     mode.add_argument("--counter-read", choices=COUNTER_READS,
                       help="before each buffer pass, read 0x500, skip the read or read 0x520")
     mode.add_argument("--word-map", choices=["once", "each"], help="show which scan buffer words change")
@@ -318,7 +349,7 @@ def run():
     mode.add_argument("--handoff", action="store_true", help="replace OEM processing with the SPARC monitor")
     args = parser.parse_args()
     diagnostic = (args.setup or args.live or args.registers or args.startup or args.visibility
-                  or args.freshness or args.word_map or args.counter_read)
+                  or args.freshness or args.word_map or args.counter_read or args.line_sweep)
     if (diagnostic or args.handoff) and not args.log:
         parser.error("this experiment requires an output log")
     if args.seconds < 6:
@@ -339,7 +370,9 @@ def run():
             print("   ID       B0       B4       B8       BC       RAM[0]")
             check(port, "C", "47534c31")
             if diagnostic:
-                if args.word_map or args.counter_read:
+                if args.line_sweep:
+                    rows = trace_line_sweep(port, args.line_sweep)
+                elif args.word_map or args.counter_read:
                     rows = trace_word_map(port, args.word_map or args.counter_read)
                 elif args.freshness:
                     rows = trace_freshness(port, args.freshness)

@@ -6,6 +6,9 @@ import struct
 import subprocess
 import sys
 
+# Ten fixed loads, tagged a through j in increasing address order.
+LINE_READS = {chr(ord("a") + i): addr for i, addr in enumerate(range(0x4fc, 0x524, 4))}
+
 TABLE_SHA = "076ac8cb283d055660f79f7ea0e10a33533563065d6866c095ad3e74537f3051"
 
 
@@ -22,11 +25,14 @@ def pages(image):
     raise ValueError("no verified A4 V1.1.7 digitizer table")
 
 
-def assemble(out, name):
+def assemble(out, name, *, read_address=None):
     obj = out / f"{name}.o"
     binary = out / f"{name}.text"
-    src = Path(__file__).with_name("firmware") / f"{name}.s"
-    subprocess.run(["llvm-mc", "-triple=sparc", "-filetype=obj", "-I", src.parent, src, "-o", obj], check=True)
+    source = name if read_address is None else "counter_read"
+    src = Path(__file__).with_name("firmware") / f"{source}.s"
+    flags = [] if read_address is None else [f"--defsym=READ_ADDRESS={read_address}"]
+    subprocess.run(["llvm-mc", "-triple=sparc", "-filetype=obj", *flags, "-I", src.parent, src, "-o", obj],
+                   check=True)
     subprocess.run(["llvm-objcopy", "-O", "binary", "-j", ".text", obj, binary], check=True)
     code = binary.read_bytes()
     if not 0 < len(code) <= 256 or len(code) % 4:
@@ -98,6 +104,10 @@ def build(out, image):
         for name in ("visibility", "visibility_nop", "freshness", "freshness_once",
                      "word_map", "word_map_once", "counter_read", "counter_skip", "counter_shift"):
             programs[name] = startup_pages(programs["scan"], assemble(out, name))
+        programs["line_reads"] = b"".join(
+            startup_pages(programs["scan"], assemble(out, f"line_{tag}", read_address=addr))
+            for tag, addr in LINE_READS.items()
+        )
     with (out / "images.h").open("w") as f:
         print(f"#define HAVE_SCAN {int(bool(image))}", file=f)
         for name, data in programs.items():

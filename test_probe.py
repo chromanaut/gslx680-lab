@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from images import live_pages, pages, startup_pages
-from run import (compare_registers, handoff, live_scan, snapshots, trace_freshness,
+from run import (compare_registers, handoff, live_scan, snapshots, trace_freshness, trace_line_sweep,
                  trace_startup, trace_visibility, trace_word_map, verify_setup)
 from view import analyze, load, read
 
@@ -371,6 +371,33 @@ class ProbeTests(unittest.TestCase):
             with (self.subTest(row=i), patch("run.check", return_value=74), patch("run.command", side_effect=bad),
                   patch("sys.stdout", new=StringIO()), self.assertRaisesRegex(RuntimeError, reason)):
                 trace_word_map(None, "skip")
+
+    def test_line_sweep(self):
+        rows = (Path(__file__).with_name("examples") / "line-sweep.txt").read_text().splitlines()
+        self.assertEqual(len(rows), 50)
+        groups = [rows[i:i+5] for i in range(0, 50, 5)]
+        for order in ("forward", "reverse"):
+            tags = "abcdefghij" if order == "forward" else "jihgfedcba"
+            records = rows if order == "forward" else [row for group in reversed(groups) for row in group]
+            with (self.subTest(order=order), patch("run.check", side_effect=[74, 290] * 10) as check,
+                  patch("run.command", side_effect=records), patch("sys.stdout", new=StringIO()) as output):
+                self.assertEqual(trace_line_sweep(None, order), records)
+                self.assertEqual([c.args[1] for c in check.call_args_list], [op for t in tags for op in (t, "S")])
+                summary = output.getvalue().splitlines()[-40:]
+                for i, tag in enumerate(tags):
+                    addr = 0x4fc + 4 * (ord(tag) - ord("a"))
+                    start = {"a": 8, "j": 24}.get(tag, 16)
+                    block = ",".join(str(n) for n in range(start, start + 8))
+                    for step, after in enumerate("0123"):
+                        changed = block if after in "02" else "-"
+                        self.assertEqual(summary[4*i + step].split(),
+                                         [f"{addr:04x}", "3012"[step], "->", after, "-", changed])
+
+    def test_line_sweep_rejects_repeated_address(self):
+        rows = (Path(__file__).with_name("examples") / "line-sweep.txt").read_text().splitlines()
+        with (patch("run.check", side_effect=[74, 290, 74]), patch("run.command", side_effect=rows[:5] + rows[:1]),
+              patch("sys.stdout", new=StringIO()), self.assertRaisesRegex(RuntimeError, "startup record")):
+            trace_line_sweep(None, "forward")
 
     def test_bezel(self):
         def row(t, addr, peak=0, report=""):
