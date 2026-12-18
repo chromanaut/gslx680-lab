@@ -1,0 +1,62 @@
+"""Generate an offline, interactive view of a GSL probe log."""
+
+import gzip
+import json
+from pathlib import Path
+from statistics import median
+import struct
+import sys
+
+
+def read(line):
+    t, tag, address, before, after, irq, data, *report = line.split()
+    if tag != "F" or address not in ("5f80", "60c0") or len(report) > 1:
+        raise ValueError("unrecognized buffer record")
+    samples = struct.unpack("<160H", bytes.fromhex(data))
+    contact = None
+    if report:
+        header, y, x = struct.unpack("<IHH", bytes.fromhex(report[0]))
+        contact = [x & 4095, y & 4095, y >> 12] if header & 255 else []
+    return (float(t), address, (int(after, 16) - int(before, 16)) & 0xffffffff,
+            int(irq), contact, samples)
+
+
+def analyze(rows):
+    base = {}
+    for addr in ("5f80", "60c0"):
+        idle = [r[-1] for r in rows if r[0] < 5 and r[1] == addr]
+        if len(idle) < 3:
+            raise ValueError("missing idle readings for " + addr)
+        base[addr] = list(map(median, zip(*idle)))
+    frames, peaks = [], []
+    last = -1
+    for t, addr, dt, irq, contact, samples in rows:
+        delta = [round(x - y) for x, y in zip(samples, base[addr])]
+        peak = max(delta[:150])
+        if t >= 5 and peak >= 180:
+            if t - last > .35:
+                peaks.append(len(frames))
+            elif peak > frames[peaks[-1]][5]:
+                peaks[-1] = len(frames)
+            last = t
+        frames.append((t, addr, dt, irq, contact, peak, delta))
+    return frames, peaks
+
+
+def load(log):
+    opener = gzip.open if log.suffix == ".gz" else open
+    with opener(log, "rt", encoding="ascii") as f:
+        return [read(line) for line in f]
+
+
+def render(log, out):
+    rows = load(log)
+    frames, peaks = analyze(rows)
+    html = Path(__file__).with_name("view.html").read_text()
+    with out.open("x") as f:
+        f.write(html.replace("/*data*/", json.dumps([frames, peaks], separators=(",", ":"))))
+    print(f"{len(rows)} reads, {len(peaks)} signal peaks, {out}")
+
+
+if __name__ == "__main__":
+    render(Path(sys.argv[1]), Path(sys.argv[2]))

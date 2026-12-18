@@ -1,0 +1,43 @@
+# A4 Lite measurements · 2026-12-17
+
+## 1. Independent execution
+
+The controller executed [our SPARC program](firmware/counter.s) from page zero.
+It wrote `0x47534C31` at host register B0 and incremented B4.
+A build with no OEM data gave B4 values `0001CE74 → 0005F728 → 000A10FF`.
+Page zero read back the first instruction `01000000`.
+The port transfers each 32-bit instruction low byte first.
+FC read `B4820000`, which does not establish the exact chip model.
+
+## 2. OEM acquisition
+
+Both V1.1.7 backups contain the same 4,587-entry table.
+[The extractor](images.py) pins its SHA-256 and writes 139 page records.
+The running program returned `5A5A5A5A` at B0 and an advancing B4.
+The OEM code still configures and drives the sensor in this experiment.
+
+Across 3,532 reads at `0x5F80` and `0x60C0`, each buffer held 160 little-endian halfwords.
+The last ten always read `AAAA`.
+
+| Evidence | Observation |
+|---|---|
+| [Sweeps](examples/sweeps.log.gz), 1,923 reads | Center and four corners, two horizontal passes and one vertical pass. Channels 0–139 map to 14 rows of ten. Row 13 is at the top. Left to right the offsets are 0, 5, 1, 6, 2, 7, 3, 8, 4, 9. |
+| [Bezel](examples/bezel.log.gz), 1,609 reads | At 37 s and around 59–62 s, the bottom-center hold and three taps peaked at channel 140 with X 928, Y 32 and flag 1. The two lower corners reported ordinary contacts. |
+| Other edges | Top and left produced coordinates. The right edge changed the raw signal but rarely yielded a report. Finger placement and capacitive coupling limit conclusions about electrode boundaries. |
+
+The bottom center behaves as an unmarked Home key on this Lite.
+Channels 141–149 remain unidentified.
+The sweeps establish the spatial order, not a pixel calibration.
+
+## Reading the data
+
+Each line contains elapsed seconds, F, buffer address, B4 before and after, GPIO9 at read start and 320 bytes as hexadecimal.
+An optional eight-byte report follows when two reads just before the buffer agreed.
+A missing field means unknown contact state.
+A zero count means no reported contact.
+
+At 100 kHz, separate the register write and read with a STOP and 100 µs, prime the window and read 32 bytes at a time.
+This worked reliably here after 400 kHz reads failed.
+The median B4 advance during a buffer read was 15, so a read can mix scans.
+The viewer subtracts per-buffer channel medians from the first five seconds and groups increases of at least 180 counts within 350 ms.
+These thresholds serve replay navigation only.

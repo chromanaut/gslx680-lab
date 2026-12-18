@@ -1,0 +1,16 @@
+/build/
+/captures/
+/.esp
+/bridge/sdkconfig*
+!/bridge/sdkconfig.defaults
+/bridge/build/
+/bridge/managed_components/
+__pycache__/
+*.pyc
+*.bin
+*.elf
+*.o
+.DS_Store
+
+/sweeps.html
+/bezel.html

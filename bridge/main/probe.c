@@ -1,0 +1,215 @@
+// USB commands only access fixed programs and the two candidate scan buffers.
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "driver/gpio.h"
+#include "driver/i2c_master.h"
+#include "driver/usb_serial_jtag.h"
+#include "esp_rom_sys.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "images.h"
+
+static i2c_master_bus_handle_t bus;
+static i2c_master_dev_handle_t touch;
+static const int timeout = 50;
+
+static void wait_ms(unsigned ms) { vTaskDelay(pdMS_TO_TICKS(ms) + 1); }
+
+static void send_line(const char* s) {
+  usb_serial_jtag_write_bytes(s, strlen(s), pdMS_TO_TICKS(200));
+  usb_serial_jtag_write_bytes("\n", 1, pdMS_TO_TICKS(200));
+}
+
+static bool add(uint8_t addr, i2c_master_dev_handle_t* dev) {
+  i2c_device_config_t cfg = {.device_address = addr, .scl_speed_hz = 100000};
+  return i2c_master_bus_add_device(bus, &cfg, dev) == ESP_OK;
+}
+
+static bool board(void) {
+  i2c_master_bus_config_t cfg = {.i2c_port = I2C_NUM_0,
+                                 .sda_io_num = 2,
+                                 .scl_io_num = 1,
+                                 .clk_source = I2C_CLK_SRC_DEFAULT,
+                                 .glitch_ignore_cnt = 7,
+                                 .flags.enable_internal_pullup = true};
+  i2c_master_dev_handle_t rtc;
+  if (i2c_new_master_bus(&cfg, &bus) != ESP_OK || !add(0x51, &rtc)) return false;
+  for (int i = 0; i < 2; ++i) {
+    uint8_t reg = 2, seconds;
+    if (i2c_master_transmit_receive(rtc, &reg, 1, &seconds, 1, timeout) != ESP_OK || (seconds & 15) > 9 ||
+        (seconds & 0x70) > 0x50 ||
+        (i2c_master_probe(bus, 0x62, timeout) != ESP_OK && i2c_master_probe(bus, 0x40, timeout) != ESP_OK))
+      return false;
+    wait_ms(2);
+  }
+  return add(0x40, &touch) && gpio_set_level(4, 1) == ESP_OK && gpio_set_direction(4, GPIO_MODE_OUTPUT) == ESP_OK &&
+         gpio_hold_dis(4) == ESP_OK && gpio_set_level(3, 0) == ESP_OK &&
+         gpio_set_direction(3, GPIO_MODE_OUTPUT) == ESP_OK && gpio_hold_dis(3) == ESP_OK &&
+         gpio_set_direction(9, GPIO_MODE_INPUT) == ESP_OK;
+}
+
+static char error[100] = "ERROR";
+
+static bool result(char op, uint8_t reg, size_t n, esp_err_t rc) {
+  if (rc == ESP_OK) return true;
+  snprintf(error, sizeof error, "ERROR %c %02x %u %x", op, reg, (unsigned)n, rc);
+  return false;
+}
+
+static bool read_reg(uint8_t reg, void* out, size_t n) {
+  return result('R', reg, n, i2c_master_transmit_receive(touch, &reg, 1, out, n, timeout));
+}
+
+static bool write_reg(uint8_t reg, const uint8_t* data, size_t n) {
+  uint8_t tx[65] = {reg};
+  if (n > 64) return false;
+  memcpy(tx + 1, data, n);
+  return result('W', reg, n, i2c_master_transmit(touch, tx, n + 1, timeout));
+}
+
+static bool set(uint8_t reg, uint8_t value, unsigned ms) {
+  if (!write_reg(reg, &value, 1)) return false;
+  if (ms) wait_ms(ms);
+  return true;
+}
+
+static bool halt(void) {
+  const uint8_t zero[4] = {0};
+  if (!set(0xe0, 0x88, 20) || !set(0xe4, 4, 10) || !write_reg(0xbc, zero, 4)) return false;
+  wait_ms(10);
+  return true;
+}
+
+static bool start(const uint8_t* image, size_t n) {
+  if (gpio_set_level(3, 0) != ESP_OK) return false;
+  wait_ms(20);
+  if (gpio_set_level(3, 1) != ESP_OK) return false;
+  wait_ms(50);
+  uint8_t probe;
+  read_reg(0xf0, &probe, 1);
+  wait_ms(2);
+  if (!set(0xf0, 0x12, 2) || !read_reg(0xf0, &probe, 1)) return false;
+  for (int i = 0; i < 2; ++i) {
+    if (!set(0xe0, 0x88, 20) || !set(0x80, 3, 5) || !set(0xe4, 4, 5) || !set(0xe0, 0, 20) || !halt() ||
+        (i == 0 && !halt()))
+      return false;
+  }
+  for (size_t i = 0; i < n; i += 129) {
+    if (!set(0xf0, image[i], 0) || !write_reg(0, image + i + 1, 64) || !write_reg(0x40, image + i + 65, 64))
+      return false;
+  }
+  return set(0xe0, 0, 10) && halt() && set(0xe0, 0, 50);
+}
+
+// Prime the page window before the actual read. Never read across a page boundary.
+static bool read_window(uint8_t reg, void* data, unsigned n) {
+  if (!result('P', reg, n, i2c_master_transmit(touch, &reg, 1, timeout))) return false;
+  esp_rom_delay_us(100);
+  return result('M', reg, n, i2c_master_receive(touch, data, n, timeout));
+}
+
+static bool memory(unsigned addr, uint8_t* data, size_t left) {
+  while (left) {
+    unsigned off = addr % 128;
+    unsigned n = left < 128 - off ? left : 128 - off;
+    if (n > 32) n = 32;
+    uint32_t discard;
+    uint32_t page = addr / 128;
+    if (!write_reg(0xf0, (uint8_t*)&page, 4)) return false;
+    read_window(off, &discard, 4);
+    if (!read_window(off, data, n) && !read_window(off, data, n) && !read_window(off, data, n)) return false;
+    left -= n;
+    addr += n;
+    data += n;
+  }
+  return true;
+}
+
+static bool status(void) {
+  uint32_t id = 0, regs[4] = {0}, sample = 0;
+  if (!read_reg(0xb0, regs, 16)) return false;
+  if (!read_reg(0xfc, &id, 4) || !memory(0, (uint8_t*)&sample, 4)) return false;
+  char line[120];
+  snprintf(line, sizeof line, "S %08lx %08lx %08lx %08lx %08lx %08lx", id, regs[0], regs[1], regs[2], regs[3], sample);
+  send_line(line);
+  return true;
+}
+
+// Both reads must agree before logging an OEM report. Its timestamp precedes the slow matrix read.
+static bool frame(unsigned address) {
+  uint8_t data[320], report[8], check[8];
+  uint32_t before, after;
+  int irq = gpio_get_level(9);
+  bool stable = read_reg(0x80, report, sizeof report) && read_reg(0x80, check, sizeof check) &&
+                !memcmp(report, check, sizeof report);
+  if (!read_reg(0xb4, &before, 4) || !memory(address, data, sizeof data) || !read_reg(0xb4, &after, 4)) return false;
+  char line[710];
+  int pos = snprintf(line, sizeof line, "F %04x %08lx %08lx %d ", address, before, after, irq);
+  const char hex[] = "0123456789abcdef";
+  for (unsigned i = 0; i < sizeof data; ++i) {
+    line[pos++] = hex[data[i] >> 4];
+    line[pos++] = hex[data[i] & 15];
+  }
+  if (stable) {
+    line[pos++] = ' ';
+    for (unsigned i = 0; i < sizeof report; i++) {
+      line[pos++] = hex[report[i] >> 4];
+      line[pos++] = hex[report[i] & 15];
+    }
+  }
+  line[pos] = 0;
+  send_line(line);
+  return true;
+}
+
+void app_main(void) {
+  usb_serial_jtag_driver_config_t cfg = {.tx_buffer_size = 2048, .rx_buffer_size = 256};
+  ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&cfg));
+  bool ready = board(), scanning = false;
+  for (;;) {
+    char cmd;
+    if (usb_serial_jtag_read_bytes(&cmd, 1, pdMS_TO_TICKS(120000)) != 1 || cmd == 'Q') {
+      if (ready) gpio_set_level(3, 0);
+      send_line("STOP");
+      usb_serial_jtag_wait_tx_done(pdMS_TO_TICKS(200));
+      return;
+    }
+    if (!ready) {
+      send_line("NOT_A4");
+      continue;
+    }
+    bool ok = false;
+    strcpy(error, "ERROR");
+    switch (cmd) {
+      case '?':
+        send_line("A4");
+        continue;
+      case 'C':
+        scanning = false;
+        ok = start(counter, sizeof counter) && status();
+        break;
+      case 'O':
+#if HAVE_SCAN
+        scanning = start(scan, sizeof scan);
+        ok = scanning && status();
+#else
+        send_line("ERROR rebuild with a local OEM backup to capture");
+        continue;
+#endif
+        break;
+      case 'S':
+        ok = status();
+        break;
+      case 'A':
+      case 'B':
+        ok = scanning && frame(cmd == 'A' ? 0x5f80 : 0x60c0);
+        break;
+      default:
+        continue;
+    }
+    if (!ok) send_line(error);
+  }
+}

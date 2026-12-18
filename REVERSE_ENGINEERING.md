@@ -1,0 +1,114 @@
+# Inside the Eegoread A4 touch controller
+
+The ESP32-S3 loads a program into the touch controller over I²C.
+That program configures the sensor, processes scans and publishes contacts.
+The [counter](firmware/counter.s) exercises the processor independently.
+The [recordings](FINDINGS.md) show what the OEM program produces on one A4 Lite.
+
+**Measured** means we checked the image bytes or observed the device.
+**Inferred** means the instructions and data support the interpretation.
+**Hypothesis** marks an explanation that still needs a hardware test.
+All addresses below are hexadecimal.
+
+## Image and memory map
+
+**Measured.** The A4 and A4 Lite V1.1.7 flash backups each contain one identical 36,696-byte table at offset `0x21C90C`.
+[The extractor](images.py) identifies it by SHA-256 so it can also find it at other offsets.
+
+Each of 139 pages starts with one register/value pair selecting the page at `F0`, followed by 32 pairs writing offsets `00, 04, …, 7C`.
+Both fields are little-endian 32-bit integers.
+The bridge packs each page into one page byte and 128 data bytes.
+That gives 17,931 packed bytes and 17,792 bytes of controller RAM.
+
+To reconstruct memory, place each word at `page × 0x80 + offset`.
+Decode the little-endian integer first, then present each instruction to a SPARC disassembler in big-endian order.
+The upload order in decimal is 2–9, 30–31, 0–1, 26–29 and 32–154.
+
+| CPU address | Contents inferred from the OEM program |
+|---|---|
+| `0000–00FF` | Reset entry and markers |
+| `0100–04FF` | Panel settings, including a register/value list at `0480` |
+| `0500–0CFF` | Unloaded workspace. Counter at `0500`, report header at `0514`, contacts at `0710`, stack descending from `0CF8` |
+| `0D00–0EFF` | Startup and utility routines |
+| `0F00–0FFF` | Function tables and exclusive program end at `0FF8` |
+| `1000–4C93` | Trap handler and main program |
+| `4C94–4CFF` | Zero padding |
+| `4D00–4D7F` | Identification block, including `1688` and a September 2019 build date |
+| `5F80–60BF`, `60C0–61FF` | Two 320-byte scan buffers observed during operation |
+
+## Processor and interrupts
+
+**Measured.** The controller ran our SPARC instructions from page zero.
+The OEM code uses SPARC V8 multiply and divide instructions, register windows and branch delay slots.
+
+**Inferred.** Reset sets up the stack and calls `0D00`.
+Startup sets the trap base to `1000`, initializes peripherals through `1A18` and loops on a write to `%asr19`.
+The trap handler dispatches on the trap type in `%tbr`.
+It handles register window overflow and underflow, division by zero and interrupt levels 5 and 8.
+Level 5 calls the frame routine at `23D4`.
+The two interrupt paths write different bits to `FF030010`, consistent with interrupt acknowledgement.
+
+**Hypothesis.** Cache-control writes through ASI 2, `%asr17 = 0x2342` and the apparent idle loop suggest a LEON-compatible core.
+The precise implementation remains unknown.
+The ID register returned `B4820000` on our Lite, so the image's `1688` marker alone is insufficient to identify the silicon.
+
+## Host interface
+
+The [bridge](bridge/main/probe.c) uses address `40`, GPIO2 for SDA, GPIO1 for SCL, GPIO3 for reset and GPIO9 for IRQ.
+It holds reset low for 20 ms, releases it for 50 ms, probes `F0` and runs the A4 reset sequence.
+It writes each page in two 64-byte bursts while the core is stopped, then starts, clears and restarts the core.
+
+| I²C register | Function |
+|---|---|
+| `00–7F`, `F0` | Window into RAM and its page selector |
+| `80` | The host writes 3 before startup. The running OEM program publishes the report header here. |
+| `84` onward | Four bytes per contact, little-endian Y then X. The low 12 bits of each word hold the coordinate. The upper nibbles hold the key flag and track ID respectively. |
+| `B0`, `B4` | OEM self-check result and frame counter. Our counter uses these for its signature and heartbeat. |
+| `B8`, `BC` | Startup state and status flags. An unexpected trap writes `5A5A00tt` to `BC`, where `tt` is the trap type. Read it before reset clears it. |
+| `E0`, `E4` | Write `88` to `E0` to stop and `00` to start. The bridge writes `04` to the clock register `E4`. |
+| `FC` | Four-byte chip ID |
+
+**Inferred.** Host register `80` maps to CPU address `FF060000`.
+In the routine at `4A4C`, the store at `4A90` copies contacts before `4BC0` writes the header.
+Byte 0 holds the count.
+Some paths skip inserting the frame counter into bytes 2–3.
+A reader can still catch an old header with new coordinates unless the hardware latches the report.
+The datasheet recommends using IRQ or requiring two matching reads when polling.
+
+## OEM self-check
+
+**Measured.** Reconstruct the image and add its 32-bit words modulo 2³² over the half-open ranges `[0000, 0500)` and `[0D00, 4C94)`.
+Omit the words at `01FC` and `0200`.
+Both backups give `5A5A5A5A`, the value observed at `B0`.
+
+**Inferred.** Routine `2314` reads the upper bound from `0FF8`.
+It skips the calculation if `0180` already holds `5A5A5A5A`.
+That word is `AB8C3BBA` here.
+The sum excludes the identification block and cannot establish that scanning is live.
+The extractor independently checks the entire OEM table by SHA-256.
+
+## From scan to report
+
+**Inferred.** Startup writes alternating addresses `5F80` and `60C0` into four slots at `FF050080–FF05008C`.
+Routine `1304` reads a halfword at `FF050048` and selects slot `(index + 3) & 3`.
+The first 41 counter values take a startup path that includes accumulating and scaling samples.
+After that, the loop at `23F4` walks up to 24 processing routines starting at the pointer table at `0F04`.
+Entry 23 publishes the report.
+
+**Measured.** Each buffer holds 160 halfwords.
+The [sweeps and bezel tests](FINDINGS.md) map 140 channels to the screen and channel 140 to Home.
+The final ten halfwords stayed at `AAAA`.
+
+**Hypothesis.** The four slots likely alternate between the current and previous scans.
+The early accumulation may establish a calibration baseline.
+Writes to `FF080000` and nearby registers appear to configure the analog front end.
+The individual fields and the trigger for a new scan remain unknown.
+
+## Sources
+
+- Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.
+- [Linux Silead driver](https://github.com/torvalds/linux/blob/master/drivers/input/touchscreen/silead.c) for register names, startup and contact decoding.
+- [FreeInk SDK](https://github.com/Free-Ink/freeink-sdk) at `564922d`, particularly `InputManager.cpp` and `EegoA4GslFirmware.h`, for A4 pin assignments, reset timing and table provenance.
+- [gsl-firmware](https://github.com/onitake/gsl-firmware) for model-specific firmware formats and extraction background.
+- Local A4 and A4 Lite V1.1.7 backups for the image layout and instruction analysis.
+  The [build instructions](README.md) explain how to use a local copy.
