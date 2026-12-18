@@ -58,7 +58,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("version", type=version)
     parser.add_argument("--out", type=Path, default=Path("build/release"))
-    parser.add_argument("--outputs", type=Path, help="GitHub Actions output file")
     args = parser.parse_args()
     tag = args.version
     source = archive(tag)
@@ -82,11 +81,7 @@ No manufacturer firmware image is needed.
 See [hardware results](https://github.com/chromanaut/gslx680-lab/blob/{tag}/FINDINGS.md) for the scope of the device tests.
 """
     (args.out / "notes.md").write_text(notes)
-    if args.outputs:
-        with args.outputs.open("a") as stream:
-            print(f"source={source_hash}", file=stream)
-            print(f"program={program_hash}", file=stream)
-    print(notes)
+    print(notes, end="")
 
 
 if __name__ == "__main__":

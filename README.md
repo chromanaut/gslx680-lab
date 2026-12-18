@@ -95,16 +95,8 @@ The workflow repeats the checks, refuses an existing tag and publishes the sourc
 Each run targets the commit selected when the run started.
 When adopting a different program, update the entry point and file list in `release.py` and check the reader’s assembly command and report format before releasing.
 
-### Optional Biblionaut pull request
-
-Once the reader’s GSLX680 integration is on `main`, set the Actions secret `BIBLIONAUT_RELEASE_TOKEN` in this lab to enable automatic PRs.
-Use a fine-grained token limited to `chromanaut/biblionaut` with read and write access to [Contents](https://docs.github.com/en/rest/git/refs#create-a-reference) and [Pull requests](https://docs.github.com/en/rest/pulls/pulls#create-a-pull-request).
-Without the secret, publication succeeds and the summary records that the PR was skipped.
-
-The PR updates the release version, both hashes and the documentation.
-It leaves the merge to a reviewer.
-If the reader files have changed shape, the PR job stops and the published release stays available.
-Fix the reader pin separately in that case.
+The release notes give the SHA-256 hashes of the source archive and the packed program.
+Biblionaut checks for new releases separately. A maintainer updates its version and both hashes by hand.
 
 ## Run on a reader
 
