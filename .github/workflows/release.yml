@@ -1,0 +1,113 @@
+name: Release A4 touch firmware
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: New release tag, for example v0.1.1
+        required: true
+        type: string
+      publish:
+        description: Publish the release and propose the Biblionaut update if configured
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a4-release
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ inputs.version }}
+    outputs:
+      source: ${{ steps.package.outputs.source }}
+      program: ${{ steps.package.outputs.program }}
+      propose: ${{ steps.publish.outputs.propose }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Locate the LLVM tools
+        run: |
+          if [[ ! -x /usr/lib/llvm-18/bin/llvm-mc || ! -x /usr/lib/llvm-18/bin/llvm-objcopy ]]; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends llvm-18
+          fi
+          echo /usr/lib/llvm-18/bin >> "$GITHUB_PATH"
+
+      - name: Package and verify the release
+        id: package
+        run: |
+          python3 release.py --outputs "$GITHUB_OUTPUT" -- "$VERSION" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish the tested commit
+        id: publish
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CAN_PROPOSE: ${{ secrets.BIBLIONAUT_RELEASE_TOKEN != '' }}
+        run: |
+          if git show-ref --verify --quiet "refs/tags/$VERSION"; then
+            echo "::error::Tag $VERSION already exists"
+            exit 1
+          fi
+          gh release create "$VERSION" "build/release/gslx680-a4-$VERSION.tar.gz" \
+            --target "$GITHUB_SHA" --generate-notes --notes "$(cat build/release/notes.md)" \
+            --title "$VERSION — Independent touch firmware for the Eegoread A4 and A4 Lite"
+          echo "propose=$CAN_PROPOSE" >> "$GITHUB_OUTPUT"
+          if [[ "$CAN_PROPOSE" != true ]]; then
+            echo "Biblionaut PR skipped. BIBLIONAUT_RELEASE_TOKEN is unset." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  propose:
+    needs: release
+    if: needs.release.outputs.propose == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      VERSION: ${{ inputs.version }}
+      SOURCE: ${{ needs.release.outputs.source }}
+      PROGRAM: ${{ needs.release.outputs.program }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: chromanaut/biblionaut
+          ref: main
+          path: reader
+          token: ${{ secrets.BIBLIONAUT_RELEASE_TOKEN }}
+
+      - name: Update the reader pins and open a pull request
+        env:
+          GH_TOKEN: ${{ secrets.BIBLIONAUT_RELEASE_TOKEN }}
+        run: |
+          python3 update_reader.py reader "$VERSION" "$SOURCE" "$PROGRAM"
+          cd reader
+          branch="gslx680-$VERSION"
+          git switch -c "$branch"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add app/firmware/gslx680.cmake docs/eegoreada4.md THIRD_PARTY.md
+          git diff --cached --check
+          title="Update the Eegoread touch program to $VERSION"
+          git commit -m "$title"
+          git push origin "HEAD:refs/heads/$branch"
+          gh pr create --repo chromanaut/biblionaut --base main --head "$branch" \
+            --title "$title" --body "Build the A4 and A4 Lite with https://github.com/chromanaut/gslx680-lab/releases/tag/$VERSION and verify the source and packed program hashes."
