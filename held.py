@@ -16,10 +16,15 @@ from reports import unpack_point
 MODES = {
     "idle": "(", "touch": "(",
     "recover-idle": "{", "recover-touch": "{", "recover-window": "{",
+    "five-idle": ".", "five-window": ".",
     "join-idle": "#", "join-window": "#",
     "six-idle": "|", "six-touch": "|", "six-window": "|",
 }
-LABELS = {"(": "", "{": "recovery ", "|": "six-scan recovery ", "#": "join recovery "}
+LABELS = {
+    "(": "", "{": "recovery ", "|": "six-scan recovery ",
+    "#": "join recovery ", ".": "five-scan recovery ",
+}
+STABLE_SCANS = {"|": 6, "#": 6, ".": 5}
 
 
 @dataclass(frozen=True)
@@ -60,8 +65,8 @@ class Start:
         self.model = model
         self.rule = None
         self.groups = None
-        if tag in ("|", "#"):
-            self.rule = Recovery(20, stable=6, window=1024, join=tag == "#")
+        if tag in STABLE_SCANS:
+            self.rule = Recovery(20, stable=STABLE_SCANS[tag], window=1024, join=tag in ("#", "."))
         elif self.recover or model:
             self.rule = Recovery(20)
         if not reply.startswith(tag) or not re.fullmatch(r" [0-3]( [0-9a-f]{8}){40}", reply[1:]):
@@ -96,7 +101,7 @@ class Start:
         report = unpack_point(int(point, 16))
         if max(delta) >= THRESHOLD and report is None:
             raise ValueError("missing report above running threshold")
-        follow = self.tag == "#" and scan == self.rule.state + 1
+        follow = self.rule is not None and self.rule.join and scan == self.rule.state + 1
         if bool(marker) != follow:
             raise ValueError("missing or unexpected correction trace")
         overflow = False
@@ -208,11 +213,11 @@ def window_trial(start, read, cue, long_hold):
     return before, tap
 
 
-def project(trial, stable, window):
+def project(trial, stable, window, *, join=False):
     if trial is None:
         return None
     before, tap = trial
-    rule = Recovery(20, stable=stable, window=window)
+    rule = Recovery(20, stable=stable, window=window, join=join)
 
     def sample(frame):
         peak = rule.step(frame.scan, frame.samples)
@@ -228,7 +233,7 @@ def compare_join(trial, start):
     state = start.rule.state
     if state in (0, CLOSED):
         return None
-    rule = Recovery(20, stable=6, window=1024, join=not start.rule.join)
+    rule = Recovery(20, stable=STABLE_SCANS[start.tag], window=1024, join=not start.rule.join)
     measured, projected = [], []
     for f in before + tap:
         # Through the follow-up scan the reported peak is unchanged. Later peaks
@@ -256,7 +261,7 @@ def window_trials(start, read, cue, compare):
         start = Start(read(tag), reference, tag=tag)
         trial_data = window_trial(start, read, cue, long_hold)
         trials.append(trial_data)
-        if compare and tag in ("|", "#") and trial_data:
+        if compare and tag in STABLE_SCANS and trial_data:
             peaks = compare_join(trial_data, start)
             if peaks and peaks[0] != peaks[1]:
                 cue(f"Trial {trial} two-row tap peak at recorded commit, without join {peaks[0]}, with join {peaks[1]}")
@@ -268,24 +273,26 @@ def window_trials(start, read, cue, compare):
     measured = [score_tap(*t)[0] if t else None for t in trials]
     lines = [f"{LABELS[tag]}window  " + summary(measured)]
     if compare:
-        for stable, window in ((8, 512), (6, 512), (8, 1024), (6, 1024), (5, 1024)):
-            results = [project(t, stable, window) for t in trials]
-            lines.append(f"two-row model  {stable} stable, {window} window  " + summary(results))
+        for stable, window, join in ((8, 512, False), (6, 512, False), (8, 1024, False),
+                                     (6, 1024, False), (5, 1024, False), (6, 1024, True), (5, 1024, True)):
+            results = [project(t, stable, window, join=join) for t in trials]
+            extra = ", follow-up" if join else ""
+            lines.append(f"two-row model  {stable} stable, {window} window{extra}  " + summary(results))
     return "\n".join(lines)
 
 
 def experiment(mode, read, cue, *, model=False, compare=False):
-    if compare and mode not in ("recover-window", "six-window", "join-window"):
-        raise ValueError("timing comparison requires a recover-window, six-window or join-window log")
     if mode not in MODES:
         raise ValueError("unknown held-start mode")
+    if compare and not mode.endswith("-window"):
+        raise ValueError("timing comparison requires a window log such as recover-window")
     op = MODES[mode]
     if op != "(" and model:
         raise ValueError("use the model with an original held-start recording")
     start = Start(read(op), tag=op, model=model)
     reference = start.means
-    extended = mode in ("six-idle", "join-idle")
     mode = mode.rpartition("-")[2]
+    extended = mode == "idle" and op in STABLE_SCANS
     for _ in range(1025 if extended else 32):
         if start.frame(read(")")).point is not None:
             raise ValueError("reference startup was not clear")

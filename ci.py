@@ -131,6 +131,15 @@ def check_independent(out):
             expected = expected.replace(before, before[:3] + bytes([value]))
         if (out / f"boot{n}.text").read_bytes() != expected:
             raise SystemExit(f"Unexpected startup changes in boot{n}")
+    # Five versus six samples changes the first eligible scan, loop count and B0 signature.
+    six = (out / "recovery_join.text").read_bytes()
+    five = (out / "recovery5.text").read_bytes()
+    changes = [(six[i:i+4].hex(), five[i:i+4].hex()) for i in range(0, len(six), 4)
+               if six[i:i+4] != five[i:i+4]]
+    if len(six) != len(five) or changes != [
+        ("80a46046", "80a46045"), ("96102006", "96102005"), ("9001e007", "9001e008")
+    ]:
+        raise SystemExit("Unexpected changes in five-scan recovery")
     # Match the two pulse programs outside the three-instruction signaling decision.
     periodic = (out / "irq_periodic.text").read_bytes()
     touch = (out / "irq_touch.text").read_bytes()

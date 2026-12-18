@@ -691,6 +691,17 @@ After the follow-up scan the list stays fixed until reset. The bridge reads it o
 [Replay](held.py) checks both groups against the raw differences in channels 60–79.
 For the remaining channels we know the applied amounts but lack the samples to recompute them.
 
+## Five-scan lift recovery
+
+Command `.` selects the [five-scan program](firmware/recovery5.s) with signature `47534C3D`.
+The first possible correction moves from scan 70 to 69. The [loop](firmware/recovery.inc) checks
+the newest five slots, three samples from one buffer and two from the other. The single follow-up
+uses the same length with the buffer counts reversed. Both checks retain the 64-count stability
+limit and scan 1,088 deadline. The frame format is the same as for command `#`.
+
+[CI](ci.py) checks that only the first eligible scan, loop count and signature change in the assembled
+program. Both versions occupy 1,440 bytes before padding to 12 pages.
+
 ## Sources
 
 - Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.

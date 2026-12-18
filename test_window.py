@@ -18,7 +18,7 @@ class WindowTests(unittest.TestCase):
     def test_recording(self):
         messages = []
         result = held.replay(RECORDING, messages.append, compare=True)
-        expected = [(5, 2), (5, 2), (6, 2), (5, 3), (6, 3), (6, 3)]
+        expected = [(5, 2), (5, 2), (6, 2), (5, 3), (6, 3), (6, 3), (6, 3), (6, 3)]
         for line, (quick, long) in zip(result.splitlines(), expected, strict=True):
             self.assertIn(f"{quick}/6 quick, {long}/3 long clean trials, 0 unresolved", line)
         rows = [m for m in messages if m.startswith("First clear")]
@@ -52,7 +52,7 @@ class WindowTests(unittest.TestCase):
     def test_six_window(self):
         messages = []
         result = held.replay(EXAMPLES / "six-window.log.gz", messages.append, compare=True)
-        expected = [(4, 2), (4, 1), (4, 1), (4, 2), (4, 2), (6, 2)]
+        expected = [(4, 2), (4, 1), (4, 1), (4, 2), (4, 2), (6, 2), (4, 2), (6, 2)]
         for line, (quick, long) in zip(result.splitlines(), expected, strict=True):
             self.assertIn(f"{quick}/6 quick, {long}/3 long clean trials, 0 unresolved", line)
         rows = [m for m in messages if m.startswith("First clear")]
@@ -63,6 +63,35 @@ class WindowTests(unittest.TestCase):
         self.assertIn("tap scans 169-171, gap 6, correction 178", rows[5])
         self.assertIn("tap scans 827-830, gap 99, correction 733", rows[7])
         self.assertIn("reference peak 473, controller peak 118", rows[7])
+
+    def test_retaps_with_one_settling_scan(self):
+        # Each tap starts one scan after the five-sample model commits.
+        # Reconstruct both timings from the original differences.
+        cases = [
+            ("six", 1, range(170, 173), 80, 541),
+            ("six", 6, range(169, 172), 157, 585),
+            ("five", 2, range(164, 168), 81, 719),
+            ("five", 6, range(166, 169), 13, 611),
+        ]
+        for mode, trial, tap, six, five in cases:
+            tag = held.MODES[mode + "-window"]
+            rules = [Recovery(20, stable=n, window=1024, join=True) for n in (6, 5)]
+            peaks = []
+            with gzip.open(EXAMPLES / f"{mode}-window.log.gz", "rt") as log:
+                index = -1
+                for line in log:
+                    if line.startswith(tag):
+                        index += 1
+                        start = held.Start(line.strip(), tag=tag)
+                    elif index == trial and line.startswith(")"):
+                        frame = start.frame(line.strip())
+                        values = [rule.step(frame.scan, frame.samples) for rule in rules]
+                        if frame.scan in tap:
+                            peaks.append(values)
+                            self.assertEqual(rules[1].state, tap.start - 1)
+                            self.assertEqual(frame.full, values[1] if mode == "five" else values[0])
+            self.assertEqual(len(peaks), len(tap))
+            self.assertEqual([max(column) for column in zip(*peaks)], [six, five])
 
     def test_six_channel_at_lift(self):
         # Trial 8 committed on other channels. Channel 62 settled one scan later.
@@ -83,7 +112,8 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(max(samples[i] for i in range(827, 831)), 118)
 
     def test_capture(self):
-        for path in (RECORDING, EXAMPLES / "six-window.log.gz", EXAMPLES / "join-window.log.gz"):
+        for mode in ("recovery", "six", "join", "five"):
+            path = EXAMPLES / f"{mode}-window.log.gz"
             with self.subTest(path=path):
                 self.check_capture(path)
 
@@ -106,7 +136,7 @@ class WindowTests(unittest.TestCase):
         self.assertIn("Unresolved", messages[-1])
 
     def test_last_eligible_scan(self):
-        for stable, window in ((8, 512), (6, 512), (8, 1024), (6, 1024)):
+        for stable, window in ((8, 512), (6, 512), (8, 1024), (6, 1024), (5, 1024)):
             last = 64 + window
             for offset in (0, 1):
                 rule = Recovery(2, stable=stable, window=window)

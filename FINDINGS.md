@@ -705,3 +705,39 @@ decision at scan 733 in trial 8. Channel 62 qualifies at 734 for a 337-count cor
 the tap peak in the recorded rows from 118 to 455, above the threshold of 180, assuming the unrecorded
 channels leave room under the twelve-channel limit. Both earlier quick misses still end before the initial
 correction. Shortening that first decision is a separate experiment.
+
+## 32. Does five-scan recovery catch quick retaps?
+
+**The Lite registered all six quick retaps and all three taps after long holds.**
+Each [tap](examples/five-window.log.gz) produced one screen contact with no early reports.
+The quick gaps lasted six or seven scans. The long holds first cleared at scans 730, 721 and 718.
+
+The [five-scan program](firmware/recovery5.s) kept the 32-sample baseline per buffer, 1,024-scan search and
+one-scan follow-up from experiment 31. We used one USB-powered Lite without an OEM backup. The
+[untouched reference](examples/five-idle.log.gz) closed at scan 1,089. All 30 subsequent starts passed.
+The highest peak across 3,905 scans was 25, with no corrections or contacts.
+
+### What changed on quick retaps?
+
+Four gestures left six clear scans with the first still settling. The five-scan model corrected the
+baseline immediately before the returning finger. The six-scan model corrected it after the tap.
+
+| Recording and trial | Tap scans | Six-scan model peak | Five-scan model peak | Measured controller peak |
+|---|---:|---:|---:|---:|
+| [30](examples/six-window.log.gz) · 1 | 170–172 | 80 | 541 | 80 |
+| 30 · 6 | 169–171 | 157 | 585 | 157 |
+| [32](examples/five-window.log.gz) · 2 | 164–167 | 81 | 719 | 719 |
+| 32 · 6 | 166–168 | 13 | 611 | 611 |
+
+The threshold was 180. Both models allow the follow-up and use only channels 60–79. Experiment 30 ran
+six scans without a follow-up. Its initial correction came too late for a follow-up to help.
+On trial 5 of the fresh recording, channel 62 joined at scan 169 with a 740-count correction.
+That raised the two-row peak from 272 to 691. Both values would have triggered a report.
+
+Across the three earlier recordings (29–31), five scans with the follow-up projected 18/18 quick and
+8/9 long, compared with 16/18 and 8/9 at six scans. The two-row model could not initiate recovery on
+trial 8 of experiment 30. [Experiment 31](#31-can-a-channel-join-the-correction-one-scan-later) showed
+what happens when replay uses the full controller's recorded decision instead.
+
+Five scans is the better candidate for the next test. These center taps on one Lite leave short-lived
+disturbances, other panel locations and the overnight baseline check open.
