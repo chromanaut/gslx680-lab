@@ -1,0 +1,165 @@
+! %l1 counts accepted index changes after warm-up. Average 32 scans per
+! buffer in two arrays of word sums, A at 4e80, B at 5100.
+    mov 640, %o0
+evict:
+    subcc %o0, 32, %o0
+    bne evict
+    ld [%o0 + 0x780], %o1
+
+    mov %l4, %o0
+    andcc %l3, 1, %g0
+    bne selected
+    mov %g2, %o1
+    mov %l5, %o0
+    add %g2, 640, %o1
+selected:
+    and %l1, 7, %o2
+    umul %o2, 320, %o2
+    sethi %hi(0x5400), %g6       ! eight 320-byte verification slots
+    add %g6, %o2, %g6
+    st %g0, [%g6]                ! invalidate before reuse
+    add %g6, 12, %o2
+    mov 0, %l6                   ! channel
+    mov 0, %l7                   ! signed sum
+    mov 0, %i0                   ! strongest delta
+    mov 0, %i1                   ! peak channel
+channel:
+    sll %l6, 1, %o3
+    xor %o3, 2, %o3              ! low half of each word is the even channel
+    lduh [%o0 + %o3], %o4
+    cmp %l1, 2
+    ble accumulate
+    mov 0, %o5
+    ld [%o1], %o5
+    cmp %l1, 64
+    bg difference
+    nop
+accumulate:
+    add %o5, %o4, %o5
+    ba advance
+    st %o5, [%o1]
+difference:
+    add %o5, 16, %o5
+    srl %o5, 5, %o5
+    sub %o4, %o5, %o4
+    ! Publish whole words. Halfword stores duplicated the last value on I2C.
+    andcc %l6, 1, %g0
+    be even
+    sll %o4, 16, %i3
+    or %i3, %i2, %i3
+    st %i3, [%o2 + %o3]
+even:
+    srl %i3, 16, %i2             ! save low half for the next odd channel
+    add %l7, %o4, %l7
+    cmp %o4, %i0
+    ble advance                  ! first maximum in raw channel order
+    nop
+    mov %o4, %i0
+    mov %l6, %i1
+advance:
+    add %o1, 4, %o1
+    add %l6, 1, %l6
+    cmp %l6, 141
+    bl channel
+    nop
+
+    lduh [%g3 + 0x48], %l0
+    cmp %l0, %l3
+    bne stopped
+    nop
+    cmp %l1, 64
+    ble wait_index
+    nop
+
+    st %i2, [%o2 + 280]          ! channel 140 and zero padding
+    cmp %i0, 180
+    bl publish
+    mov 0, %l0                   ! clear
+    cmp %o4, %i0                 ! channel 140 wins ties
+    be publish
+    mov -1, %l0                  ! bezel
+
+    ! Convert the peak index to a bottom-up row and an interleaved column.
+    wr %g0, %g0, %y
+    mov 0, %i2                   ! weight
+    mov 0, %i3                   ! horizontal moment
+    mov 0, %i4                   ! vertical moment
+    udiv %i1, 10, %i5
+    umul %i5, 10, %o0
+    sub %i1, %o0, %i6
+    sll %i6, 1, %i6
+    cmp %i6, 10
+    bl columns_ready
+    nop
+    sub %i6, 9, %i6
+columns_ready:
+    sub %i5, 1, %o0
+row:
+    cmp %o0, 14
+    bgeu next_row                ! also skips -1
+    sub %i6, 1, %o1
+column:
+    cmp %o1, 10
+    bgeu next_column
+    srl %o1, 1, %o3
+    andcc %o1, 1, %g0
+    be offset
+    umul %o0, 10, %o5
+    add %o3, 5, %o3
+offset:
+    add %o5, %o3, %o3
+    sll %o3, 1, %o3
+    xor %o3, 2, %o3
+    ldsh [%o2 + %o3], %o4
+    subcc %o4, 64, %o4
+    ble next_column
+    mov 13, %o5
+    sub %o5, %o0, %o5            ! down from the top
+    umul %o4, %o1, %o3
+    umul %o4, %o5, %o5
+    add %i2, %o4, %i2
+    add %i3, %o3, %i3
+    add %i4, %o5, %i4
+next_column:
+    cmp %o1, %i6
+    ble column
+    add %o1, 1, %o1
+next_row:
+    cmp %o0, %i5
+    ble row
+    add %o0, 1, %o0
+
+    ! An accepted peak contributes positive weight. Fail closed on a bad read.
+    cmp %i2, 0
+    be stopped
+    nop
+    ! Round to the nearest sensor unit, then add half a cell.
+    wr %g0, %g0, %y
+    srl %i2, 1, %o3
+    sll %i3, 6, %i3
+    sll %i4, 6, %i4
+    add %i3, %o3, %i3
+    add %i4, %o3, %i4
+    udiv %i3, %i2, %i3
+    ! Reset the high dividend and separate the two divides.
+    wr %g0, %g0, %y
+    nop
+    nop
+    nop
+    udiv %i4, %i2, %i4
+    add %i3, 32, %i3
+    add %i4, 32, %i4
+    sll %i3, 16, %l0
+    or %l0, %i4, %l0
+
+publish:
+    st %l7, [%g6 + 8]
+    st %l0, [%g6 + 4]
+    st %l1, [%g6]
+    st %g0, [%g1]                ! invalidate the host pair while updating
+    st %l0, [%g1 + 4]
+    st %l1, [%g1]
+    add %g7, 2, %o0              ! 47534c37
+    st %o0, [%g1 + 48]
+    ba wait_index
+    st %l1, [%g1 + 52]

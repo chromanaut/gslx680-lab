@@ -409,3 +409,21 @@ We excluded 25 missing reports and five multi-contact reports.
 On the [independent recording](examples/independent-touch.log.gz), the center hold peaked at (325, 486) and the four corner holds landed in their expected quadrants.
 The [idle recording](examples/independent-idle.log.gz) produced no contacts.
 The independent program supplies no reference coordinates, so the distance measurements above apply only to the paired OEM run.
+
+## 20. Can the controller calculate touch coordinates?
+
+**Yes. The controller and Python agreed on all 1,451 sampled reports** in a [90-second recording](examples/controller.log.gz) on one A4 Lite.
+The [916-byte SPARC program](REVERSE_ENGINEERING.md#controller-coordinate-reports) ran without an OEM image.
+It published 262 sampled screen positions, 59 bezel readings and 1,130 clear readings.
+
+| Gesture | Controller output in upright sensor units |
+|---|---|
+| Center and four inset corners, clockwise from top left | Peak positions (304, 503), (76, 104), (552, 107), (540, 815) and (115, 821) |
+| Left to right | Across went from 56 to 601 |
+| Top to bottom | Down went from 32 to 864, followed by the bezel |
+| Bottom-center bezel hold | 51 consecutive sampled bezel reports |
+
+The scan number advanced from 87 to 4,951 in about 90 seconds, approximately 54 updates per second.
+Reading the verification data limited host sampling to about 16 reports per second.
+Python used the same signed differences as the controller. Agreement checks the coordinate calculation only.
+It does not validate the baseline against an external reference, establish pixel accuracy or cover the scans between samples.

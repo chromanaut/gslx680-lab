@@ -9,6 +9,7 @@ import struct
 import sys
 
 from coordinates import GRID, PITCH, THRESHOLD, position, reference
+from reports import decode
 
 
 def read(line):
@@ -26,21 +27,27 @@ def read(line):
             int(irq), contact, tag, samples)
 
 
-def analyze(rows):
+def baseline(rows):
     base = {}
     for addr in ("5f80", "60c0"):
         idle = [r[-1] for r in rows if r[0] < 5 and r[1] == addr]
         if len(idle) < 3:
             raise ValueError("missing idle readings for " + addr)
         base[addr] = list(map(median, zip(*idle)))
+    return base
+
+
+def analyze(rows):
+    if len({r[-2] for r in rows}) > 1:
+        raise ValueError("cannot mix scan sources")
+    controller = bool(rows) and rows[0][-2] == "C"
+    base = None if controller else baseline(rows)
     frames, peaks = [], []
     last = -1
     for t, addr, dt, irq, contact, tag, samples in rows:
-        if tag != rows[0][-2]:
-            raise ValueError("cannot mix independent and OEM scans")
-        delta = [round(x - y) for x, y in zip(samples, base[addr])]
+        delta = samples if controller else [round(x - y) for x, y in zip(samples, base[addr])]
         peak = max(delta[:150])
-        if t >= 5 and peak >= THRESHOLD:
+        if (controller or t >= 5) and peak >= THRESHOLD:
             if t - last > .35:
                 peaks.append(len(frames))
             elif peak > frames[peaks[-1]][5]:
@@ -53,11 +60,24 @@ def analyze(rows):
 def load(log):
     opener = gzip.open if log.suffix == ".gz" else open
     with opener(log, "rt", encoding="ascii") as f:
-        return [read(line) for line in f]
+        rows = []
+        last = 0
+        for line in f:
+            time, reply = line.strip().split(maxsplit=1)
+            if reply.startswith("> "):
+                last, point, delta = decode(reply, last)
+                # Controller records supply a scan number and signed differences
+                # in place of a buffer address and raw readings.
+                rows.append((float(time), last, None, None, point, "C", delta))
+            else:
+                rows.append(read(line))
+        return rows
 
 
 def locate(frames):
     """Keep a sample aligned with each heatmap, excluding the initial baseline."""
+    if frames and frames[0][6] == "C":
+        return [(frame[4], None) for frame in frames]
     return [(position(delta), reference(contact)) if t >= 5 else (None, None)
             for t, _, _, _, contact, _, _, delta in frames]
 

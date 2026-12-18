@@ -12,12 +12,14 @@ Open it locally and select a peak or scrub through the recording.
 
 ```sh
 python3 -m unittest
+python3 view.py examples/controller.log.gz controller.html
 python3 view.py examples/independent-touch.log.gz independent-touch.html
 python3 view.py examples/paired.log.gz paired.html
 python3 view.py examples/sweeps.log.gz sweeps.html
 python3 view.py examples/bezel.log.gz bezel.html
 ```
 
+Open `controller.html` to see [positions calculated by the controller](#20-read-coordinates-from-the-controller).
 Open `independent-touch.html` to follow the estimate from raw scans alone.
 Open `paired.html` to [compare it with OEM reports](#19-compare-single-touch-coordinates) from a separate recording.
 
@@ -40,7 +42,7 @@ CI runs after publication, so keep backups outside the repository.
 
 Start with the counter test.
 It runs a tiny program on the touch controller without a firmware backup.
-To see your touches on a heatmap, go straight to [experiment 18](#18-record-touches-without-an-oem-backup) after the counter test.
+After the counter test, go to [experiment 20](#20-read-coordinates-from-the-controller) for live coordinates or [experiment 18](#18-record-touches-without-an-oem-backup) for raw scans.
 The same build also supports [register setup](#6-set-and-restore-scan-registers), [scan startup](#16-capture-raw-scans-without-an-oem-backup) and [coverage checks](#17-check-scan-coverage).
 Experiments 2–5 and 7–15 need a local backup of the original A4 or A4 Lite firmware (V1.1.7).
 
@@ -474,7 +476,7 @@ python3 view.py captures/touch.log captures/touch.html
 
 Select a peak to jump to a hold or drag the slider to follow a swipe.
 [On our Lite](FINDINGS.md#18-do-independent-scans-follow-a-finger), the bright cells followed the finger and the bottom-center hold lit up channel 140 in the separate strip.
-The viewer estimates coordinates on your computer. The independent program still supplies raw scans only.
+The viewer estimates coordinates on your computer. The program in this experiment supplies raw scans only.
 
 ### 19. Compare single-touch coordinates
 
@@ -487,3 +489,28 @@ Use the [offline replay](#replay-without-hardware). No reader or backup is neede
 **Across** increases to the right and **down** increases toward the bottom. Each grid cell spans 64 sensor units.
 The viewer also prints the [median distance between paired screen positions](FINDINGS.md#19-how-close-are-the-estimates-to-oem-reports) in the terminal.
 For your own comparison, record with [experiment 2](#2-record-and-replay-a-touch-session). A recording from [experiment 18](#18-record-touches-without-an-oem-backup) shows the estimate alone.
+
+### 20. Read coordinates from the controller
+
+Use the counter build without a backup. Put the Lite down with its screen clear before starting.
+The controller uses the first 32 scans from each buffer to learn the idle signal.
+
+```sh
+./build.sh
+python run.py a4lite captures/controller.log --coordinates 90
+```
+
+Wait for **Touch now**. Hold the center and each corner, lifting between targets.
+Swipe slowly across the middle, then down the middle. Finish with a hold on the bottom-center bezel.
+
+The terminal prints changes as `(across, down)`, `bezel` or `clear`.
+Coordinates start at the top left and use 64 sensor units per cell.
+Each sample includes the differences used by the controller so Python can check the calculation.
+Look for **Verified** at the end.
+
+```sh
+python3 view.py captures/controller.log captures/controller.html
+```
+
+Open `captures/controller.html` and select a peak. The ring shows the controller’s report for that scan.
+[Our results](FINDINGS.md#20-can-the-controller-calculate-touch-coordinates) cover one finger on one A4 Lite.
