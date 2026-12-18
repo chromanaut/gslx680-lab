@@ -612,3 +612,38 @@ before the new hardware trials. The host reference scores the test. The controll
 
 This checks center taps after a pause. Immediate taps, very long initial holds, grip changes and edge accuracy remain open.
 A sustained negative disturbance can resemble a lift. The recovery program remains a separate experiment.
+
+## 29. When does lift recovery miss a tap?
+
+**The Lite registered 5/6 quick retaps and 2/3 taps after long holds.** The [recording](examples/recovery-window.log.gz)
+shows no early reports and nine distinct return contacts against the untouched reference. We used the same 32-sample
+[recovery program](firmware/recovery.s) as experiment 28, with USB power.
+
+| Missed trial | First clear scan | Tap scans | Peak above untouched reference | Controller peak |
+|---|---:|---:|---:|---:|
+| 5 · quick | 166 | 173–176 | 754 | 170 |
+| 7 · long | 750 | 876–880 | 734 | 168 |
+
+The threshold was 180. The quick gaps ranged from six to nine scans. Trial 5 left seven clear scans.
+The controller needed eight stable scans and committed the correction at scan 184, after the tap.
+Two other seven-scan gaps produced reports without a correction. Gap alone does not predict success.
+The first return contact lasted 142 scans. We kept it because the nine-scan gap was quick.
+
+All three long holds outlasted the search. The controller closed it at scan 577, before the first clear scans
+at 750, 745 and 744. Two taps still exceeded threshold. Trial 7 fell 12 counts short.
+
+### Timing comparison in replay
+
+[Replay](held.py) changes the number of stable scans required and the number of post-baseline scans
+during which recovery can start. The untouched reference defines the gesture boundaries for scoring.
+Only the original differences in channels 60–79 drive the [model](recovery.py).
+
+| Stable scans | Search length in scans | Quick | Long |
+|---:|---:|---:|---:|
+| 8 | 512 | 5/6 | 2/3 |
+| 6 | 512 | 6/6 | 2/3 |
+| 8 | 1,024 | 5/6 | 3/3 |
+| 6 | 1,024 | 6/6 | 3/3 |
+
+Six stable scans with a 1,024-scan search is a candidate for a fresh test. The two-row model cannot establish
+what the full array will report. A shorter stability check or a longer search may also accept more disturbances.

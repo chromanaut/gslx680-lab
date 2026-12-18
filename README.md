@@ -45,6 +45,7 @@ python3 held.py examples/held-idle.log.gz
 python3 held.py examples/held-touch.log.gz
 python3 held.py examples/recovery-idle.log.gz
 python3 held.py examples/recovery-touch.log.gz
+python3 held.py examples/recovery-window.log.gz --compare
 ```
 
 ## Continuous integration
@@ -68,6 +69,7 @@ Start with the counter test.
 It runs a tiny program on the touch controller without a firmware backup.
 After the counter test, choose the data you want.
 
+- [Quick retaps and long holds](#29-test-quick-retaps-and-long-holds)
 - [Recovery after lifting a finger](#28-recover-after-lifting-a-finger-held-through-startup)
 - [Startup with a finger down](#27-start-with-a-finger-on-the-screen)
 - [Controller startup time](#26-time-controller-startup)
@@ -743,3 +745,22 @@ python3 held.py examples/held-touch.log.gz
 python3 held.py examples/held-touch.log.gz --model
 python3 held.py examples/recovery-touch.log.gz
 ```
+
+### 29. Test quick retaps and long holds
+
+Use the counter build without a backup. Start with the screen clear. This uses the unchanged
+[recovery program](#28-recover-after-lifting-a-finger-held-through-startup).
+
+```sh
+python run.py a4lite captures/window.log --held-start recover-window
+python3 held.py captures/window.log --compare
+```
+
+- **Six quick retaps.** Hold the center until **Again**. Lift and immediately tap the same spot once.
+- **Three long holds.** Hold the center until **Lift**, about 13 seconds. Lift fully and wait for **Tap** before tapping once.
+
+Leave the screen clear between rounds. The gap is the number of clear scans between contacts.
+If no distinct tap is visible in the reference, replay marks the attempt unresolved.
+The first summary scores the controller. The four extra lines from `--compare` estimate the effects of changing
+one or both timing limits using only the middle two rows. [Our results](FINDINGS.md#29-when-does-lift-recovery-miss-a-tap)
+include both kinds of miss.
