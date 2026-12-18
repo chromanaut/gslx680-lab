@@ -2,7 +2,7 @@
 
 Experiments with the Silead touch controller on the Eegoread A4 and A4 Lite.
 [Reverse engineering](REVERSE_ENGINEERING.md) explains the processor, firmware layout and host interface.
-[Findings](FINDINGS.md) records what we measured on one A4 Lite.
+[Findings](FINDINGS.md) records what we measured on the A4 Lite and A4.
 
 ## Replay without hardware
 
@@ -40,6 +40,8 @@ python3 wake.py examples/wake-touch.log.gz
 python3 reader.py examples/reader-idle-30m.log.gz
 python3 drift.py examples/drift-idle.log.gz
 python3 drift.py examples/drift-touch.log.gz --around 554
+python3 drift.py examples/a4-bezel-idle.log.gz
+python3 drift.py examples/a4-bezel-touch.log.gz --contacts
 python3 boot.py examples/boot.log.gz
 python3 held.py examples/held-idle.log.gz
 python3 held.py examples/held-touch.log.gz
@@ -104,6 +106,7 @@ Start with the counter test.
 It runs a tiny program on the touch controller without a firmware backup.
 After the counter test, choose the data you want.
 
+- [A4 Home and the bottom screen row](#33-separate-the-a4-home-sensor-from-the-bottom-row)
 - [Five-scan lift recovery](#32-test-five-scan-lift-recovery)
 - [Channels that settle one scan later](#31-test-channels-that-settle-one-scan-later)
 - [Six-scan lift recovery](#30-test-six-scan-lift-recovery)
@@ -864,3 +867,27 @@ The first summary scores the controller. The last two lines compare six and five
 one-scan follow-up in both cases. Use the same `--compare` option on the earlier window logs to check
 whether a shorter wait would have helped on the same gestures. The models see only two sensor rows.
 [Our results](FINDINGS.md#32-does-five-scan-recovery-catch-quick-retaps) compare the earlier misses with two new taps.
+
+### 33. Separate the A4 Home sensor from the bottom row
+
+Use the counter build without a backup. The fixed-baseline diagnostic records the strongest screen
+signal and the difference on channel 140 on every scan, including when the other signal wins.
+Start with the non-Lite A4 and leave it untouched for the first recording.
+
+```sh
+python run.py a4 captures/a4-bezel-idle.log --drift 10
+python run.py a4 captures/a4-bezel-touch.log --drift 64
+python3 drift.py captures/a4-bezel-touch.log --contacts
+```
+
+Wait for **Recording** before touching the reader. Leave a clear gap between gestures.
+
+1. Tap Home three times, then hold Home and lift.
+2. Tap the bottom screen row just above Home three times.
+3. Slide from the center down to Home and lift. Slide from Home up to the center and lift.
+4. Hold Home. Add a second finger at screen center. Lift the screen finger first, then release Home.
+
+Each contact line covers consecutive non-clear scans. A switch is a change of reported region within
+that interval. The overlap count includes scans where both signals reached 180, even if a single
+finger caused both. Use `--around SCAN` to inspect individual channels. [Our results](FINDINGS.md#33-does-home-use-the-same-channel-on-the-a4-and-lite)
+compare both models and show why a switch does not establish a second touch.
