@@ -1,4 +1,4 @@
-"""Run the A4 counter, record OEM scans or hand off to the SPARC monitor in RAM."""
+"""Run the A4 counter, record scans or inspect the scan engine during or after OEM processing."""
 
 import argparse
 import re
@@ -48,6 +48,7 @@ def check(port, op, expected):
         counts.append(int(count, 16))
     if not counts[0] < counts[1] < counts[2]:
         raise RuntimeError("Counter did not advance")
+    return counts[-1]
 
 
 def capture(port, log, seconds):
@@ -68,6 +69,27 @@ def capture(port, log, seconds):
         index += 1
         time.sleep(0.013)
     print(f"Recorded {index} buffer reads in {log.name}")
+
+
+def live_scan(port, position):
+    """Read the frozen snapshots and confirm that OEM processing continued."""
+    before = check(port, "F" if position == "first" else "L", "5a5a5a5a")
+    rows = []
+    frame = 40  # Dispatch starts after the OEM startup path (counts 0 through 40).
+    for _ in range(16):
+        reply = command(port, "R")
+        if not re.fullmatch(r"L(?: [0-9a-f]{8}){8}", reply):
+            raise RuntimeError("Invalid live record")
+        current = int(reply.split()[1], 16)
+        if current <= frame:
+            raise RuntimeError("Live frame numbers did not advance")
+        frame = current
+        rows.append(reply)
+        print(reply)
+    after = check(port, "S", "5a5a5a5a")
+    if after <= max(before, frame):
+        raise RuntimeError("OEM counter did not advance past the capture")
+    return rows
 
 
 def handoff(port, log):
@@ -106,10 +128,11 @@ def run():
     parser.add_argument("--devices", type=Path, default=Path.home() / ".config/gslx680-lab/devices")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--seconds", type=int, default=90, help="duration of an OEM scan capture")
+    mode.add_argument("--live", choices=["first", "last"], help="sample the scan engine during OEM processing")
     mode.add_argument("--handoff", action="store_true", help="replace OEM processing with the SPARC monitor")
     args = parser.parse_args()
-    if args.handoff and not args.log:
-        parser.error("--handoff requires an output log")
+    if (args.handoff or args.live) and not args.log:
+        parser.error("--handoff and --live require an output log")
     if args.seconds < 6:
         parser.error("allow at least six seconds")
     import serial
@@ -127,7 +150,11 @@ def run():
                 raise RuntimeError("No A4 response")
             print("   ID       B0       B4       B8       BC       RAM[0]")
             check(port, "C", "47534c31")
-            if args.log:
+            if args.live:
+                rows = live_scan(port, args.live)
+                with args.log.open("x") as log:
+                    print(*rows, sep="\n", file=log)
+            elif args.log:
                 check(port, "O", "5a5a5a5a")
                 with args.log.open("x") as log:
                     if args.handoff:

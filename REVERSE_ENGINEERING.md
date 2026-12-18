@@ -94,15 +94,34 @@ Routine `1304` reads a halfword at `FF050048` and selects slot `(index + 3) & 3`
 The first 41 counter values take a startup path that includes accumulating and scaling samples.
 After that, the loop at `23F4` walks up to 24 processing routines starting at the pointer table at `0F04`.
 Entry 23 publishes the report.
+After each call the dispatcher checks `0584` and can exit early.
 
 **Measured.** Each buffer holds 160 halfwords.
 The [sweeps and bezel tests](FINDINGS.md) map 140 channels to the screen and channel 140 to Home.
 The final ten halfwords stayed at `AAAA`.
 
-**Hypothesis.** The four slots likely alternate between the current and previous scans.
-The early accumulation may establish a calibration baseline.
+**Measured.** [Live samples](FINDINGS.md#4-which-buffer-changes-during-live-acquisition) confirmed the alternating slot addresses.
+At the start of processing, the first word of the buffer selected by routine `1304` changed on every observed frame transition.
+At the end we saw only every fourth frame, consistent with early exits.
+The interval between these calls does not establish the touch report rate.
+
+**Hypothesis.** The early accumulation may establish a calibration baseline.
 Writes to `FF080000` and nearby registers appear to configure the analog front end.
 The individual fields and the trigger for a new scan remain unknown.
+
+## How the live probe works
+
+For `--live` only, [the builder](images.py) prepares two additional page writes for the halted core.
+The first replaces the dispatch table page, placing a call to `4D80` before or after the original 24 calls in their original order.
+The zero terminator moves to `0F68`.
+The unused word at `0F6C` holds the additive inverse of the new address so the self-check sum stays unchanged.
+The second write places [our routine](firmware/live.s) just beyond the identification block, outside the checksum range.
+
+The routine saves 16 records of 32 bytes each in `4E00–4FFF`.
+It reads the frame count at `0500`, the index, all four slots and one word from each buffer.
+It updates the byte count at `4DFC` after each record and stops recording at 512 bytes.
+The bridge waits for that count before reading over I²C.
+We tested this use of RAM on one A4 Lite with the V1.1.7 table.
 
 ## Sources
 

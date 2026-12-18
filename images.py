@@ -36,6 +36,27 @@ def assemble(out, name):
                     for i in range(0, len(code), 128))
 
 
+def live_pages(scan, probe, *, first):
+    """Extra pages for a live run, applied before the first start with the core halted."""
+    if len(probe) != 129 or probe[0] != 0 or probe[-4:] != bytes(4):
+        raise ValueError("the live probe must leave room for its byte count")
+    numbers = scan[::129]
+    if not scan or len(scan) % 129 or max(numbers) != 154 or numbers.count(30) != 1:
+        raise ValueError("unexpected OEM memory layout")
+    offset = 129 * numbers.index(30)
+    table = bytearray(scan[offset:offset + 129])
+    # The first byte selects page 30. Its first word is a marker, followed by
+    # 24 function addresses. Leave their order and the zero terminator intact.
+    calls = list(struct.unpack_from("<27I", table, 5))
+    if not all(calls[:24]) or calls[22:] != [0x4a4c, 0x4bcc, 0, 0, 0]:
+        raise ValueError("unexpected end of the OEM frame dispatch table")
+    calls.insert(0 if first else 24, 0x4d80)
+    # Balance the added address in the unused word after the new terminator.
+    # The OEM self-check still runs over its original address ranges.
+    struct.pack_into("<26Ii", table, 5, *calls[:26], -0x4d80)
+    return bytes(table) + bytes([155]) + probe[1:]
+
+
 def build(out, image):
     programs = {"counter": assemble(out, "counter")}
     for name, data in programs.items():
@@ -43,6 +64,9 @@ def build(out, image):
     if image:
         programs["monitor"] = assemble(out, "monitor")
         programs["scan"] = pages(image.read_bytes())
+        probe = assemble(out, "live")
+        programs["live_first"] = live_pages(programs["scan"], probe, first=True)
+        programs["live_last"] = live_pages(programs["scan"], probe, first=False)
     with (out / "images.h").open("w") as f:
         print(f"#define HAVE_SCAN {int(bool(image))}", file=f)
         for name, data in programs.items():

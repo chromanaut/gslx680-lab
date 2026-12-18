@@ -1,4 +1,4 @@
-# A4 Lite measurements · 2026-12-17
+# A4 Lite measurements · 2026-12-17 to 2026-12-18
 
 ## 1. Independent execution
 
@@ -62,4 +62,22 @@ All register addresses and word values below are hexadecimal.
 The two sample words differed between runs but stayed fixed within each run.
 We saw no evidence of continued scanning at those addresses.
 These readings cannot establish whether the hardware wrote elsewhere or which settings survived the restart.
-Next, measure the same registers during live acquisition before attempting independent initialization.
+
+## 4. Which buffer changes during live acquisition?
+
+We ran [our sampling routine](firmware/live.s) at two positions in the OEM processing loop in separate runs.
+All 32 samples showed the same four slots in order, `5F80`, `60C0`, `5F80`, `60C0`.
+The OEM self-check returned `5A5A5A5A` and the frame counter kept advancing after both captures.
+
+| Position | Frame counts (decimal) | Scan index | First word of each buffer |
+|---|---|---|---|
+| [First](examples/live-first.txt) | 41–56, every frame | `2 → 3 → 0 → 1` four times | Exactly one changed at each step |
+| [Last](examples/live-last.txt) | 44–104, every fourth frame | Always `1` | Both varied over the run |
+
+In all 15 consecutive transitions, the changed word was at the address selected by `slots[(index + 3) & 3]` using the new index.
+That matches [the selection in routine `1304`](REVERSE_ENGINEERING.md#from-scan-to-report).
+Sampling every fourth frame can hide the entire index cycle.
+These observations cover two words during startup and do not establish when a full buffer is safe to read.
+
+The OEM program still configures and drives the sensor.
+Next, compare scan configuration registers during acquisition and after the restart in experiment 3.
