@@ -182,9 +182,23 @@ Each `J` line gives six hexadecimal words.
 The fields are read sequentially and interrupts can extend an interval.
 The observed change count gives a lower bound on index transitions.
 
-**Hypothesis.** The call at `23D8` to `0DB8` may affect cache visibility.
-That routine writes `0041000F` through ASI 2 at address zero before the handler reads the frame counter.
-The eight visible words in buffer B alone cannot establish the purpose of that operation.
+## Buffer visibility
+
+**Measured.** The frame handler calls `0DB8` at `23D8` before reading the frame counter.
+At `0DC4` that routine writes `0041000F` to address zero through SPARC address space identifier (ASI) 2.
+[Our probe](firmware/visibility.s) repeats that store once.
+[The control](firmware/visibility_nop.s) substitutes a no-op.
+CI checks that the two assembled programs differ only at that instruction.
+
+Both enter at `4D80` and use the [sampling loop](firmware/startup_sample.inc) from experiment 7.
+They write scan control after record 4, execute the test instruction after record 8 and enable interrupts after record 12.
+Record 9 polls the index once instead of 8,192 times before counting words in both buffers again.
+The logs use `N` for the no-op and `V` for the ASI 2 write.
+The first word holds the record number with bit 10 set after the test instruction.
+The other five fields match experiment 7.
+
+**Hypothesis.** [The immediate change in visible words](FINDINGS.md#8-what-does-the-asi-2-write-change) is consistent with invalidating cached data.
+The experiment does not identify which bits of the store matter, the exact cache operation or whether the two buffers hold complete scans.
 
 ## Sources
 

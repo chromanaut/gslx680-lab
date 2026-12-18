@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from images import live_pages, pages, startup_pages
-from run import compare_registers, handoff, live_scan, snapshots, trace_startup, verify_setup
+from run import compare_registers, handoff, live_scan, snapshots, trace_startup, trace_visibility, verify_setup
 from view import analyze, load, read
 
 
@@ -180,8 +180,8 @@ class ProbeTests(unittest.TestCase):
         words = list(range(32))
         scan = struct.pack("<B32I", 55, *words) + bytes([154]) + bytes(128)
         probe = bytes([0, 42]) + bytes(127) + bytes([1, 43]) + bytes(127)
-        for control_first, entry in ((False, 0x4d80), (True, 0x4d88)):
-            extra = startup_pages(scan, probe, control_first=control_first)
+        for entry in (0x4d80, 0x4d88):
+            extra = startup_pages(scan, probe, entry=entry)
             self.assertEqual(extra[::129], bytes([55, 155, 156]))
             self.assertEqual(extra[130:258], probe[1:129])
             self.assertEqual(extra[259:], probe[130:])
@@ -191,9 +191,11 @@ class ProbeTests(unittest.TestCase):
             self.assertEqual(0x1bcc + 4 * (patch[19] & 0x3fffff), entry)
             self.assertEqual(sum(patch) % 2**32, sum(words))
         with self.assertRaises(ValueError):
-            startup_pages(scan, probe[:-1] + b"x", control_first=True)
+            startup_pages(scan, probe[:-1] + b"x")
         with self.assertRaises(ValueError):
-            startup_pages(scan[129:], probe, control_first=False)
+            startup_pages(scan[129:], probe)
+        with self.assertRaises(ValueError):
+            startup_pages(scan, probe, entry=0x4d81)
 
     def test_startup_recordings(self):
         for order, op, changes in (("mask-first", "D", 0), ("control-first", "E", 6)):
@@ -223,6 +225,42 @@ class ProbeTests(unittest.TestCase):
                   patch("run.command", side_effect=rows[:i] + [" ".join(parts)]), patch("sys.stdout", new=StringIO()),
                   self.assertRaisesRegex(RuntimeError, "startup|change count")):
                 trace_startup(None, "mask-first")
+
+    def test_visibility_recordings(self):
+        traces = []
+        for mode, op, counts in (("nop", "N", [0, 8]), ("asi2", "V", [75, 75])):
+            path = Path(__file__).with_name("examples") / f"visibility-{mode}.txt"
+            records = path.read_text().splitlines()
+            with (patch("run.check", side_effect=[68, 160]) as check,
+                  patch("run.command", side_effect=records), patch("sys.stdout", new=StringIO())):
+                self.assertEqual(trace_visibility(None, mode), records)
+            self.assertEqual([call.args[1:] for call in check.call_args_list], [(op, "5a5a5a5a"), ("S", "5a5a5a5a")])
+            data = [[int(x, 16) for x in row.split()[2:]] for row in records]
+            self.assertEqual(data[7], [3, 3, 0, 0, 8])
+            self.assertEqual(data[8], [3, 3, 0, *counts])
+            self.assertEqual([row[3:] for row in data[8:12]], [counts] * 4)
+            self.assertGreater(data[12][2], 0)
+            self.assertEqual(data[12][3:], [75, 75])
+            traces.append(data)
+        # Only the two fill counts differ, and only while interrupts are masked.
+        control, store = traces
+        self.assertEqual(control[:8], store[:8])
+        self.assertEqual(control[12:], store[12:])
+        self.assertEqual([r[:3] for r in control], [r[:3] for r in store])
+
+    def test_invalid_visibility(self):
+        path = Path(__file__).with_name("examples") / "visibility-asi2.txt"
+        rows = path.read_text().splitlines()
+        for field, value, reason in ((0, "N", "record"), (1, "00000009", "phase"),
+                                     (3, "00000005", "change count"), (4, "00000001", "frame counter")):
+            bad = rows.copy()
+            parts = bad[8].split()
+            parts[field] = value
+            bad[8] = " ".join(parts)
+            with (self.subTest(field=field), patch("run.check", side_effect=[68, 160]),
+                  patch("run.command", side_effect=bad), patch("sys.stdout", new=StringIO()),
+                  self.assertRaisesRegex(RuntimeError, reason)):
+                trace_visibility(None, "asi2")
 
     def test_bezel(self):
         def row(t, addr, peak=0, report=""):
