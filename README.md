@@ -36,7 +36,7 @@ CI runs after publication, so keep backups outside the repository.
 Start with the counter test.
 It runs a tiny program on the touch controller without a firmware backup.
 You can also run [experiment 6](#6-set-and-restore-scan-registers) with the same build.
-Experiments 2–5 and 7–13 need a local backup of the original A4 or A4 Lite firmware (V1.1.7).
+Experiments 2–5 and 7–14 need a local backup of the original A4 or A4 Lite firmware (V1.1.7).
 
 > **Keep USB connected and skip the flash commands printed by ESP-IDF.**
 > `run.py` pauses normal operation, runs the experiment in RAM and resets the reader when it finishes.
@@ -352,3 +352,22 @@ A dash means the buffer stayed fixed for that transition.
 
 Start with `0000` and `0100`, then look for the same word positions four addresses later at `0400` and `0500`.
 [On our Lite](FINDINGS.md#13-how-often-do-the-same-words-change), that pattern repeated every 1 KiB in both directions.
+
+### 14. Test whether ordinary reads can replace repeated ASI 2 writes
+
+Build with your local backup as in experiment 2.
+Keep the screen clear for all three runs.
+
+```sh
+python run.py a4lite captures/eviction-control.txt --eviction control
+python run.py a4lite captures/eviction-lines.txt --eviction lines
+python run.py a4lite captures/eviction-repeat.txt --eviction repeat
+```
+
+All three runs issue one ASI 2 write before the first recorded scan.
+Before each buffer read, `control` reads the same address 20 times and `lines` reads 20 addresses chosen to displace older samples.
+The `repeat` run uses the same address as `control` and repeats the ASI 2 write on every scan.
+
+Check **Changed channels (0-140)** for the buffer named on the **Index** line.
+[On our Lite](FINDINGS.md#14-can-ordinary-reads-replace-repeated-asi-2-writes), the count was zero with `control` and 141 with both `lines` and `repeat`.
+The last cache line contains only channels beyond that range, so you may see 141 changed channels even when only nine lines show changes.

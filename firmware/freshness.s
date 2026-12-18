@@ -25,6 +25,9 @@
     st %i2, [%l6]                ! start scanning with the OEM control word
 wait_index:
     sethi %hi(65536), %l2
+.ifdef EVICTION
+    eviction_pass                ! prepares %o4 and clears %o2 for the same sum loop
+.else
 poll:
     lduh [%l5 + 0x48], %l0
     cmp %l0, %l3
@@ -75,6 +78,7 @@ read_buffers:
 .endif
     sub %o1, 128, %o4
     mov 0, %o2
+.endif
     mov 0, %o3
 sum:
     ld [%o4], %o5

@@ -191,7 +191,7 @@ enum { MAP_ROWS = 5, DATA_WORDS = 75, MAP_WORDS = 4 + 2 * DATA_WORDS };
 enum { SWEEP_FIRST = 'a', SWEEP_LAST = 'z' };
 
 static bool is_word_map(char tag) {
-  return tag == 'Y' || tag == 'Z' || tag == '1' || tag == '2' || tag == '3' ||
+  return tag == 'Y' || tag == 'Z' || (tag >= '1' && tag <= '6') ||
          (tag >= SWEEP_FIRST && tag <= SWEEP_LAST);
 }
 
@@ -241,6 +241,9 @@ static bool start_trace(char cmd) {
     case '1': pages = counter_read; break;
     case '2': pages = counter_skip; break;
     case '3': pages = counter_shift; break;
+    case '4': pages = eviction_control; break;
+    case '5': pages = eviction; break;
+    case '6': pages = eviction_each; break;
     case SWEEP_FIRST ... SWEEP_LAST:
       pages = sweep_reads + (cmd - SWEEP_FIRST) * sizeof mask_first;
       break;
@@ -250,7 +253,9 @@ static bool start_trace(char cmd) {
                  sizeof mask_first == sizeof visibility_nop && sizeof mask_first == sizeof freshness_once &&
                  sizeof mask_first == sizeof freshness && sizeof mask_first == sizeof word_map &&
                  sizeof mask_first == sizeof word_map_once && sizeof mask_first == sizeof counter_read &&
-                 sizeof mask_first == sizeof counter_skip && sizeof mask_first == sizeof counter_shift,
+                 sizeof mask_first == sizeof counter_skip && sizeof mask_first == sizeof counter_shift &&
+                 sizeof mask_first == sizeof eviction_control && sizeof mask_first == sizeof eviction &&
+                 sizeof mask_first == sizeof eviction_each,
                  "different startup page counts");
   _Static_assert(sizeof sweep_reads == (SWEEP_LAST - SWEEP_FIRST + 1) * sizeof mask_first,
                  "unexpected address sweep size");
@@ -340,9 +345,7 @@ void app_main(void) {
       case 'X':
       case 'Y':
       case 'Z':
-      case '1':
-      case '2':
-      case '3':
+      case '1' ... '6':
       case SWEEP_FIRST ... SWEEP_LAST:
 #if HAVE_SCAN
         scanning = false;

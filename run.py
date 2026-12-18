@@ -170,6 +170,7 @@ def scan_index(marker, frame, number, last_index, *, sampled=True):
 
 DATA_WORDS = 75
 COUNTER_READS = {"frame": "1", "skip": "2", "shift": "3"}
+EVICTION = {"control": "4", "lines": "5", "repeat": "6"}
 
 
 def read_word_map(port, op):
@@ -189,7 +190,8 @@ def read_word_map(port, op):
         if tuple(sum(bank) & 0xffffffff for bank in buffers) != (sum_a, sum_b):
             raise RuntimeError("Word map checksum mismatch")
         if previous is not None:
-            maps = [{i for i, (a, b) in enumerate(zip(old, new)) if a != b}
+            # Keep the changed bits so we can distinguish both channels in each word.
+            maps = [{i: a ^ b for i, (a, b) in enumerate(zip(old, new)) if a != b}
                     for old, new in zip(previous, buffers)]
             changes.append((last_index, index, maps))
         previous = buffers
@@ -200,8 +202,13 @@ def read_word_map(port, op):
     return rows, changes
 
 
+def changed_channels(changes):
+    """Count the 140 screen channels and the bottom sensor, excluding channels 141–149."""
+    return sum(bool(changes.get(i // 2, 0) & (0xffff << (16 * (i % 2)))) for i in range(141))
+
+
 def trace_word_map(port, mode):
-    op = {"once": "Y", "each": "Z", **COUNTER_READS}[mode]
+    op = {"once": "Y", "each": "Z", **COUNTER_READS, **EVICTION}[mode]
     rows, changes = read_word_map(port, op)
     print("Buffer  words 0 through 74 (# changed, . unchanged)")
     for last_index, index, maps in changes:
@@ -210,6 +217,10 @@ def trace_word_map(port, mode):
         for name, positions in zip("AB", maps):
             marks = "".join("#" if i in positions else "." for i in range(DATA_WORDS))
             print(f"{name}  {len(positions):2}   {marks}")
+        if mode in EVICTION:
+            a, b = [len({i // 8 for i in positions}) for positions in maps]
+            print(f"Lines with changes (out of 10)  A {a}  B {b}")
+            print(f"Changed channels (0-140)  A {changed_channels(maps[0])}  B {changed_channels(maps[1])}")
     return rows
 
 
@@ -334,6 +345,8 @@ def run():
     parser.add_argument("--devices", type=Path, default=Path.home() / ".config/gslx680-lab/devices")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--seconds", type=int, default=90, help="duration of an OEM scan capture")
+    mode.add_argument("--eviction", choices=EVICTION,
+                      help="compare fixed loads, one load per predicted line and repeated ASI 2 writes")
     mode.add_argument("--period-sweep", choices=["forward", "reverse"],
                       help="test reads from 0x0000 through 0x0f00 in 256-byte steps")
     mode.add_argument("--line-sweep", choices=["forward", "reverse"],
@@ -351,7 +364,8 @@ def run():
     mode.add_argument("--handoff", action="store_true", help="replace OEM processing with the SPARC monitor")
     args = parser.parse_args()
     diagnostic = (args.setup or args.live or args.registers or args.startup or args.visibility
-                  or args.freshness or args.word_map or args.counter_read or args.line_sweep or args.period_sweep)
+                  or args.freshness or args.word_map or args.counter_read or args.line_sweep or args.period_sweep
+                  or args.eviction)
     if (diagnostic or args.handoff) and not args.log:
         parser.error("this experiment requires an output log")
     if args.seconds < 6:
@@ -376,8 +390,8 @@ def run():
                     rows = trace_sweep(port, args.line_sweep, LINE_READS)
                 elif args.period_sweep:
                     rows = trace_sweep(port, args.period_sweep, PERIOD_READS)
-                elif args.word_map or args.counter_read:
-                    rows = trace_word_map(port, args.word_map or args.counter_read)
+                elif args.word_map or args.counter_read or args.eviction:
+                    rows = trace_word_map(port, args.word_map or args.counter_read or args.eviction)
                 elif args.freshness:
                     rows = trace_freshness(port, args.freshness)
                 elif args.visibility:
