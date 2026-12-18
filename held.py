@@ -1,7 +1,7 @@
 """Compare reports with sensor readings relative to an untouched startup."""
 
 import argparse
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import gzip
 from itertools import groupby
 from pathlib import Path
@@ -21,6 +21,8 @@ class Frame:
     delta: int  # strongest center channel relative to the running baseline
     low: int    # most negative difference in the same rows
     raw: int    # peak before correction
+    samples: tuple[int, ...]  # original differences for timing projections
+    full: int | None          # controller peak over the entire array, when recorded
 
     @property
     def down(self):
@@ -45,6 +47,7 @@ class Start:
         self.offsets = [[a - b for a, b in zip(current, clean)]
                         for current, clean in zip(self.means, reference or self.means)]
         self.scan = self.heartbeat = 64
+        self.decision = None
 
     def frame(self, reply):
         size = 12 if self.recover else 11
@@ -64,12 +67,15 @@ class Start:
         if max(delta) >= THRESHOLD and report is None:
             raise ValueError("missing report above running threshold")
         effective = self.rule.step(scan, delta, status) if self.rule else max(delta)
+        if self.rule and self.rule.state and self.decision is None:
+            self.decision = scan
         if self.recover and ((status & 0xffff) >= THRESHOLD) != (report is not None):
             raise ValueError("controller peak and report disagree")
         if self.model:
             # Project detection only. The unrecorded rows preclude a full centroid.
             report = "screen" if effective >= THRESHOLD else None
-        return Frame(scan, report, peak, effective, min(delta), max(delta))
+        return Frame(scan, report, peak, effective, min(delta), max(delta), delta,
+                     status & 0xffff if self.recover else None)
 
 
 def wait_for(start, read, down, count):
@@ -94,8 +100,7 @@ def check_tap(start, read, cue, trial):
     cue("Tap the same spot once")
     waiting = wait_for(start, read, True, 1)
     tap = waiting[-1:] + wait_for(start, read, False, 24)
-    before = sum(f.point is not None for f in held + released + waiting[:-1])
-    contacts = [list(g) for active, g in groupby(tap, lambda f: f.point is not None) if active]
+    clean, before, contacts = score_tap(held + released + waiting[:-1], tap)
     peak = max(f.peak for f in tap)
     delta = max(f.delta for f in tap if f.down)
     detail = ""
@@ -106,24 +111,110 @@ def check_tap(start, read, cue, trial):
         detail = f", uncorrected peak {raw}, lift at {released[-24].scan}, correction {when}"
     cue(f"{trial}/10 hold offsets {a}/{b}, lift minimum {min(f.low for f in released[-24:])}, "
         f"{before} early reports, tap peaks {peak}/{delta}, "
-        f"{len(contacts)} reported contacts{detail}")
-    return (not before and len(contacts) == 1
-            and all(f.point != "bezel" and f.down for f in contacts[0]))
+        f"{contacts} reported contacts{detail}")
+    return clean
 
 
-def experiment(mode, read, cue, *, model=False):
+def score_tap(before, tap):
+    early = sum(x.point is not None for x in before)
+    contacts = [list(g) for active, g in groupby(tap, lambda x: x.point is not None) if active]
+    clean = (not early and len(contacts) == 1
+             and all(x.down and x.point != "bezel" for x in contacts[0]))
+    return clean, early, len(contacts)
+
+
+def window_trial(start, read, cue, long_hold):
+    # Measure gaps on the scan clock. The user can react at any time after a cue.
+    initial = [start.frame(read(")")) for _ in range(576 if long_hold else 24)]
+    cue("Lift" if long_hold else "Again")
+    clear_count = 24 if long_hold else 1
+    released = wait_for(start, read, False, clear_count)
+    if long_hold:
+        cue("Tap the same spot once")
+    lift = released[-clear_count].scan
+    before = initial + released
+    # A fast retap may leave no distinct lift in the sampled data.
+    for _ in range(216):
+        first = start.frame(read(")"))
+        if first.down:
+            break
+        before.append(first)
+    else:
+        cue("Unresolved gesture, no distinct tap after lift")
+        return None
+
+    tap = [first] + wait_for(start, read, False, 24)
+    contact = tap[:-24]  # Exclude the final clear scans when measuring the retap.
+    if (min(map(max, start.offsets)) < THRESHOLD or not all(x.down for x in before if x.scan < lift)
+            or not all(x.down for x in contact)):
+        cue("Unresolved gesture, expected one hold and one tap")
+        return None
+
+    clean, early, contacts = score_tap(before, tap)
+    state = start.rule.state
+    when = f"closed at {start.decision}" if state == CLOSED else str(state or "pending")
+    cue(f"First clear scan {lift}, tap scans {first.scan}-{contact[-1].scan}, gap {first.scan - lift}, "
+        f"correction {when}, reference peak {max(x.peak for x in contact)}, "
+        f"controller peak {max(x.full for x in contact)}, "
+        f"early reports {early}, contacts {contacts}, {'clean' if clean else 'failed'}")
+    return before, tap
+
+
+def project(trial, stable, window):
+    if trial is None:
+        return None
+    before, tap = trial
+    rule = Recovery(20, stable=stable, window=window)
+
+    def sample(frame):
+        peak = rule.step(frame.scan, frame.samples)
+        return replace(frame, point="screen" if peak >= THRESHOLD else None, delta=peak)
+
+    prefix = [sample(f) for f in before]
+    return score_tap(prefix, [sample(f) for f in tap])[0]
+
+
+def window_trials(start, read, cue, compare):
+    reference = start.means
+    trials = []
+    for trial in range(1, 10):
+        long_hold = trial > 6
+        kind = "long" if long_hold else "quick"
+        cue(f"{trial}/9 Hold the center ({kind})")
+        wait_for(start, read, True, 16)
+        start = Start(read("{"), reference, recover=True)
+        trials.append(window_trial(start, read, cue, long_hold))
+
+    def summary(results):
+        return (f"{results[:6].count(True)}/6 quick, {results[6:].count(True)}/3 long clean trials, "
+                f"{results.count(None)} unresolved")
+
+    measured = [score_tap(*t)[0] if t else None for t in trials]
+    lines = ["recovery window  " + summary(measured)]
+    if compare:
+        for stable, window in ((8, 512), (6, 512), (8, 1024), (6, 1024)):
+            results = [project(t, stable, window) for t in trials]
+            lines.append(f"two-row model  {stable} stable, {window} window  " + summary(results))
+    return "\n".join(lines)
+
+
+def experiment(mode, read, cue, *, model=False, compare=False):
+    if compare and mode != "recover-window":
+        raise ValueError("timing comparison requires a recover-window log")
     recover = mode.startswith("recover-")
     if recover and model:
         raise ValueError("use the model with an original held-start recording")
     mode = mode.removeprefix("recover-")
     op = "{" if recover else "("
-    if mode not in ("idle", "touch"):
+    if mode not in ("idle", "touch") and not (recover and mode == "window"):
         raise ValueError("unknown held-start mode")
     start = Start(read(op), recover=recover, model=model)
     reference = start.means
     for _ in range(32):
         if start.frame(read(")")).point is not None:
             raise ValueError("reference startup was not clear")
+    if mode == "window":
+        return window_trials(start, read, cue, compare)
     results = []
     for trial in range(1, 11):
         if mode == "touch":
@@ -144,11 +235,11 @@ def experiment(mode, read, cue, *, model=False):
     return f"{label}{mode}  {sum(results)}/10 clean trials"
 
 
-def replay(path, cue=print, *, model=False):
+def replay(path, cue=print, *, model=False, compare=False):
     opener = gzip.open if path.suffix == ".gz" else open
     with opener(path, "rt", encoding="ascii") as log:
         mode = log.readline().strip()
-        result = experiment(mode, lambda op: log.readline().strip(), cue, model=model)
+        result = experiment(mode, lambda op: log.readline().strip(), cue, model=model, compare=compare)
         if log.readline().strip() != "end" or log.read(1):
             raise ValueError("missing end or extra data")
         return result
@@ -158,5 +249,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("path", type=Path)
     parser.add_argument("--model", action="store_true", help="project lift recovery on the original two rows")
+    parser.add_argument("--compare", action="store_true", help="compare timing rules on a recover-window log")
     args = parser.parse_args()
-    print(replay(args.path, model=args.model))
+    print(replay(args.path, model=args.model, compare=args.compare))

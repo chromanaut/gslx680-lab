@@ -9,8 +9,9 @@ CLOSED = 0xffff
 
 
 class Recovery:
-    def __init__(self, channels):
-        self.history = deque(maxlen=8)
+    def __init__(self, channels, *, stable=8, window=512):
+        self.history = deque(maxlen=stable)
+        self.last_scan = 64 + window
         self.shift = [0] * channels
         self.state = 0
 
@@ -26,9 +27,9 @@ class Recovery:
             peak = full
         if not self.state:
             self.history.append(delta)
-            if peak >= THRESHOLD or scan > 576:
+            if peak >= THRESHOLD or scan > self.last_scan:
                 self.state = CLOSED
-            elif len(self.history) == 8:
+            elif len(self.history) == self.history.maxlen:
                 changes = []
                 for samples in zip(*self.history):
                     low, high = min(samples), max(samples)
