@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from images import live_pages, pages, startup_pages
 from run import (compare_registers, handoff, live_scan, snapshots, trace_freshness,
-                 trace_startup, trace_visibility, verify_setup)
+                 trace_startup, trace_visibility, trace_word_map, verify_setup)
 from view import analyze, load, read
 
 
@@ -297,6 +297,50 @@ class ProbeTests(unittest.TestCase):
         with (patch("run.check", side_effect=[71, 71]), patch("run.command", side_effect=rows),
               patch("sys.stdout", new=StringIO()), self.assertRaisesRegex(RuntimeError, "stalled")):
             trace_freshness(None, "each")
+
+    def test_word_map_recordings(self):
+        for mode, op in (("once", "Y"), ("each", "Z")):
+            path = Path(__file__).with_name("examples") / f"word-map-{mode}.txt"
+            records = path.read_text().splitlines()
+            with (patch("run.check", side_effect=[71, 160]) as check,
+                  patch("run.command", side_effect=records), patch("sys.stdout", new=StringIO()) as output):
+                self.assertEqual(trace_word_map(None, mode), records)
+            self.assertEqual([call.args[1:] for call in check.call_args_list], [(op, "5a5a5a5a"), ("S", "5a5a5a5a")])
+            lines = output.getvalue().splitlines()[1:]
+            self.assertEqual(len(lines), 12)
+            for step, selected in enumerate("BABA"):
+                index = step % 4
+                self.assertEqual(lines[3 * step], f"Index {(index - 1) % 4} -> {index} selects {selected}")
+                for bank, line in zip("AB", lines[3 * step + 1:3 * step + 3]):
+                    label, count, marks = line.split()
+                    self.assertEqual(label, bank)
+                    self.assertEqual(len(marks), 75)
+                    self.assertEqual(int(count), marks.count("#"))
+                    if bank != selected or (mode == "once" and bank == "A"):
+                        self.assertEqual(marks, "." * 75)
+                    elif mode == "once":
+                        self.assertEqual(marks, "." * 16 + "#" * 8 + "." * 51)
+                    else:
+                        self.assertTrue(marks.startswith("#" * 71))
+                        self.assertEqual(int(count), (74, 73, 73, 72)[step])
+
+    def test_invalid_word_map(self):
+        path = Path(__file__).with_name("examples") / "word-map-each.txt"
+        rows = path.read_text().splitlines()
+        parts = rows[1].split()
+        for field, value, reason in ((0, "Y", "startup record"), (1, "00020001", "changed during read"),
+                                     (1, "00020101", "Nonconsecutive"), (2, "00000001", "frame counter"),
+                                     (5, "00000000", "checksum"), (154, "00000000", "checksum"),
+                                     (154, "", "startup record")):
+            bad = parts.copy()
+            bad[field] = value
+            with (self.subTest(field=field, value=value), patch("run.check", return_value=71),
+                  patch("run.command", side_effect=[rows[0], " ".join(bad).strip()]),
+                  patch("sys.stdout", new=StringIO()), self.assertRaisesRegex(RuntimeError, reason)):
+                trace_word_map(None, "each")
+        with (patch("run.check", side_effect=[71, 71]), patch("run.command", side_effect=rows),
+              patch("sys.stdout", new=StringIO()), self.assertRaisesRegex(RuntimeError, "stalled")):
+            trace_word_map(None, "each")
 
     def test_bezel(self):
         def row(t, addr, peak=0, report=""):

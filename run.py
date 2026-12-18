@@ -97,9 +97,9 @@ def snapshots(port, op, tag):
     return rows
 
 
-def trace_record(port, tag):
+def trace_record(port, tag, count=6):
     reply = command(port, "R")
-    if not re.fullmatch(tag + r"(?: [0-9a-f]{8}){6}", reply):
+    if len(reply) != 1 + 9 * count or not re.fullmatch(tag + r"(?: [0-9a-f]{8})+", reply):
         raise RuntimeError("Invalid startup record")
     return reply, tuple(int(field, 16) for field in reply.split()[1:])
 
@@ -153,33 +153,70 @@ def trace_visibility(port, mode):
     return rows
 
 
+def scan_index(marker, frame, number, last_index):
+    index, end = (marker >> 8) & 255, marker & 255
+    if marker >> 16 != number or index > 3 or end != index:
+        raise RuntimeError("Invalid record or scan index changed during read")
+    if frame:
+        raise RuntimeError("OEM frame counter active during masked capture")
+    if last_index is not None and index != (last_index + 1) % 4:
+        raise RuntimeError("Nonconsecutive scan indices")
+    return index
+
+
+def trace_word_map(port, mode):
+    """Compare each word to the same buffer on the preceding scan."""
+    op = {"once": "Y", "each": "Z"}[mode]
+    before = check(port, op, "5a5a5a5a")
+    rows = []
+    previous = None
+    last_index = None
+    width = 75
+    print("Buffer  words 0 through 74 (# changed, . unchanged)")
+    for number in range(1, 6):
+        reply, words = trace_record(port, op, 4 + 2 * width)
+        marker, frame, sum_a, sum_b = words[:4]
+        index = scan_index(marker, frame, number, last_index)
+        buffers = words[4:4 + width], words[4 + width:]
+        if tuple(sum(bank) & 0xffffffff for bank in buffers) != (sum_a, sum_b):
+            raise RuntimeError("Word map checksum mismatch")
+        if previous is not None:
+            selected = "A" if index & 1 else "B"
+            print(f"Index {last_index} -> {index} selects {selected}")
+            for name, old, new in zip("AB", previous, buffers):
+                marks = "".join("#" if a != b else "." for a, b in zip(old, new))
+                print(f"{name}  {marks.count('#'):2}   {marks}")
+        previous = buffers
+        last_index = index
+        rows.append(reply)
+    if check(port, "S", "5a5a5a5a") <= before:
+        raise RuntimeError("OEM counter stalled after word map capture")
+    return rows
+
+
 def trace_freshness(port, mode):
     """Track changes in both buffers over 16 consecutive scan indices."""
     op = {"once": "W", "each": "X"}[mode]
     before = check(port, op, "5a5a5a5a")
     rows = []
     previous = None
+    last_index = None
     first_changes = [0, 0]
     sum_changes = [0, 0]
     print("  row+idx  frame    first A  first B  sum A    sum B")
     for number in range(1, 17):
         reply, (marker, frame, a, b, sum_a, sum_b) = trace_record(port, op)
-        index, end = (marker >> 8) & 255, marker & 255
-        if marker >> 16 != number or index > 3 or end != index:
-            raise RuntimeError("Invalid record or scan index changed during read")
-        if frame:
-            raise RuntimeError("OEM frame counter active during freshness capture")
+        index = scan_index(marker, frame, number, last_index)
+        last_index = index
         # The OEM lookup selects A on odd indices and B on even ones.
         first, sums = (a, b), (sum_a, sum_b)
         if previous is not None:
-            last_index, last_first, last_sums = previous
-            if index != (last_index + 1) % 4:
-                raise RuntimeError("Nonconsecutive scan indices")
+            last_first, last_sums = previous
             selected = 0 if index & 1 else 1
             for column, buffer in enumerate((selected, 1 - selected)):
                 first_changes[column] += first[buffer] != last_first[buffer]
                 sum_changes[column] += sums[buffer] != last_sums[buffer]
-        previous = index, first, sums
+        previous = first, sums
         rows.append(reply)
         print(reply)
     if check(port, "S", "5a5a5a5a") <= before:
@@ -261,6 +298,7 @@ def run():
     parser.add_argument("--devices", type=Path, default=Path.home() / ".config/gslx680-lab/devices")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--seconds", type=int, default=90, help="duration of an OEM scan capture")
+    mode.add_argument("--word-map", choices=["once", "each"], help="show which scan buffer words change")
     mode.add_argument("--freshness", choices=["once", "each"], help="write through ASI 2 once or before every read")
     mode.add_argument("--visibility", choices=["nop", "asi2"], help="compare buffer counts with interrupts masked")
     mode.add_argument("--startup", choices=["mask-first", "control-first"],
@@ -270,7 +308,8 @@ def run():
     mode.add_argument("--registers", action="store_true", help="compare live and restarted scan registers")
     mode.add_argument("--handoff", action="store_true", help="replace OEM processing with the SPARC monitor")
     args = parser.parse_args()
-    diagnostic = args.setup or args.live or args.registers or args.startup or args.visibility or args.freshness
+    diagnostic = (args.setup or args.live or args.registers or args.startup or args.visibility
+                  or args.freshness or args.word_map)
     if (diagnostic or args.handoff) and not args.log:
         parser.error("this experiment requires an output log")
     if args.seconds < 6:
@@ -291,7 +330,9 @@ def run():
             print("   ID       B0       B4       B8       BC       RAM[0]")
             check(port, "C", "47534c31")
             if diagnostic:
-                if args.freshness:
+                if args.word_map:
+                    rows = trace_word_map(port, args.word_map)
+                elif args.freshness:
                     rows = trace_freshness(port, args.freshness)
                 elif args.visibility:
                     rows = trace_visibility(port, args.visibility)
