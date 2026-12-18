@@ -191,7 +191,7 @@ enum { MAP_ROWS = 5, DATA_WORDS = 75, MAP_WORDS = 4 + 2 * DATA_WORDS };
 enum { SWEEP_FIRST = 'a', SWEEP_LAST = 'z' };
 
 static bool is_word_map(char tag) {
-  return tag == 'Y' || tag == 'Z' || (tag >= '1' && tag <= '8') ||
+  return tag == 'Y' || tag == 'Z' || tag == '-' || tag == 'K' || (tag >= '0' && tag <= '9') ||
          (tag >= SWEEP_FIRST && tag <= SWEEP_LAST);
 }
 
@@ -328,15 +328,34 @@ void app_main(void) {
         scanning = false;
         ok = prepare() && upload_and_restart(counter, sizeof counter) && status();
         break;
+      case '0':
+      case '-':
+      case 'K':
+      case '9':
       case 'U': {
-        // Replace the independent counter with a single start so a second halt
-        // cannot interrupt the probe between applying and restoring the settings.
+        // Only replace the independent counter. Start each diagnostic once.
         uint32_t signature;
         if (!read_reg(0xb0, &signature, sizeof signature) || signature != 0x47534c31) break;
-        ok = halt() && upload(setup, sizeof setup) && set(0xe0, 0, 50) && status();
+        row = 16;
+        tag = 0;
+        if (!halt()) break;
+        if (cmd == 'U') {
+          ok = upload(setup, sizeof setup) && set(0xe0, 0, 50);
+        } else {
+          _Static_assert(sizeof independent == sizeof independent_idle &&
+                         sizeof independent == sizeof independent_basic && sizeof independent == sizeof independent_mask,
+                         "independent page counts differ");
+          const uint8_t* image = independent;
+          if (cmd == '0') image = independent_idle;
+          if (cmd == '-') image = independent_basic;
+          if (cmd == 'K') image = independent_mask;
+          ok = upload(image, sizeof independent) && set(0xe0, 0, 50) &&
+               complete(0x4e80, MAP_ROWS * MAP_WORDS * sizeof(uint32_t));
+        }
+        ok = ok && status();
         if (ok) {
           row = 0;
-          tag = 'U';
+          tag = cmd;
         }
         break;
       }

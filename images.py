@@ -6,6 +6,8 @@ import struct
 import subprocess
 import sys
 
+INDEPENDENT = ("independent_idle", "independent_basic", "independent_mask", "independent")
+
 # The bridge indexes the packed probes by tag, in alphabetical order.
 LINE_READS = dict(zip("abcdefghij", range(0x4fc, 0x524, 4), strict=True))
 PERIOD_READS = dict(zip("klmnopqrstuvwxyz", range(0, 0x1000, 0x100), strict=True))
@@ -37,8 +39,9 @@ def assemble(out, name, *, read_address=None):
                    check=True)
     subprocess.run(["llvm-objcopy", "-O", "binary", "-j", ".text", obj, binary], check=True)
     code = binary.read_bytes()
-    if not 0 < len(code) <= 256 or len(code) % 4:
-        raise ValueError("code must contain whole words in pages 0 and 1")
+    limit = 384 if name in INDEPENDENT else 256
+    if not 0 < len(code) <= limit or len(code) % 4:
+        raise ValueError("code must contain whole words within the probe page limit")
     # SPARC executes big-endian words. The I2C port transfers each word low byte first.
     return b"".join(struct.pack("<B32I", i // 128, *struct.unpack(">32I", code[i:i+128].ljust(128, b"\0")))
                     for i in range(0, len(code), 128))
@@ -89,7 +92,7 @@ def startup_pages(scan, probe, *, entry=0x4d80):
 
 
 def build(out, image):
-    programs = {name: assemble(out, name) for name in ("counter", "setup")}
+    programs = {name: assemble(out, name) for name in ("counter", "setup", *INDEPENDENT)}
     for name, data in programs.items():
         (out / f"{name}.bin").write_bytes(data)
     if image:

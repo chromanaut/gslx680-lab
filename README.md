@@ -35,7 +35,7 @@ CI runs after publication, so keep backups outside the repository.
 
 Start with the counter test.
 It runs a tiny program on the touch controller without a firmware backup.
-You can also run [experiment 6](#6-set-and-restore-scan-registers) with the same build.
+The same build can [set and restore scan registers](#6-set-and-restore-scan-registers) and [capture partial raw scans](#16-capture-raw-scans-without-an-oem-backup).
 Experiments 2–5 and 7–15 need a local backup of the original A4 or A4 Lite firmware (V1.1.7).
 
 > **Keep USB connected and skip the flash commands printed by ESP-IDF.**
@@ -391,3 +391,32 @@ Compare `lines-only` with `lines` for the 20 predicted conflicts, then `fixed-on
 **Changed channels (0-140)** shows whether the mapped channels keep updating.
 [On our Lite](FINDINGS.md#15-does-the-probe-need-the-first-asi-2-write), all four probes saw 75 words per buffer on the first check.
 Only the two probes reading predicted conflicts saw subsequent changes.
+
+### 16. Capture raw scans without an OEM backup
+
+Run the counter test first.
+Build without a backup and leave the screen clear.
+This test takes five snapshots and resets the reader.
+
+```sh
+./build.sh
+python run.py a4lite captures/independent-start.txt --independent start
+```
+
+Look for **Varying channels** at the end.
+Each position represents one 16-bit channel, numbered 0–149 from left to right.
+A `#` means that channel changed at least once in either buffer.
+[On our Lite](FINDINGS.md#16-can-we-acquire-scans-without-the-oem-program), positions 40–109 varied.
+We have yet to verify their response to touch.
+
+To isolate the effect of each register write, run the three controls with the same build.
+
+```sh
+python run.py a4lite captures/independent-idle.txt --independent idle
+python run.py a4lite captures/independent-basic.txt --independent basic
+python run.py a4lite captures/independent-mask.txt --independent mask
+```
+
+Expect five timeouts with `idle`, which skips the start command.
+Compare the scan index and the counts beside **words different from fill** for `basic` and `mask`.
+The index can advance and both buffers can fill even when every channel stays constant.

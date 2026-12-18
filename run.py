@@ -155,43 +155,63 @@ def trace_visibility(port, mode):
     return rows
 
 
-def scan_index(marker, frame, number, last_index, *, sampled=True):
+def record_index(marker, number, last_index, *, timeout=False):
     index, end = (marker >> 8) & 255, marker & 255
     if marker >> 16 != number or index > 3 or end != index:
         raise RuntimeError("Invalid record or scan index changed during read")
+    if timeout:
+        if last_index is not None and index != last_index:
+            raise RuntimeError("Index changed during reported timeout")
+    elif last_index is not None and index != (last_index + 1) % 4:
+        raise RuntimeError("Nonconsecutive scan indices")
+    return index
+
+
+def scan_index(marker, frame, number, last_index, *, sampled=True):
+    index = record_index(marker, number, last_index)
     if sampled and frame:
         raise RuntimeError("OEM frame counter active during masked capture")
     if not sampled and frame != 0xffffffff:
         raise RuntimeError("Missing sentinel for unsampled frame counter")
-    if last_index is not None and index != (last_index + 1) % 4:
-        raise RuntimeError("Nonconsecutive scan indices")
     return index
 
 
 DATA_WORDS = 75
 COUNTER_READS = {"frame": "1", "skip": "2", "shift": "3"}
+INDEPENDENT = {"idle": "0", "basic": "-", "mask": "K", "start": "9"}
 EVICTION = {"control": "4", "lines": "5", "repeat": "6", "fixed-only": "7", "lines-only": "8"}
 
 
 def read_word_map(port, op):
     """Compare each word to the same buffer on the preceding scan."""
-    before = check(port, op, "5a5a5a5a")
+    independent = op in INDEPENDENT.values()
+    signature = "47534c35" if independent else "5a5a5a5a"
+    before = check(port, op, signature)
     rows = []
     previous = None
     last_index = None
     changes = []
     for number in range(1, 6):
         reply, words = trace_record(port, op, 4 + 2 * DATA_WORDS)
-        marker, frame, sum_a, sum_b = words[:4]
-        # Counter-read probes sample only before scanning and after the last pass.
-        sampled = op in ("Y", "Z") or number in (1, 5)
-        index = scan_index(marker, frame, number, last_index, sampled=sampled)
+        marker, state, sum_a, sum_b = words[:4]
+        if independent:
+            # Remaining poll budget replaces the OEM frame field. Zero means timeout.
+            if state > 65536:
+                raise RuntimeError("Invalid poll budget")
+            index = record_index(marker, number, last_index, timeout=state == 0)
+        else:
+            sampled = op in ("Y", "Z") or number in (1, 5)
+            index = scan_index(marker, state, number, last_index, sampled=sampled)
         buffers = words[4:4 + DATA_WORDS], words[4 + DATA_WORDS:]
         if tuple(sum(bank) & 0xffffffff for bank in buffers) != (sum_a, sum_b):
             raise RuntimeError("Word map checksum mismatch")
-        if number == 1 and op in EVICTION.values():
+        if independent or (number == 1 and op in EVICTION.values()):
             a, b = [sum(word != 0xaaaaaaaa for word in bank) for bank in buffers]
-            print(f"First record, words different from AAAAAAAA (out of {DATA_WORDS})  A {a}  B {b}")
+            if independent:
+                result = f"change after {65537 - state} polls" if state else "timeout"
+                print(f"Record {number}  index {index}  {result}  words different from fill  A {a}  B {b}")
+            else:
+                print(f"First record, words different from AAAAAAAA (out of {DATA_WORDS})  A {a}  B {b}")
         if previous is not None:
             # Keep the changed bits so we can distinguish both channels in each word.
             maps = [{i: a ^ b for i, (a, b) in enumerate(zip(old, new)) if a != b}
@@ -200,30 +220,46 @@ def read_word_map(port, op):
         previous = buffers
         last_index = index
         rows.append(reply)
-    if check(port, "S", "5a5a5a5a") <= before:
-        raise RuntimeError("OEM counter stalled after word map capture")
+    if check(port, "S", signature) <= before:
+        raise RuntimeError("Counter stalled after word map capture")
     return rows, changes
 
 
+def channel_indices(changes, count):
+    """Each 32-bit XOR holds the changes in two consecutive channels."""
+    return {i for i in range(count) if changes.get(i // 2, 0) & (0xffff << (16 * (i % 2)))}
+
+
 def changed_channels(changes):
-    """Count the 140 screen channels and the bottom sensor, excluding channels 141–149."""
-    return sum(bool(changes.get(i // 2, 0) & (0xffff << (16 * (i % 2)))) for i in range(141))
+    """Count the 140 screen channels and the bottom sensor in the OEM layout."""
+    return len(channel_indices(changes, 141))
 
 
 def trace_word_map(port, mode):
-    op = {"once": "Y", "each": "Z", **COUNTER_READS, **EVICTION}[mode]
+    op = {"once": "Y", "each": "Z", **COUNTER_READS, **EVICTION, **INDEPENDENT}[mode]
     rows, changes = read_word_map(port, op)
     print("Buffer  words 0 through 74 (# changed, . unchanged)")
+    varying = set()
     for last_index, index, maps in changes:
         selected = "A" if index & 1 else "B"
-        print(f"Index {last_index} -> {index} selects {selected}")
+        if last_index == index:
+            print(f"Index {index} unchanged")
+        else:
+            print(f"Index {last_index} -> {index} selects {selected}")
         for name, positions in zip("AB", maps):
             marks = "".join("#" if i in positions else "." for i in range(DATA_WORDS))
             print(f"{name}  {len(positions):2}   {marks}")
-        if mode in EVICTION:
+        if mode in INDEPENDENT:
+            a, b = [channel_indices(bank, 2 * DATA_WORDS) for bank in maps]
+            varying.update(a, b)
+            print(f"Changed channels (0-149)  A {len(a)}  B {len(b)}")
+        elif mode in EVICTION:
             a, b = [len({i // 8 for i in positions}) for positions in maps]
             print(f"Lines with changes (out of 10)  A {a}  B {b}")
             print(f"Changed channels (0-140)  A {changed_channels(maps[0])}  B {changed_channels(maps[1])}")
+    if mode in INDEPENDENT:
+        print(f"Varying channels across both buffers ({len(varying)})")
+        print("".join("#" if i in varying else "." for i in range(2 * DATA_WORDS)))
     return rows
 
 
@@ -348,6 +384,7 @@ def run():
     parser.add_argument("--devices", type=Path, default=Path.home() / ".config/gslx680-lab/devices")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--seconds", type=int, default=90, help="duration of an OEM scan capture")
+    mode.add_argument("--independent", choices=INDEPENDENT, help="compare scan settings without OEM code")
     mode.add_argument("--eviction", choices=EVICTION,
                       help="compare fixed and conflicting reads with ASI 2 writes or without them (-only)")
     mode.add_argument("--period-sweep", choices=["forward", "reverse"],
@@ -368,7 +405,7 @@ def run():
     args = parser.parse_args()
     diagnostic = (args.setup or args.live or args.registers or args.startup or args.visibility
                   or args.freshness or args.word_map or args.counter_read or args.line_sweep or args.period_sweep
-                  or args.eviction)
+                  or args.eviction or args.independent)
     if (diagnostic or args.handoff) and not args.log:
         parser.error("this experiment requires an output log")
     if args.seconds < 6:
@@ -389,7 +426,9 @@ def run():
             print("   ID       B0       B4       B8       BC       RAM[0]")
             check(port, "C", "47534c31")
             if diagnostic:
-                if args.line_sweep:
+                if args.independent:
+                    rows = trace_word_map(port, args.independent)
+                elif args.line_sweep:
                     rows = trace_sweep(port, args.line_sweep, LINE_READS)
                 elif args.period_sweep:
                     rows = trace_sweep(port, args.period_sweep, PERIOD_READS)
@@ -419,7 +458,11 @@ def run():
                     else:
                         capture(port, log, args.seconds)
         finally:
-            HardReset(port, uses_usb=True)()
+            try:
+                if args.independent:
+                    command(port, "Q")  # hold the touch controller in reset before rebooting the reader
+            finally:
+                HardReset(port, uses_usb=True)()
 
 
 if __name__ == "__main__":

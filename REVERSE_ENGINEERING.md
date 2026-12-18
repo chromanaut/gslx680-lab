@@ -3,7 +3,7 @@
 The ESP32-S3 loads a program into the touch controller over I²C.
 That program configures the sensor, processes scans and publishes contacts.
 The [counter](firmware/counter.s) exercises the processor independently.
-The [recordings](FINDINGS.md) show what the OEM program produces on one A4 Lite.
+The [recordings](FINDINGS.md) cover both OEM and independent probes on one A4 Lite.
 
 **Measured** means we checked the image bytes or observed the device.
 **Inferred** means the instructions and data support the interpretation.
@@ -350,6 +350,39 @@ The runner counts words different from `AAAAAAAA` in that record and compares su
 The fixed-address control in this experiment could instead have cached the first scan data it read.
 That would explain why it saw data initially but no later updates.
 The comparison does not isolate any ASI 2 operations in the OEM startup path.
+
+## Independent scan acquisition
+
+**Measured.** The bridge resets the controller, runs the counter and checks its signature.
+It then halts the core, replaces pages 0–2 with a [standalone program](firmware/independent.s) and starts it once.
+The program uses no stack, interrupts, OEM routine or ASI 2 store.
+
+All variants set the dimensions and four slots from experiment 6, write `80010101` to `FF080000` and fill the two buffers with `AAAAAAAA`.
+Three individual register writes distinguish the [four runs](FINDINGS.md#16-can-we-acquire-scans-without-the-oem-program).
+CI checks that each comparison changes exactly one store to a no-op.
+
+| Tag | Variant | Write `0000FFFF` to `FF050058` | Write `00197FFF` to `FF08004C` | Write `80010000` to `FF080000` |
+|---|---|---|---|---|
+| `0` | [Idle](firmware/independent_idle.s) | Yes | Yes | No |
+| `-` | [Basic](firmware/independent_basic.s) | No | No | Yes |
+| `K` | [Mask](firmware/independent_mask.s) | Yes | No | Yes |
+| `9` | [Start](firmware/independent.s) | Yes | Yes | Yes |
+
+The mask value comes from the startup store at `1AC0`.
+The control value is the last register setting applied by routine `16C0` from the list at `0480`.
+The build needs neither the OEM program nor that list.
+
+Each interval ends on an index change or after 65,536 polls.
+After two warm-up intervals, the program records five [word maps](#word-map) using the 20 conflict reads from experiment 15.
+Word 2 holds the remaining poll budget, including the successful poll, or zero for a timeout.
+The runner checks the index before and after each read, consecutive steps or timeouts, and both buffer sums.
+The program writes the pre-start control value again before publishing the byte count.
+B0 reads `47534C35`, B4 counts heartbeat ticks and B8 holds the initial index.
+The bridge holds the controller in reset before the reader reboots.
+
+**Inferred.** With these settings, `FF050058` affects the extent of buffer writes and `FF08004C` affects which samples vary.
+The individual bit meanings remain open.
+The channel numbers refer to positions in the raw buffer, with no assumption that they retain the OEM electrode mapping.
 
 ## Sources
 
