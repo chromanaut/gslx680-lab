@@ -634,6 +634,32 @@ must still show contact against the reference. After the lift cue, 24 clear refe
 The first new detection starts the tap. Another 24 clear scans end the observation.
 A pass requires silence from scan 65 until the tap, then one continuous screen contact confined to reference contact scans.
 
+## One correction after lift
+
+The [1,288-byte probe](firmware/recovery.s) retains the startup means and the original signed differences
+in all eight verification slots. The [controller](firmware/recovery.inc) looks for a drop in the same
+channels across eight consecutive scans, four from each buffer. It needs no stored clean baseline.
+
+- Every difference for a qualifying channel must be between −1,536 and −180 counts inclusive, with a range of at most 64.
+- Two to twelve qualifying channels trigger one correction. One isolated channel leaves the search open.
+  More than twelve close it without changes. A reported contact or reaching scan 577 also ends the search.
+- For each qualifying channel, add the magnitude of its least negative difference minus 64 to future differences.
+  For example, if the least negative sample is −600, add 536. The margin limits how much noise can raise a corrected peak.
+  Corrections apply to peak selection and centroid weights from the following scan and stay fixed until reset.
+
+These are experimental limits. The search covers the first 512 post-baseline scans, about 9.5 seconds on this Lite.
+It cannot distinguish a sustained local disturbance from a lift on signal shape alone.
+
+Command `{` runs this variant with signature `47534C3A` using the [held start protocol](#held-start-reference).
+The log starts with `recover-idle` or `recover-touch`. Each `)` line adds one hex word after the point, in place
+of the slot sum inside the controller. Its low half gives the corrected positive peak. The high half gives the scan
+that committed the correction, zero while watching or `FFFF` if the search closed without a change.
+RAM at `3000` holds 141 correction words followed by that state.
+
+[Replay](recovery.py) checks the state transitions, the peak against the recorded channels and agreement with
+the report threshold. Other channels can raise the peak or contribute to the decision. In `--model` mode only
+the 20 recorded channels participate. That mode estimates detection and cannot reconstruct the full centroid.
+
 ## Sources
 
 - Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.

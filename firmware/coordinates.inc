@@ -4,6 +4,17 @@
 .set BASELINE_SHIFT, 5
 .endif
 .set BASELINE_SCANS, (2 << BASELINE_SHIFT)
+.ifdef RECOVERY
+    sethi %hi(0x3000), %l2
+    cmp %l1, 1
+    bne recovery_ready
+    mov 568, %o0
+recovery_init:
+    subcc %o0, 4, %o0
+    bne recovery_init
+    st %g0, [%l2 + %o0]
+recovery_ready:
+.endif
     mov 640, %o0
 evict:
     subcc %o0, 32, %o0
@@ -54,7 +65,13 @@ difference:
     st %i3, [%o2 + %o3]
 even:
     srl %i3, 16, %i2             ! save low half for the next odd channel
+.ifdef RECOVERY
+    sll %l6, 2, %o3
+    ld [%l2 + %o3], %o5
+    add %o4, %o5, %o4
+.else
     add %l7, %o4, %l7
+.endif
     cmp %o4, %i0
     ble advance                  ! first maximum in raw channel order
     nop
@@ -122,6 +139,12 @@ offset:
     sll %o3, 1, %o3
     xor %o3, 2, %o3
     ldsh [%o2 + %o3], %o4
+.ifdef RECOVERY
+    xor %o3, 2, %o3
+    sll %o3, 1, %o3
+    ld [%l2 + %o3], %o5
+    add %o4, %o5, %o4
+.endif
     subcc %o4, 64, %o4
     ble next_column
     mov 13, %o5
@@ -164,6 +187,9 @@ next_row:
     or %l0, %i4, %l0
 
 publish:
+.ifdef RECOVERY
+.include "recovery.inc"
+.endif
 .ifdef MISSING_RELEASE
     ! Replace the calculated point for this test only. Scans 0..3 of
     ! each group report (320, 448), then the report stays clear.
@@ -186,7 +212,11 @@ synthetic_done:
 .ifdef DRIFT
     add %g7, 3, %o0              ! 47534c38
 .else
+.ifdef RECOVERY
+    add %g7, 5, %o0              ! 47534c3a
+.else
     add %g7, 2, %o0              ! 47534c37
+.endif
 .endif
     st %o0, [%g1 + 48]
 .ifdef IRQ
