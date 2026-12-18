@@ -23,7 +23,7 @@ Open `controller.html` to see [positions calculated by the controller](#20-read-
 Open `independent-touch.html` to follow the estimate from raw scans alone.
 Open `paired.html` to [compare it with OEM reports](#19-compare-single-touch-coordinates) from a separate recording.
 
-For [compact report timing](#21-measure-compact-report-delivery) and [GPIO9 pulses](#22-test-the-touch-interrupt), print a summary in the terminal.
+For [compact report timing](#21-measure-compact-report-delivery), [GPIO9 pulses](#22-test-the-touch-interrupt) and [release recovery](#23-read-on-interrupt-and-recover-a-missed-release), print a summary in the terminal.
 These logs contain no heatmap data.
 
 ```sh
@@ -31,6 +31,9 @@ python3 compact.py examples/compact.log.gz
 python3 compact.py examples/compact-idle.log.gz
 python3 irq.py examples/irq-touch.log.gz
 python3 irq.py examples/irq-oem.log.gz
+python3 reader.py examples/reader-idle.log.gz
+python3 reader.py examples/reader-touch.log.gz
+python3 reader.py examples/reader-missing.log.gz
 ```
 
 ## Continuous integration
@@ -54,6 +57,7 @@ Start with the counter test.
 It runs a tiny program on the touch controller without a firmware backup.
 After the counter test, choose the data you want.
 
+- [Interrupt-driven reads and release recovery](#23-read-on-interrupt-and-recover-a-missed-release)
 - [Touch interrupts](#22-test-the-touch-interrupt)
 - [Compact coordinates and timing](#21-measure-compact-report-delivery)
 - [Coordinates checked against raw differences](#20-read-coordinates-from-the-controller)
@@ -582,3 +586,26 @@ Repeat the same gestures when prompted.
 ```sh
 python run.py a4lite captures/irq-oem.log --irq oem --seconds 60
 ```
+
+### 23. Read on interrupt and recover a missed release
+
+Use the counter build without an OEM backup. Keep the panel clear for these two checks.
+Wait for the reader to reboot between runs.
+
+```sh
+python run.py a4lite captures/reader-idle.log --reader idle --seconds 10
+python run.py a4lite captures/reader-missing.log --reader missing --seconds 20
+```
+
+- **Idle** should show zero report reads.
+- **Missing** simulates four contact scans at a time and omits the release pulse. Expect one timeout read per release.
+
+Now use the regular touch program.
+
+```sh
+python run.py a4lite captures/reader-touch.log --reader touch --seconds 60
+```
+
+Wait for **Touch now**. Hold the center for two seconds, swipe slowly left to right across the middle and hold the bottom-center bezel for two seconds.
+Lift and pause between gestures. Look for three releases and zero timeout reads.
+[Our results](FINDINGS.md#23-can-the-reader-stop-polling-while-idle) include the timing of the recovery check.

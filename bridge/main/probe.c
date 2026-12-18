@@ -224,13 +224,19 @@ static void on_edge(void* arg) {
   if (wake) portYIELD_FROM_ISR();
 }
 
+static bool listen_gpio9(gpio_int_type_t trigger) {
+  static gpio_int_type_t installed;
+  if (edges) return installed == trigger;
+  edges = xQueueCreate(64, sizeof(edge_t));
+  if (!edges || gpio_install_isr_service(0) != ESP_OK ||
+      gpio_set_intr_type(9, trigger) != ESP_OK ||
+      gpio_isr_handler_add(9, on_edge, NULL) != ESP_OK) return false;
+  installed = trigger;
+  return true;
+}
+
 static bool irq_sample(void) {
-  if (!edges) {
-    edges = xQueueCreate(64, sizeof(edge_t));
-    if (!edges || gpio_install_isr_service(0) != ESP_OK ||
-        gpio_set_intr_type(9, GPIO_INTR_ANYEDGE) != ESP_OK ||
-        gpio_isr_handler_add(9, on_edge, NULL) != ESP_OK) return false;
-  }
+  if (!listen_gpio9(GPIO_INTR_ANYEDGE)) return false;
   // The timeout also samples the silent control. Do no I2C work in the ISR.
   edge_t batch[32];
   unsigned n = xQueueReceive(edges, batch, pdMS_TO_TICKS(100)) == pdTRUE;
@@ -260,18 +266,40 @@ static bool irq_sample(void) {
   return true;
 }
 
-// Both modes require two matching reads of the published scan and position.
-static bool coordinates(bool compact) {
+// With '&', a nonzero deadline means the last report was a contact.
+// Idle waits return to USB periodically without touching the I2C bus.
+static bool coordinates(char cmd) {
+  static int64_t deadline;
   uint32_t live[2], check[2], record[74], sequence, signature;
-  int64_t start = compact ? esp_timer_get_time() : 0;
+  char line[128];
+  int pos = 0;
+  if (cmd == '&') {
+    if (!listen_gpio9(GPIO_INTR_POSEDGE)) return false;
+    int64_t request = esp_timer_get_time();
+    int64_t remaining = deadline ? deadline - request : 500000;
+    TickType_t ticks = remaining > 0 ? pdMS_TO_TICKS((remaining + 999) / 1000) : 0;
+    edge_t edge;
+    bool fired = xQueueReceive(edges, &edge, ticks) == pdTRUE;
+    if (overflow) {
+      strcpy(error, "ERROR GPIO9 queue overflow");
+      return false;
+    }
+    if (!fired && !deadline) {
+      snprintf(line, sizeof line, "& %" PRId64 " %" PRId64, request, esp_timer_get_time());
+      send_line(line);
+      return true;
+    }
+    pos = snprintf(line, sizeof line, "& %" PRId64 " %" PRId64 " ", request, fired ? edge.time : 0);
+  }
+  int64_t start = cmd != 'R' ? esp_timer_get_time() : 0;
   for (unsigned retry = 0; retry < 4; ++retry) {
     if (!read_reg(0x80, live, sizeof live) || !read_reg(0x80, check, sizeof check)) return false;
     if (!live[0] || memcmp(live, check, sizeof live)) continue;
-    if (compact) {
-      // Time the reader's I2C work, including retries, before formatting or USB.
+    if (cmd != 'R') {
+      // Recheck an active contact after 30 ms of silence, even if the release edge was lost.
       int64_t end = esp_timer_get_time();
-      char line[80];
-      snprintf(line, sizeof line, "< %08lx %08lx %" PRId64 " %" PRId64 " %u",
+      if (cmd == '&') deadline = live[1] ? end + 30000 : 0;
+      snprintf(line + pos, sizeof line - pos, "< %08lx %08lx %" PRId64 " %" PRId64 " %u",
                live[0], live[1], end, end - start, retry + 1);
       send_line(line);
       return true;
@@ -453,6 +481,7 @@ void app_main(void) {
       case '9':
       case '[':
       case ']':
+      case '}':
       case '>':
       case '!':
       case 'U': {
@@ -462,11 +491,15 @@ void app_main(void) {
         row = 16;
         tag = 0;
         if (!halt()) break;
-        if (cmd == '>' || cmd == '[' || cmd == ']') {
+        if (cmd == '>' || cmd == '[' || cmd == ']' || cmd == '}') {
           // Two warm-up scans, then 32 baseline samples from each buffer.
           _Static_assert(sizeof independent_coordinates == sizeof irq_periodic &&
-                         sizeof independent_coordinates == sizeof irq_touch, "IRQ page count differs");
-          const uint8_t* image = cmd == '[' ? irq_periodic : cmd == ']' ? irq_touch : independent_coordinates;
+                         sizeof independent_coordinates == sizeof irq_touch &&
+                         sizeof independent_coordinates == sizeof irq_missing, "IRQ page count differs");
+          const uint8_t* image = independent_coordinates;
+          if (cmd == '[') image = irq_periodic;
+          if (cmd == ']') image = irq_touch;
+          if (cmd == '}') image = irq_missing;
           ok = upload(image, sizeof independent_coordinates) && set(0xe0, 0, 1400);
         } else if (cmd == '!') {
           // The signature follows three scan intervals (about 56 ms on the Lite).
@@ -541,12 +574,15 @@ void app_main(void) {
       case '^':
         ok = (scanning || tag == '>' || tag == '[' || tag == ']') && irq_sample();
         break;
+      case '&':
+        ok = (tag == ']' || tag == '}') && coordinates(cmd);
+        break;
       case '<':
-        ok = tag == '>' && coordinates(true);
+        ok = tag == '>' && coordinates(cmd);
         break;
       case 'R':
         if (tag == '>') {
-          ok = coordinates(false);
+          ok = coordinates(cmd);
         } else {
           ok = snapshot(row, tag);
           if (ok) ++row;

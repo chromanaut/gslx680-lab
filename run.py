@@ -8,6 +8,7 @@ import sys
 import time
 
 import irq
+import reader
 from compact import parse_poll, summarize
 from images import LINE_READS, PERIOD_READS
 from reports import decode
@@ -98,6 +99,33 @@ def capture_coordinates(port, log, seconds):
     if check(port, "S", "47534c37") <= last:
         raise RuntimeError("Controller stopped after coordinate capture")
     print(f"Verified {count} coordinate reports in {log.name}")
+
+
+def capture_reader(port, log, mode, seconds):
+    print("Keep the panel clear during startup.", flush=True)
+    last = check(port, "}" if mode == "missing" else "]", "47534c37")
+    print(mode, file=log)
+    start = time.monotonic()
+    events = []
+    cued = False
+    while True:
+        reply = command(port, "&")
+        event = reader.parse(reply, events[-1] if events else None)
+        if event.poll:
+            if event.poll.scan < last:
+                raise RuntimeError("Stale reader report")
+            last = event.poll.scan
+        print(reply, file=log, flush=True)
+        events.append(event)
+        elapsed = time.monotonic() - start
+        if mode == "touch" and not cued and elapsed >= 2:
+            print("Touch now. Hold, swipe, then try the bottom bezel.", flush=True)
+            cued = True
+        if elapsed >= seconds and (not event.active or elapsed >= seconds + 1):
+            break
+    if check(port, "S", "47534c37") <= last:
+        raise RuntimeError("Controller stopped during reader capture")
+    print(reader.summarize(mode, events))
 
 
 def capture_irq(port, log, mode, seconds):
@@ -458,7 +486,8 @@ def run():
     parser.add_argument("log", type=Path, nargs="?", help="omit for the independent counter only")
     parser.add_argument("--devices", type=Path, default=Path.home() / ".config/gslx680-lab/devices")
     mode = parser.add_mutually_exclusive_group()
-    parser.add_argument("--seconds", type=int, help="duration of an OEM or IRQ capture (default 90)")
+    parser.add_argument("--seconds", type=int, help="duration of an OEM, IRQ or reader capture (default 90)")
+    mode.add_argument("--reader", choices=("idle", "touch", "missing"), help="read on rising edges with release recovery")
     mode.add_argument("--irq", choices=irq.COMMANDS, help="record GPIO9 edges alongside eight-byte reports")
     mode.add_argument("--compact", type=int, metavar="SECONDS", help="time the eight-byte coordinate report")
     mode.add_argument("--coordinates", type=int, metavar="SECONDS", help="verify on-controller coordinates")
@@ -487,10 +516,10 @@ def run():
                   or args.eviction or args.independent)
     streaming = any(n is not None for n in (args.touch, args.coordinates, args.compact))
     if args.seconds is not None and (diagnostic or args.handoff or streaming):
-        parser.error("--seconds only applies to OEM scans and --irq")
+        parser.error("--seconds only applies to OEM scans, --irq and --reader")
     if args.seconds is None:
         args.seconds = 90
-    streaming = streaming or args.irq is not None
+    streaming = streaming or args.irq is not None or args.reader is not None
     if (diagnostic or args.handoff or streaming) and not args.log:
         parser.error("this experiment requires an output log")
     if any(n is not None and n < 6 for n in (args.seconds, args.touch, args.coordinates, args.compact)):
@@ -510,7 +539,10 @@ def run():
                 raise RuntimeError("No A4 response")
             print("   ID       B0       B4       B8       BC       RAM[0]")
             check(port, "C", "47534c31")
-            if args.irq:
+            if args.reader:
+                with args.log.open("x") as log:
+                    capture_reader(port, log, args.reader, args.seconds)
+            elif args.irq:
                 with args.log.open("x") as log:
                     capture_irq(port, log, args.irq, args.seconds)
                 print(irq.summarize(*irq.load(args.log)))

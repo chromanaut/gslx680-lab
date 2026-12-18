@@ -153,6 +153,16 @@ next_row:
     or %l0, %i4, %l0
 
 publish:
+.ifdef MISSING_RELEASE
+    ! Replace the calculated point for this test only. Scans 0..3 of
+    ! each group report (320, 448), then the report stays clear.
+    andcc %l1, 28, %g0
+    bne synthetic_done
+    mov 0, %l0
+    sethi %hi(0x014001c0), %l0
+    or %l0, %lo(0x014001c0), %l0
+synthetic_done:
+.endif
     st %l7, [%g6 + 8]
     st %l0, [%g6 + 4]
     st %l1, [%g6]
@@ -168,7 +178,11 @@ publish:
     bne wait_index
     nop
 .else
+.ifdef MISSING_RELEASE
+    orcc %l0, %g0, %g0           ! pulse only while the synthetic contact is down
+.else
     orcc %l0, %o7, %g0           ! include one release after a contact
+.endif
     be wait_index
     mov %l0, %o7
 .endif
