@@ -166,10 +166,17 @@ synthetic_done:
     st %l7, [%g6 + 8]
     st %l0, [%g6 + 4]
     st %l1, [%g6]
+.ifdef DRIFT
+.include "drift.inc"
+.endif
     st %g0, [%g1]                ! invalidate the host pair while updating
     st %l0, [%g1 + 4]
     st %l1, [%g1]
+.ifdef DRIFT
+    add %g7, 3, %o0              ! 47534c38
+.else
     add %g7, 2, %o0              ! 47534c37
+.endif
     st %o0, [%g1 + 48]
 .ifdef IRQ
     st %l1, [%g1 + 52]

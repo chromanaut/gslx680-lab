@@ -23,7 +23,7 @@ Open `controller.html` to see [positions calculated by the controller](#20-read-
 Open `independent-touch.html` to follow the estimate from raw scans alone.
 Open `paired.html` to [compare it with OEM reports](#19-compare-single-touch-coordinates) from a separate recording.
 
-Print timing, interrupt and wake results in the terminal. These logs contain no heatmap data.
+Print timing, interrupt, wake and baseline results in the terminal. These logs contain no heatmap data.
 
 ```sh
 python3 compact.py examples/compact.log.gz
@@ -37,6 +37,9 @@ python3 wake.py examples/wake-control.log.gz
 python3 wake.py examples/wake-periodic.log.gz
 python3 wake.py examples/wake-contact.log.gz
 python3 wake.py examples/wake-touch.log.gz
+python3 reader.py examples/reader-idle-30m.log.gz
+python3 drift.py examples/drift-idle.log.gz
+python3 drift.py examples/drift-touch.log.gz --around 554
 ```
 
 ## Continuous integration
@@ -60,6 +63,7 @@ Start with the counter test.
 It runs a tiny program on the touch controller without a firmware backup.
 After the counter test, choose the data you want.
 
+- [Fixed baseline and false touches](#25-check-the-fixed-baseline)
 - [Touch wake from light sleep](#24-wake-the-reader-from-light-sleep)
 - [Interrupt-driven reads and release recovery](#23-read-on-interrupt-and-recover-a-missed-release)
 - [Touch interrupts](#22-test-the-touch-interrupt)
@@ -638,3 +642,34 @@ python run.py a4lite captures/wake-touch.log --wake touch
 
 Hold the center briefly and lift. The runner waits one minute before fetching the result even if you touch immediately.
 Look for one GPIO wake and a position near the center. [Our results](FINDINGS.md#24-can-touch-wake-the-reader-from-light-sleep) cover one A4 Lite.
+
+### 25. Check the fixed baseline
+
+Use the counter build without an OEM backup. For both tests, keep the panel and bezel clear from startup through reset.
+Keep the host awake and connected over USB.
+
+**Does the reader see a false touch?** Run the normal interrupt reader for 30 minutes.
+
+```sh
+python run.py a4lite captures/idle-30m.log --reader idle --seconds 1800
+python3 reader.py captures/idle-30m.log
+```
+
+Look for zero rising edges and zero report reads. The runner also checks the controller heartbeat before and after the recording.
+
+**How close does the sensor get to a false touch?** Wait for the reader to reboot, then try a one-minute recording.
+
+```sh
+python run.py a4lite captures/drift.log --drift 60
+python3 drift.py captures/drift.log --channels
+```
+
+Compare the screen and bezel peaks in each buffer with the threshold of 180.
+If there is a crossing, use `--around` with the first scan number in the summary to see the neighboring scans.
+For example, `python3 drift.py captures/drift.log --around 128` shows scans 124–132.
+
+For a longer test, change the filename and the duration in seconds. Allow about 160 MB for eight hours.
+The diagnostic keeps the same baseline throughout. Use `--blocks FIRST LAST` to summarize just the untouched
+part of a run with gestures at either end. Blocks start at 1 and cover 64 scans each.
+Check the elapsed time in the summary. A missing block or final heartbeat invalidates the recording.
+[Our results](FINDINGS.md#25-does-the-fixed-baseline-stay-clear-at-idle) distinguish the two tests.

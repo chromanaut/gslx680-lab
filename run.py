@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 
+import drift
 import irq
 import reader
 import wake
@@ -151,6 +152,28 @@ def capture_wake(port, log, mode, device, devices):
     if check(port, "S", "47534c37") <= trials[-1].poll.scan:
         raise RuntimeError("Controller stopped during wake capture")
     print(wake.summarize(mode, trials))
+
+
+def capture_drift(port, log, seconds):
+    print("Keep the panel clear while collecting the baseline.", flush=True)
+    start = check(port, "+", "47534c38")
+    print("drift", start, file=log, flush=True)
+    run = drift.Run(start)
+    print("Recording. For idle tests leave the panel untouched.", flush=True)
+    try:
+        while run.span < seconds * 1_000_000:
+            reply = command(port, "/")
+            print(reply, file=log, flush=True)
+            frames = run.add(reply)
+            if run.blocks % 50 == 0 or any(f.mask for f in frames):
+                print(run.summary(), flush=True)
+        final = check(port, "S", "47534c38")
+        run.finish(final)
+    except (RuntimeError, ValueError) as exc:
+        print("error", exc, file=log, flush=True)
+        raise
+    print("end", final, file=log)
+    print(run.summary())
 
 
 def capture_reader(port, log, mode, seconds):
@@ -542,6 +565,7 @@ def run():
     mode.add_argument("--wake", choices=wake.COMMANDS, help="read the first report after light sleep")
     mode.add_argument("--reader", choices=("idle", "touch", "missing"), help="read on rising edges with release recovery")
     mode.add_argument("--irq", choices=irq.COMMANDS, help="record GPIO9 edges alongside eight-byte reports")
+    mode.add_argument("--drift", type=int, metavar="SECONDS", help="track every scan against a fixed baseline")
     mode.add_argument("--compact", type=int, metavar="SECONDS", help="time the eight-byte coordinate report")
     mode.add_argument("--coordinates", type=int, metavar="SECONDS", help="verify on-controller coordinates")
     mode.add_argument("--touch", type=int, metavar="SECONDS", help="record independent scans without an OEM backup")
@@ -567,7 +591,8 @@ def run():
     diagnostic = (args.setup or args.live or args.registers or args.startup or args.visibility
                   or args.freshness or args.word_map or args.counter_read or args.line_sweep or args.period_sweep
                   or args.eviction or args.independent)
-    streaming = args.wake is not None or any(n is not None for n in (args.touch, args.coordinates, args.compact))
+    durations = (args.touch, args.coordinates, args.compact, args.drift)
+    streaming = args.wake is not None or any(n is not None for n in durations)
     if args.seconds is not None and (diagnostic or args.handoff or streaming):
         parser.error("--seconds only applies to OEM scans, --irq and --reader")
     if args.seconds is None:
@@ -575,7 +600,7 @@ def run():
     streaming = streaming or args.irq is not None or args.reader is not None
     if (diagnostic or args.handoff or streaming) and not args.log:
         parser.error("this experiment requires an output log")
-    if any(n is not None and n < 6 for n in (args.seconds, args.touch, args.coordinates, args.compact)):
+    if any(n is not None and n < 6 for n in (args.seconds, *durations)):
         parser.error("allow at least six seconds")
     import serial
     from esptool.reset import HardReset
@@ -602,6 +627,9 @@ def run():
                 with args.log.open("x") as log:
                     capture_irq(port, log, args.irq, args.seconds)
                 print(irq.summarize(*irq.load(args.log)))
+            elif args.drift is not None:
+                with args.log.open("x") as log:
+                    capture_drift(port, log, args.drift)
             elif args.compact is not None:
                 with args.log.open("x") as log:
                     capture_compact(port, log, args.compact)

@@ -1,0 +1,141 @@
+from contextlib import redirect_stdout
+from io import StringIO
+from pathlib import Path
+import struct
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import drift
+from run import capture_drift
+
+
+EXAMPLES = Path(__file__).with_name("examples")
+
+
+def pack(words):
+    words[1] = (words[0] + sum(words[2:])) & 0xffffffff
+    return struct.pack("<796I", *words).hex()
+
+
+def block(end, updates=None):
+    """Synthetic scan samples, keyed by scan and raw channel."""
+    words = [end, 0] + [0] * 282
+    for scan in range(end - 63, end + 1):
+        index = scan % 4
+        bank = 0 if index % 2 else 1
+        samples = (updates or {}).get(scan, {})
+        mask = 0
+        peak = channel = 0
+        for i, value in samples.items():
+            slot = 2 + bank * 141 + i
+            words[slot] = max(words[slot], value)
+            if value >= 180:
+                mask |= 1 << i
+            if i < 140 and value > peak:
+                peak, channel = value, i
+        bezel = samples.get(140, 0)
+        point = 0 if not mask else (0xffffffff if bezel >= peak else 0x014001c0)
+        words.extend([point, (channel << 16) + peak, ((bezel & 65535) << 16) + index])
+        words.extend((mask >> i) & 0xffffffff for i in range(0, 141, 32))
+    return f"/ {end * 18500} {end} {pack(words)}"
+
+
+class DriftTests(unittest.TestCase):
+    def test_buffer_thresholds_and_continuity(self):
+        run = drift.Run(86)
+        frames = run.add(block(128, {65: {0: 179, 140: -20}, 66: {0: 180, 140: 180},
+                                     67: {0: 181}, 127: {31: 180, 32: 181, 139: 200}}))
+        self.assertEqual(frames[0].bezel, -20)
+        self.assertEqual(frames[1].point, "bezel")
+        self.assertEqual(run.maximum[0][0], 181)
+        self.assertEqual(run.maximum[1][0], 180)
+        self.assertEqual(run.maximum[0][140], 0)
+        self.assertEqual(run.maximum[1][140], 180)
+        run.add(block(192, {129: {31: 190, 32: 180}, 133: {31: 201}}))
+        self.assertEqual((run.screen, run.bezel), (4, 1))
+        self.assertEqual(run.samples[0][31], 3)
+        self.assertEqual(run.crossings[0][31], 2)
+        self.assertEqual(run.crossings[0][32], 1)
+        self.assertEqual(run.first_crossing, [67, 66])
+        self.assertEqual(list(drift.bits(frames[-2].mask)), [31, 32, 139])
+        run.finish(220)
+
+    def test_corruption(self):
+        record = block(128)
+        prefix, body = record.rsplit(" ", 1)
+        for field, value, error in ((2, 181, "maxima"), (286, 2, "index"),
+                                    (285, 1, "channel"), (287, 1, "threshold")):
+            words = list(struct.unpack("<796I", bytes.fromhex(body)))
+            words[field] = value
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, error):
+                drift.decode(prefix + " " + pack(words), 128)
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            drift.decode(record[:-1] + "f", 128)
+        with self.assertRaisesRegex(ValueError, "index"):
+            drift.decode(record, 128, previous_index=2)
+        run = drift.Run(86)
+        run.add(record)
+        with self.assertRaisesRegex(ValueError, "block"):
+            run.add(block(256))
+        with self.assertRaisesRegex(ValueError, "restarted"):
+            run.add(block(192).replace("/ 3552000 ", "/ 1000 "))
+        with self.assertRaisesRegex(ValueError, "restarted"):
+            run.finish(87)
+
+    def test_replay_window_and_incomplete_runs(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "test.log"
+            lines = ["drift 86", block(128, {127: {31: 500}}), block(192, {129: {31: 200}})]
+            path.write_text("\n".join(lines))
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                drift.replay(path)
+            path.write_text("\n".join(lines + ["end 220"]))
+            with redirect_stdout(StringIO()) as out:
+                run = drift.replay(path, 2, 2, around=129)
+            self.assertIn("129 A  screen 31=200", out.getvalue())
+            self.assertEqual(run.maximum[0][31], 200)
+            self.assertEqual(run.crossings[0][31], 1)
+            self.assertEqual(run.span, 0)
+            self.assertEqual(drift.replay(path).span, 64 * 18500)
+            with self.assertRaisesRegex(ValueError, "range"):
+                drift.replay(path, 1, 3)
+            with self.assertRaisesRegex(ValueError, "outside"):
+                drift.replay(path, 2, 2, around=127)
+
+    def test_idle_recording(self):
+        run = drift.replay(EXAMPLES / "drift-idle.log.gz")
+        self.assertEqual((run.blocks, run.span), (52, 60_874_000))
+        self.assertEqual((run.screen, run.bezel), (0, 0))
+        self.assertEqual([(max(m[:140]), m[140]) for m in run.maximum], [(26, 21), (23, 18)])
+        self.assertEqual([sum(c) for c in run.crossings], [0, 0])
+
+    def test_touch_recording(self):
+        path = EXAMPLES / "drift-touch.log.gz"
+        run = drift.replay(path)
+        self.assertEqual((run.screen, run.bezel), (80, 103))
+        self.assertEqual(run.first_crossing, [555, 554])
+        self.assertEqual([row[140] for row in run.crossings], [1, 1])
+        self.assertEqual([row[140] for row in run.samples], [51, 52])
+        self.assertEqual([(max(m[:140]), m[140]) for m in run.maximum], [(769, 923), (776, 926)])
+        with redirect_stdout(StringIO()) as trace:
+            drift.replay(path, around=554)
+        self.assertIn("553 A ", trace.getvalue())
+        self.assertIn("554 B ", trace.getvalue())
+
+    def test_capture(self):
+        log = StringIO()
+        replies = [block(n) for n in range(128, 513, 64)]
+        with (patch("run.check", side_effect=[86, 545]) as check,
+              patch("run.command", side_effect=replies) as cmd, redirect_stdout(StringIO())):
+            capture_drift(None, log, 6)
+        self.assertEqual([c.args[1:] for c in check.call_args_list], [("+", "47534c38"), ("S", "47534c38")])
+        self.assertEqual([c.args[1] for c in cmd.call_args_list], ["/"] * 7)
+        self.assertEqual(log.getvalue().splitlines(), ["drift 86", *replies, "end 545"])
+
+    def test_capture_stopped(self):
+        log = StringIO()
+        with (patch("run.check", return_value=86), patch("run.command", side_effect=[block(128), RuntimeError("stopped")]),
+              redirect_stdout(StringIO()), self.assertRaisesRegex(RuntimeError, "stopped")):
+            capture_drift(None, log, 6)
+        self.assertEqual(log.getvalue().splitlines(), ["drift 86", block(128), "error stopped"])
