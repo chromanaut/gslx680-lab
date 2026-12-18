@@ -69,6 +69,43 @@ They need no hardware, ESP-IDF or OEM backup.
 Run them before pushing to catch tracked `.bin`, `.elf`, `.o` and `images.h` files or the known uncompressed V1.1.7 table under another name.
 CI runs after publication, so keep backups outside the repository.
 
+## Release the A4 touch program
+
+Run [Release A4 touch firmware](.github/workflows/release.yml) from `main` after testing the program on a reader.
+Use a new version of the form `vX.Y.Z`.
+Start with a preview and check the two SHA-256 hashes in the run summary against your local build of the same commit.
+
+```sh
+gh workflow run release.yml --ref main -f version=v0.1.1
+```
+
+The workflow runs CI, builds a source archive from the selected commit and assembles it in an empty directory.
+It checks that the program matches the lab build, including the wire byte order and padding of all twelve pages.
+The source asset contains the MIT license, `firmware/recovery5.s` and its includes.
+To reproduce the package locally, run `python3 release.py v0.1.1` at that commit with LLVM on PATH.
+The archive and release notes appear under `build/release/`.
+
+To publish, check that `main` still points to the commit you tested and run again with publication enabled.
+
+```sh
+gh workflow run release.yml --ref main -f version=v0.1.1 -f publish=true
+```
+
+The workflow repeats the checks, refuses an existing tag and publishes the source archive with the hashes and GitHub’s generated change list.
+Each run targets the commit selected when the run started.
+When adopting a different program, update the entry point and file list in `release.py` and check the reader’s assembly command and report format before releasing.
+
+### Optional Biblionaut pull request
+
+Once the reader’s GSLX680 integration is on `main`, set the Actions secret `BIBLIONAUT_RELEASE_TOKEN` in this lab to enable automatic PRs.
+Use a fine-grained token limited to `chromanaut/biblionaut` with read and write access to [Contents](https://docs.github.com/en/rest/git/refs#create-a-reference) and [Pull requests](https://docs.github.com/en/rest/pulls/pulls#create-a-pull-request).
+Without the secret, publication succeeds and the summary records that the PR was skipped.
+
+The PR updates the release version, both hashes and the documentation.
+It leaves the merge to a reviewer.
+If the reader files have changed shape, the PR job stops and the published release stays available.
+Fix the reader pin separately in that case.
+
 ## Run on a reader
 
 Start with the counter test.

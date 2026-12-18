@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_call:
   push:
     branches: [main]
   pull_request:
@@ -10,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -36,3 +37,6 @@ jobs:
 
       - name: Check tracked files, replay captures and assemble SPARC programs
         run: python3 ci.py
+
+      - name: Rebuild the A4 program from a source archive
+        run: python3 release.py v0.0.0
