@@ -9,13 +9,20 @@ CLOSED = 0xffff
 
 
 class Recovery:
-    def __init__(self, channels, *, stable=8, window=512):
+    def __init__(self, channels, *, stable=8, window=512, join=False):
+        self.join = join
         self.history = deque(maxlen=stable)
         self.last_scan = 64 + window
         self.shift = [0] * channels
         self.state = 0
 
-    def step(self, scan, delta, status=None):
+    def changes(self):
+        for samples in zip(*self.history):
+            low, high = min(samples), max(samples)
+            stable = -1536 <= low and high <= -THRESHOLD and high - low <= NOISE
+            yield -high - NOISE if stable else 0
+
+    def step(self, scan, delta, status=None, *, overflow=False):
         """Return the corrected peak in the observed channels, then update for the next scan."""
         local = max(d + shift for d, shift in zip(delta, self.shift, strict=True))
         peak = max(0, local)
@@ -30,17 +37,19 @@ class Recovery:
             if peak >= THRESHOLD or scan > self.last_scan:
                 self.state = CLOSED
             elif len(self.history) == self.history.maxlen:
-                changes = []
-                for samples in zip(*self.history):
-                    low, high = min(samples), max(samples)
-                    stable = -1536 <= low and high <= -THRESHOLD and high - low <= NOISE
-                    changes.append(-high - NOISE if stable else 0)
+                changes = list(self.changes())
                 count = sum(bool(c) for c in changes)
                 if count > 12 or (status is not None and state == CLOSED):
                     self.state = CLOSED
                 elif count >= 2 or (status is not None and state == scan):
                     self.state = scan
                     self.shift = changes
+        elif (self.join and scan == self.state + 1 and scan <= self.last_scan
+              and peak < THRESHOLD and not overflow):
+            self.history.append(delta)
+            combined = [old or new for old, new in zip(self.shift, self.changes(), strict=True)]
+            if sum(map(bool, combined)) <= 12:
+                self.shift = combined
         if status is not None and self.state != state:
             raise ValueError(f"inconsistent recovery state at scan {scan}")
         return local
