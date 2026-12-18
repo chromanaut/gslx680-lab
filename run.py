@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 
+from compact import parse_poll, summarize
 from images import LINE_READS, PERIOD_READS
 from reports import decode
 
@@ -96,6 +97,27 @@ def capture_coordinates(port, log, seconds):
     if check(port, "S", "47534c37") <= last:
         raise RuntimeError("Controller stopped after coordinate capture")
     print(f"Verified {count} coordinate reports in {log.name}")
+
+
+def capture_compact(port, log, seconds):
+    print("Keep the panel clear during baseline collection.", flush=True)
+    first = check(port, ">", "47534c37")
+    polls = []
+    print("Touch now. Lift between targets.", flush=True)
+    start = time.monotonic()
+    while time.monotonic() - start < seconds:
+        reply = command(port, "<")
+        previous = polls[-1] if polls else None
+        poll = parse_poll(reply, previous)
+        if poll.scan < first:
+            raise RuntimeError("Report predates the status check")
+        print(reply, file=log, flush=True)
+        if previous is None or poll.point != previous.point:
+            print(f"{time.monotonic() - start:6.2f} s  {poll.scan:6d}  {poll.point or 'clear'}", flush=True)
+        polls.append(poll)
+    if not polls or check(port, "S", "47534c37") <= polls[-1].scan:
+        raise RuntimeError("Controller stopped during compact capture")
+    print(summarize(polls))
 
 
 def snapshots(port, op, tag):
@@ -414,6 +436,7 @@ def run():
     parser.add_argument("--devices", type=Path, default=Path.home() / ".config/gslx680-lab/devices")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--seconds", type=int, default=90, help="duration of an OEM scan capture")
+    mode.add_argument("--compact", type=int, metavar="SECONDS", help="time the eight-byte coordinate report")
     mode.add_argument("--coordinates", type=int, metavar="SECONDS", help="verify on-controller coordinates")
     mode.add_argument("--touch", type=int, metavar="SECONDS", help="record independent scans without an OEM backup")
     mode.add_argument("--independent", choices=INDEPENDENT, help="compare scan settings without OEM code")
@@ -438,9 +461,10 @@ def run():
     diagnostic = (args.setup or args.live or args.registers or args.startup or args.visibility
                   or args.freshness or args.word_map or args.counter_read or args.line_sweep or args.period_sweep
                   or args.eviction or args.independent)
-    if (diagnostic or args.handoff or args.touch is not None or args.coordinates is not None) and not args.log:
+    streaming = any(n is not None for n in (args.touch, args.coordinates, args.compact))
+    if (diagnostic or args.handoff or streaming) and not args.log:
         parser.error("this experiment requires an output log")
-    if any(n is not None and n < 6 for n in (args.seconds, args.touch, args.coordinates)):
+    if any(n is not None and n < 6 for n in (args.seconds, args.touch, args.coordinates, args.compact)):
         parser.error("allow at least six seconds")
     import serial
     from esptool.reset import HardReset
@@ -457,7 +481,10 @@ def run():
                 raise RuntimeError("No A4 response")
             print("   ID       B0       B4       B8       BC       RAM[0]")
             check(port, "C", "47534c31")
-            if args.coordinates is not None:
+            if args.compact is not None:
+                with args.log.open("x") as log:
+                    capture_compact(port, log, args.compact)
+            elif args.coordinates is not None:
                 with args.log.open("x") as log:
                     capture_coordinates(port, log, args.coordinates)
             elif args.touch is not None:
@@ -499,7 +526,7 @@ def run():
                         capture(port, log, args.seconds)
         finally:
             try:
-                if args.independent or args.touch is not None or args.coordinates is not None:
+                if args.independent or streaming:
                     command(port, "Q")  # hold the touch controller in reset before rebooting the reader
             finally:
                 HardReset(port, uses_usb=True)()

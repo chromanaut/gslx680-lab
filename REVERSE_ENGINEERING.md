@@ -470,6 +470,23 @@ The first three words are scan number, report and sum of differences modulo 2Â³Â
 The remaining 71 words hold the differences as signed halfwords with one zero pad.
 [The decoder](reports.py) checks increasing scan numbers, padding, the sum and agreement with Python during capture and replay.
 
+## Compact report timing
+
+The [bridge](bridge/main/probe.c) starts the same coordinate program with `>`.
+Each USB `<` request reads eight bytes at `80` twice over 100 kHz I2C.
+A zero scan number or a mismatch causes another pair of reads, up to four pairs.
+The bridge skips the verification slot. The runner checks the signature and advancing counter before and after capture.
+
+A compact record contains `<`, hexadecimal scan and report words, then decimal completion time, poll duration and number of attempts.
+Both times come from the ESP32-S3 clock in microseconds.
+Timing starts before the first pair and ends when the bridge accepts a pair, before USB formatting.
+
+[The analyzer](compact.py) counts the first observation of each scan number, even if the coordinates stay fixed.
+It divides the number of distinct intervals by the time between the first and last new scans.
+A gap counts as missed scan numbers. A repeated scan must carry the same report.
+The time fraction sums all poll durations over the span from the first poll start to the last completion.
+It measures elapsed time inside the polling code, including waits. CPU utilization and physical touch latency remain unmeasured.
+
 ## Sources
 
 - Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.

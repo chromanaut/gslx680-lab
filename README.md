@@ -7,7 +7,7 @@ Experiments with the Silead touch controller on the Eegoread A4 and A4 Lite.
 ## Replay without hardware
 
 Use Python 3.10 or newer.
-Each command creates a new offline HTML file.
+Each `view.py` command creates a new offline HTML file.
 Open it locally and select a peak or scrub through the recording.
 
 ```sh
@@ -22,6 +22,14 @@ python3 view.py examples/bezel.log.gz bezel.html
 Open `controller.html` to see [positions calculated by the controller](#20-read-coordinates-from-the-controller).
 Open `independent-touch.html` to follow the estimate from raw scans alone.
 Open `paired.html` to [compare it with OEM reports](#19-compare-single-touch-coordinates) from a separate recording.
+
+For [compact report timing](#21-measure-compact-report-delivery), print a summary in the terminal.
+These logs contain no heatmap data.
+
+```sh
+python3 compact.py examples/compact.log.gz
+python3 compact.py examples/compact-idle.log.gz
+```
 
 ## Continuous integration
 
@@ -42,7 +50,12 @@ CI runs after publication, so keep backups outside the repository.
 
 Start with the counter test.
 It runs a tiny program on the touch controller without a firmware backup.
-After the counter test, go to [experiment 20](#20-read-coordinates-from-the-controller) for live coordinates or [experiment 18](#18-record-touches-without-an-oem-backup) for raw scans.
+After the counter test, choose the data you want.
+
+- [Compact coordinates and timing](#21-measure-compact-report-delivery)
+- [Coordinates checked against raw differences](#20-read-coordinates-from-the-controller)
+- [Raw scans](#18-record-touches-without-an-oem-backup)
+
 The same build also supports [register setup](#6-set-and-restore-scan-registers), [scan startup](#16-capture-raw-scans-without-an-oem-backup) and [coverage checks](#17-check-scan-coverage).
 Experiments 2–5 and 7–15 need a local backup of the original A4 or A4 Lite firmware (V1.1.7).
 
@@ -514,3 +527,29 @@ python3 view.py captures/controller.log captures/controller.html
 
 Open `captures/controller.html` and select a peak. The ring shows the controller’s report for that scan.
 [Our results](FINDINGS.md#20-can-the-controller-calculate-touch-coordinates) cover one finger on one A4 Lite.
+
+### 21. Measure compact report delivery
+
+Use the counter build without an OEM backup. Keep the screen clear through startup.
+
+```sh
+python run.py a4lite captures/compact.log --compact 60
+```
+
+When the terminal prints **Touch now**, hold the center, swipe slowly across the screen and hold the bottom-center bezel.
+Lift between gestures. The terminal shows changes and saves every poll, including repeats.
+
+**Distinct reports/s** counts new scan numbers. **Missed** counts gaps between them.
+**Reader time per poll** includes retries to obtain two matching reads.
+To see the [timing summary](FINDINGS.md#21-how-fast-can-the-reader-receive-coordinates) again, run the following command.
+
+```sh
+python3 compact.py captures/compact.log
+```
+
+For an idle comparison, run both commands with the screen clear throughout, waiting for the reader to reboot between them.
+
+```sh
+python run.py a4lite captures/compact-idle.log --compact 10
+python run.py a4lite captures/diagnostic-idle.log --coordinates 10
+```

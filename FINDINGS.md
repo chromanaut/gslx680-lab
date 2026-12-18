@@ -427,3 +427,26 @@ The scan number advanced from 87 to 4,951 in about 90 seconds, approximately 54 
 Reading the verification data limited host sampling to about 16 reports per second.
 Python used the same signed differences as the controller. Agreement checks the coordinate calculation only.
 It does not validate the baseline against an external reference, establish pixel accuracy or cover the scans between samples.
+
+## 21. How fast can the reader receive coordinates?
+
+**The A4 Lite received about 54 distinct reports per second** when it read only the eight-byte report.
+The same 916-byte controller program and RAM bridge ran all three tests.
+The diagnostic mode also retrieved 141 signed differences for verification.
+
+| Run | Distinct scans received | Scan numbers skipped | Reports/s |
+|---|---:|---:|---:|
+| [Diagnostic, idle, 10 s](examples/diagnostic-idle.log.gz) | 158 | 381 | 15.76 |
+| [Compact, idle, 10 s](examples/compact-idle.log.gz) | 542 | 0 | 54.16 |
+| [Compact, gestures, 60 s](examples/compact.log.gz) | 3,244 | 1 | 54.06 |
+
+Rates use the first and last distinct observations. The diagnostic log uses host timestamps and the compact logs use [reader timestamps](REVERSE_ENGINEERING.md#compact-report-timing).
+The gesture run included center and upper-left holds, a swipe from 32 to 608 across, and a bottom-center bezel hold.
+We received 446 screen, 174 bezel and 2,624 clear reports.
+The only missing scan, 3,192, fell between two clear readings after the gestures.
+The reader paused for 19.153 ms between those polls. The log cannot identify the cause.
+
+Of 20,110 polls, 16,866 repeated a scan and 1,199 needed a second pair of reads.
+Polls took 2.166 ms at the median and 4.331 ms at the 95th percentile.
+Continuous polling occupied 77.0% of the measured time.
+The compact run checks delivery and report consistency. It omits the independent coordinate calculation check from experiment 20.

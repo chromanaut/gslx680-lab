@@ -1,4 +1,5 @@
 // USB commands only access fixed programs and the two candidate scan buffers.
+#include <inttypes.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -8,6 +9,7 @@
 #include "driver/i2c_master.h"
 #include "driver/usb_serial_jtag.h"
 #include "esp_rom_sys.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "images.h"
@@ -205,13 +207,23 @@ static bool is_word_map(char tag) {
          (tag >= SWEEP_FIRST && tag <= SWEEP_LAST);
 }
 
-// Read the small live report first. Fetch its exact input from the matching
-// verification slot, which survives seven more updates during the I2C read.
-static bool coordinates(void) {
+// Both modes require two matching reads of the published scan and position.
+static bool coordinates(bool compact) {
   uint32_t live[2], check[2], record[74], sequence, signature;
+  int64_t start = compact ? esp_timer_get_time() : 0;
   for (unsigned retry = 0; retry < 4; ++retry) {
     if (!read_reg(0x80, live, sizeof live) || !read_reg(0x80, check, sizeof check)) return false;
     if (!live[0] || memcmp(live, check, sizeof live)) continue;
+    if (compact) {
+      // Time the reader's I2C work, including retries, before formatting or USB.
+      int64_t end = esp_timer_get_time();
+      char line[80];
+      snprintf(line, sizeof line, "< %08lx %08lx %" PRId64 " %" PRId64 " %u",
+               live[0], live[1], end, end - start, retry + 1);
+      send_line(line);
+      return true;
+    }
+    // The matching verification slot survives seven more updates.
     unsigned base = 0x5400 + 320 * (live[0] & 7);
     if (!memory(base, (uint8_t*)record, sizeof record) ||
         !memory(base, (uint8_t*)&sequence, sizeof sequence) ||
@@ -467,9 +479,12 @@ void app_main(void) {
         continue;
 #endif
         break;
+      case '<':
+        ok = tag == '>' && coordinates(true);
+        break;
       case 'R':
         if (tag == '>') {
-          ok = coordinates();
+          ok = coordinates(false);
         } else {
           ok = snapshot(row, tag);
           if (ok) ++row;
