@@ -104,7 +104,8 @@ def build(out, image):
         programs["mask_first"] = startup_pages(programs["scan"], startup)
         programs["control_first"] = startup_pages(programs["scan"], startup, entry=0x4d88)
         for name in ("visibility", "visibility_nop", "freshness", "freshness_once",
-                     "word_map", "word_map_once", "counter_read", "counter_skip", "counter_shift"):
+                     "word_map", "word_map_once", "counter_read", "counter_skip", "counter_shift",
+                     "eviction", "eviction_control", "eviction_each"):
             programs[name] = startup_pages(programs["scan"], assemble(out, name))
         programs["sweep_reads"] = b"".join(
             startup_pages(programs["scan"], assemble(out, f"line_{tag}", read_address=addr))

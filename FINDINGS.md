@@ -263,3 +263,27 @@ Across all 128 transitions, the unselected buffer always stayed fixed.
 
 This gives us a way to predict which scan words a diagnostic read can affect.
 The [cache model](REVERSE_ENGINEERING.md#conflict-period) still leaves total capacity open.
+
+## 14. Can ordinary reads replace repeated ASI 2 writes?
+
+**After one initial ASI 2 write, reading the 20 predicted conflicts made changes visible across all 141 mapped channels.**
+That includes the 140 screen channels and the bottom sensor.
+Reading a single unrelated address the same number of times left both buffers fixed.
+
+We ran each variant three times, including a set in reverse order.
+Each run recorded five scans with indices 3, 0, 1, 2, 3.
+The table covers all 12 selected updates per variant.
+The links go to the final set.
+
+| Variant | Changed words per update | Updates with all 141 mapped channels changed | Updates with changes in all 10 lines |
+|---|---:|---:|---:|
+| [Fixed address](examples/eviction-control.txt) | 0 | 0/12 | 0/12 |
+| [Predicted conflicts](examples/eviction-lines.txt) | 71–74 | 12/12 | 10/12 |
+| [Repeated ASI 2 write](examples/eviction-repeat.txt) | 72–74 | 12/12 | 12/12 |
+
+The unselected buffer stayed fixed on all 36 transitions.
+On two A updates with predicted conflicts, words 72–74 in the last line stayed equal.
+Equal values alone cannot tell us whether that line was stale.
+
+[The probes](REVERSE_ENGINEERING.md#buffer-eviction) still use OEM startup and one initial ASI 2 write.
+Whether the first write is necessary remains open.

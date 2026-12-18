@@ -306,6 +306,33 @@ In that model a load at `0500` can evict the line at `6100`, making new scan dat
 A direct-mapped cache with this layout would hold 1 KiB.
 The sweep measures the conflict period and leaves the number of lines per set unresolved.
 
+## Buffer eviction
+
+**Measured.** The [probe](firmware/eviction.s) visits one word per predicted cache line before each pass through both buffers.
+Subtracting `5800`, a multiple of the measured `0400` period, maps A and B to ordinary RAM addresses with the same low ten bits.
+
+| Buffer | Scan line starts | Corresponding read addresses |
+|---|---|---|
+| A | `5F80–60A0` | `0780–08A0` |
+| B | `60C0–61E0` | `08C0–09E0` |
+
+The loop subtracts 32 from a 640-byte offset before each load.
+The branch delay slot executes the load even at offset zero, giving 20 loads from `09E0` down to `0780`.
+The sum loop overwrites the loaded value and reuses the zero offset as A’s initial sum.
+
+Tag `5` selects that loop.
+The [control](firmware/eviction_control.s) uses tag `4` and changes just the load to read `0600` every time.
+The [repeated-write variant](firmware/eviction_each.s) uses tag `6` and replaces one control no-op with an ASI 2 store on later scans.
+CI checks both instruction differences.
+
+All variants retain the five word maps and endpoint counter checks from experiment 11.
+OEM processing resumed after all nine runs.
+For the [channel comparison](FINDINGS.md#14-can-ordinary-reads-replace-repeated-asi-2-writes), the runner compares each 16-bit half of words 0–69 and the low half of word 70 separately.
+The line count uses all 75 data words, including the three in the final line.
+
+**Inferred.** The address-dependent changes support eviction of cached scan data by ordinary loads.
+The test does not establish the exact ASI 2 operation or whether every sample is current.
+
 ## Sources
 
 - Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.

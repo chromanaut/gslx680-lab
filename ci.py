@@ -45,7 +45,7 @@ def check_program(out, name, packed, pages):
     code = (out / f"{name}.text").read_bytes()
     if len(packed) != 129 * pages or packed[::129] != bytes(range(pages)):
         raise SystemExit(f"Unexpected {name} page count or order")
-    if name.startswith("line_") or name in (
+    if name.startswith(("line_", "eviction")) or name in (
             "live", "registers", "startup", "visibility", "visibility_nop", "freshness", "freshness_once",
             "word_map", "word_map_once", "counter_read", "counter_skip", "counter_shift"):
         if len(code) > 128 * pages - 4:
@@ -102,6 +102,19 @@ def check_counter_reads(out):
         compare(f"line_{tag}", f"{0xd8002000 | addr:08x}", addr)  # ld [addr], %o4
 
 
+def check_eviction(out):
+    """Match both controls and verify the 640-byte walk in 32-byte steps."""
+    check_store_pair(out, "eviction_each", "eviction_control", 2)
+    check_program(out, "eviction", images.assemble(out, "eviction"), 2)
+    control = (out / "eviction_control.text").read_bytes()
+    # mov 640, %o2 / subcc %o2, 32, %o2 / bne back to subcc / ld in the delay slot
+    loop = bytes.fromhex("94102280 94a2a020 12bfffff")
+    fixed = loop + bytes.fromhex("da002600")  # ld [0x600], %o5
+    walk = loop + bytes.fromhex("da02a780")   # ld [%o2 + 0x780], %o5
+    if control.count(fixed) != 1 or control.replace(fixed, walk) != (out / "eviction.text").read_bytes():
+        raise SystemExit("Eviction probes must differ only in the load inside the 20-line loop")
+
+
 def check_programs(out):
     images.build(out, None)
     check_program(out, "counter", (out / "counter.bin").read_bytes(), 1)
@@ -114,6 +127,7 @@ def check_programs(out):
     check_store_pair(out, "freshness", "freshness_once", 2)
     check_store_pair(out, "word_map", "word_map_once", 2)
     check_counter_reads(out)
+    check_eviction(out)
     check_program(out, "monitor", images.assemble(out, "monitor"), 2)
     for name in ("live", "registers", "restart"):
         check_program(out, name, images.assemble(out, name), 1)

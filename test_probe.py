@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from images import LINE_READS, PERIOD_READS, live_pages, pages, startup_pages
-from run import (compare_registers, handoff, live_scan, snapshots, trace_freshness,
+from run import (changed_channels, compare_registers, handoff, live_scan, snapshots, trace_freshness,
                  trace_startup, trace_sweep, trace_visibility, trace_word_map, verify_setup)
 from view import analyze, load, read
 
@@ -411,6 +411,36 @@ class ProbeTests(unittest.TestCase):
         with (patch("run.check", side_effect=[74, 290, 74]), patch("run.command", side_effect=rows[:5] + rows[:1]),
               patch("sys.stdout", new=StringIO()), self.assertRaisesRegex(RuntimeError, "startup record")):
             trace_sweep(None, "forward", LINE_READS)
+
+    def test_changed_channels(self):
+        self.assertEqual(changed_channels({0: 0x12340000, 1: 0x00010001}), 3)
+        self.assertEqual(changed_channels({70: 1}), 1)
+        self.assertEqual(changed_channels({70: 0xffff0000, 71: 1, 74: 0xffffffff}), 0)
+
+    def test_eviction_recordings(self):
+        for mode, op, counts in (("control", "4", [0, 0, 0, 0]), ("lines", "5", [74, 73, 72, 71]),
+                                 ("repeat", "6", [74, 73, 73, 73])):
+            path = Path(__file__).with_name("examples") / f"eviction-{mode}.txt"
+            records = path.read_text().splitlines()
+            with (self.subTest(mode=mode), patch("run.check", side_effect=[74, 290]) as check,
+                  patch("run.command", side_effect=records), patch("sys.stdout", new=StringIO()) as output):
+                self.assertEqual(trace_word_map(None, mode), records)
+                self.assertEqual([c.args[1] for c in check.call_args_list], [op, "S"])
+                lines = output.getvalue().splitlines()[1:]
+                self.assertEqual(len(lines), 20)
+                for step, selected in enumerate("BABA"):
+                    index, a, b, blocks, channels = lines[5*step:5*step + 5]
+                    self.assertTrue(index.endswith(f"selects {selected}"))
+                    count = counts[step]
+                    active = int(selected == "B")
+                    self.assertEqual(int((a, b)[active].split()[1]), count)
+                    self.assertEqual((a, b)[1-active].split()[2], "." * 75)
+                    expected = [0, 0]
+                    if count:
+                        expected[active] = 9 if count == 71 else 10
+                    self.assertTrue(blocks.endswith(f"A {expected[0]}  B {expected[1]}"))
+                    expected[active] = 141 if count else 0
+                    self.assertTrue(channels.endswith(f"A {expected[0]}  B {expected[1]}"))
 
     def test_bezel(self):
         def row(t, addr, peak=0, report=""):
