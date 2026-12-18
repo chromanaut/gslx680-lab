@@ -175,9 +175,9 @@ static bool frame(unsigned address) {
 
 #if HAVE_SCAN
 // The on-chip probe stops writing after 16 records. Never read a partial capture.
-static bool snapshot(unsigned row) {
+static bool snapshot(unsigned row, char tag) {
   uint32_t used = 0, words[8];
-  if (row >= 16) return false;
+  if (!tag || row >= 16) return false;
   if (row == 0) {
     for (int retry = 0; retry < 100; ++retry) {
       if (!memory(0x4dfc, (uint8_t*)&used, sizeof used)) return false;
@@ -191,14 +191,14 @@ static bool snapshot(unsigned row) {
   }
   if (!memory(0x4e00 + row * sizeof words, (uint8_t*)words, sizeof words)) return false;
   char line[90];
-  snprintf(line, sizeof line, "L %08lx %08lx %08lx %08lx %08lx %08lx %08lx %08lx",
+  snprintf(line, sizeof line, "%c %08lx %08lx %08lx %08lx %08lx %08lx %08lx %08lx", tag,
            words[0], words[1], words[2], words[3], words[4], words[5], words[6], words[7]);
   send_line(line);
   return true;
 }
 
-// Keep GPIO3 high. Use the normal software restart around the replacement of pages 0 and 1.
-static bool handoff(void) {
+// Keep GPIO3 high. The register comparison keeps the live sampler at 0x4d80.
+static bool handoff(const uint8_t* image, size_t n) {
   uint32_t state[2];
   if (!read_reg(0xb0, state, sizeof state)) return false;
   // The OEM frame loop takes its startup path for counts 0 through 40.
@@ -206,7 +206,7 @@ static bool handoff(void) {
     strcpy(error, "ERROR OEM startup incomplete");
     return false;
   }
-  return halt() && upload_and_restart(monitor, sizeof monitor) && status();
+  return halt() && upload_and_restart(image, n) && status();
 }
 
 static bool observe(void) {
@@ -231,6 +231,7 @@ void app_main(void) {
   bool ready = board(), scanning = false;
 #if HAVE_SCAN
   unsigned row = 16;
+  char tag = 0;
 #endif
   for (;;) {
     char cmd;
@@ -253,25 +254,42 @@ void app_main(void) {
       case 'C':
 #if HAVE_SCAN
         row = 16;
+        tag = 0;
 #endif
         scanning = false;
         ok = prepare() && upload_and_restart(counter, sizeof counter) && status();
         break;
+      case 'I':
+      case 'G':
       case 'F':
       case 'L':
       case 'O':
 #if HAVE_SCAN
         row = 16;
+        tag = 0;
         scanning = false;
         if (cmd == 'O') {
           ok = prepare() && upload_and_restart(scan, sizeof scan) && status();
           scanning = ok;
+        } else if (cmd == 'I') {
+          // Baseline after the counter. Skip the dispatch table and load only our two pages.
+          _Static_assert(sizeof settings == 2 * 129, "expected dispatch page and register sampler");
+          ok = prepare() && upload(settings + 129, 129) && upload_and_restart(restart_probe, sizeof restart_probe) &&
+               status();
+          if (ok) {
+            row = 0;
+            tag = 'I';
+          }
         } else {
           // Only the live modes replace the dispatch page before releasing the core.
-          const uint8_t* pages = cmd == 'F' ? live_first : live_last;
+          const uint8_t* pages = cmd == 'G' ? settings : (cmd == 'F' ? live_first : live_last);
+          _Static_assert(sizeof settings == sizeof live_first, "different sampler page counts");
           _Static_assert(sizeof live_first == sizeof live_last, "different live page counts");
           ok = prepare() && upload(scan, sizeof scan) && upload_and_restart(pages, sizeof live_first) && status();
-          if (ok) row = 0;
+          if (ok) {
+            row = 0;
+            tag = cmd == 'G' ? 'G' : 'L';
+          }
         }
 #else
         send_line("ERROR rebuild with a local OEM backup to capture");
@@ -280,11 +298,21 @@ void app_main(void) {
         break;
 #if HAVE_SCAN
       case 'R':
-        ok = snapshot(row);
+        ok = snapshot(row, tag);
         if (ok) ++row;
         break;
+      case 'T':
+        // A restart needs the register sampler in RAM and all live rows read out.
+        if (tag != 'G' || row != 16) break;
+        tag = 0;
+        ok = handoff(restart_probe, sizeof restart_probe);
+        if (ok) {
+          row = 0;
+          tag = 'P';
+        }
+        break;
       case 'H':
-        ok = scanning && handoff();
+        ok = scanning && handoff(monitor, sizeof monitor);
         scanning = false;
         break;
       case 'M':

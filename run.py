@@ -71,25 +71,47 @@ def capture(port, log, seconds):
     print(f"Recorded {index} buffer reads in {log.name}")
 
 
-def live_scan(port, position):
-    """Read the frozen snapshots and confirm that OEM processing continued."""
-    before = check(port, "F" if position == "first" else "L", "5a5a5a5a")
+def snapshots(port, op, tag):
+    """Read a full capture between two checks of the program that produced it."""
+    independent = tag in ("I", "P")
+    signature = "47534c33" if independent else "5a5a5a5a"
+    before = check(port, op, signature)
     rows = []
-    frame = 40  # Dispatch starts after the OEM startup path (counts 0 through 40).
-    for _ in range(16):
+    previous = 40  # OEM dispatch starts at frame 41.
+    for i in range(16):
         reply = command(port, "R")
-        if not re.fullmatch(r"L(?: [0-9a-f]{8}){8}", reply):
-            raise RuntimeError("Invalid live record")
+        if not re.fullmatch(tag + r"(?: [0-9a-f]{8}){8}", reply):
+            raise RuntimeError("Invalid snapshot record")
         current = int(reply.split()[1], 16)
-        if current <= frame:
+        if independent:
+            if current != (i + 1) * 65536:
+                raise RuntimeError("Unexpected sampler heartbeat")
+        elif current <= previous:
             raise RuntimeError("Live frame numbers did not advance")
-        frame = current
+        previous = current
         rows.append(reply)
         print(reply)
-    after = check(port, "S", "5a5a5a5a")
-    if after <= max(before, frame):
-        raise RuntimeError("OEM counter did not advance past the capture")
+    after = check(port, "S", signature)
+    if after <= max(before, previous):
+        raise RuntimeError("Counter did not advance past the capture")
     return rows
+
+
+def live_scan(port, position):
+    return snapshots(port, "F" if position == "first" else "L", "L")
+
+
+def compare_registers(port):
+    initial = snapshots(port, "I", "I")
+    live = snapshots(port, "G", "G")
+    post = snapshots(port, "T", "P")
+    addresses = ("FF050048", "FF050004", "FF050040", "FF080008", "FF080054", "FF08007C", "FF080080")
+    print("Register  Before OEM -> Live -> After restart (hexadecimal)")
+    for field, address in enumerate(addresses, start=2):
+        values = [", ".join(dict.fromkeys(row.split()[field] for row in rows))
+                  for rows in (initial, live, post)]
+        print(address, " -> ".join(values), sep="  ")
+    return initial + live + post
 
 
 def handoff(port, log):
@@ -129,10 +151,11 @@ def run():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--seconds", type=int, default=90, help="duration of an OEM scan capture")
     mode.add_argument("--live", choices=["first", "last"], help="sample the scan engine during OEM processing")
+    mode.add_argument("--registers", action="store_true", help="compare live and restarted scan registers")
     mode.add_argument("--handoff", action="store_true", help="replace OEM processing with the SPARC monitor")
     args = parser.parse_args()
-    if (args.handoff or args.live) and not args.log:
-        parser.error("--handoff and --live require an output log")
+    if (args.handoff or args.live or args.registers) and not args.log:
+        parser.error("--handoff, --live and --registers require an output log")
     if args.seconds < 6:
         parser.error("allow at least six seconds")
     import serial
@@ -150,8 +173,8 @@ def run():
                 raise RuntimeError("No A4 response")
             print("   ID       B0       B4       B8       BC       RAM[0]")
             check(port, "C", "47534c31")
-            if args.live:
-                rows = live_scan(port, args.live)
+            if args.live or args.registers:
+                rows = compare_registers(port) if args.registers else live_scan(port, args.live)
                 with args.log.open("x") as log:
                     print(*rows, sep="\n", file=log)
             elif args.log:

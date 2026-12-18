@@ -80,4 +80,27 @@ Sampling every fourth frame can hide the entire index cycle.
 These observations cover two words during startup and do not establish when a full buffer is safe to read.
 
 The OEM program still configures and drives the sensor.
-Next, compare scan configuration registers during acquisition and after the restart in experiment 3.
+
+## 5. Which scan settings change after restart?
+
+Two runs produced [identical logs](examples/registers.txt).
+Each used the same [sampler](firmware/registers.s) for 16 readings in each phase.
+The baseline follows the counter test and the bridge reset sequence, so it describes this setup only.
+The bridge kept GPIO3 high between the live and post-restart phases.
+
+| Register (hex) | Before OEM upload (`I`) | OEM frames 41–56 (`G`) | After software restart (`P`) |
+|---|---|---|---|
+| `FF050048` (halfword) | `0` | `2 → 3 → 0 → 1` four times | `0` |
+| `FF050004` | `00090006` | `00090005` | `00090006` |
+| `FF050040` | `00000060` | `0000004B` | `00000060` |
+| `FF080008` | `00012345` | `00012345` | `00012345` |
+| `FF080054` | `00001114` | `00000114` | `00001114` |
+| `FF08007C` | `FFC00000` | `00000000` | `FFC00000` |
+| `FF080080` | `00000006` | `00000006` | `00000006` |
+
+All seven readings matched the baseline after restart.
+Four configuration words differed during scanning.
+Two live fields fit [a layout of 15 rows of five words](REVERSE_ENGINEERING.md#scan-registers), enough for the 150 halfwords before the padding.
+The two unchanged readings cannot tell us whether those registers retained their settings or reset to the same values.
+
+Next, test whether an independent program can set and read back the scan dimensions and buffer addresses without issuing a scan trigger.

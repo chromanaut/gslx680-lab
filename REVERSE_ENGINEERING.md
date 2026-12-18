@@ -111,17 +111,36 @@ The individual fields and the trigger for a new scan remain unknown.
 
 ## How the live probe works
 
-For `--live` only, [the builder](images.py) prepares two additional page writes for the halted core.
+For `--live` and the live phase of `--registers`, [the builder](images.py) prepares two additional page writes for the halted core.
 The first replaces the dispatch table page, placing a call to `4D80` before or after the original 24 calls in their original order.
 The zero terminator moves to `0F68`.
 The unused word at `0F6C` holds the additive inverse of the new address so the self-check sum stays unchanged.
-The second write places [our routine](firmware/live.s) just beyond the identification block, outside the checksum range.
+The second write places the selected sampler just beyond the identification block, outside the checksum range.
 
-The routine saves 16 records of 32 bytes each in `4E00–4FFF`.
+The [`--live` routine](firmware/live.s) saves 16 records of 32 bytes each in `4E00–4FFF`.
 It reads the frame count at `0500`, the index, all four slots and one word from each buffer.
 It updates the byte count at `4DFC` after each record and stops recording at 512 bytes.
 The bridge waits for that count before reading over I²C.
 We tested this use of RAM on one A4 Lite with the V1.1.7 table.
+
+## Scan registers
+
+**Measured.** The [register sampler](firmware/registers.s) uses the same capture area and record size as the live probe.
+It reads seven registers at the widths used by the OEM code and writes only to RAM.
+For the baseline and restart phases, [our page-zero program](firmware/restart.s) clears the byte count and calls that sampler every 65,536 heartbeat ticks.
+It uses `0500` for the heartbeat and publishes `47534C33` at B0.
+The bridge reads all live samples before replacing page zero and reusing the sampler at `4D80`.
+[The comparison](FINDINGS.md#5-which-scan-settings-change-after-restart) covers the full software restart sequence, so we cannot attribute a change to a specific step.
+
+**Inferred.** Startup at `1A18` halves the value at `047C` (decimal 10) and puts the result in the low five bits of `FF050004`.
+It multiplies that result by the value at `02F8` (decimal 15) for the low eleven bits of `FF050040`.
+The observed values of 5 and 75 fit a row length and total length in 32-bit words.
+That leaves five words of padding in each 320-byte buffer.
+
+Startup also masks `FF080054` to nine bits.
+For the observed result `114`, the code following the branch at `1B0C` writes back the masked value and sets `FF080080` to 6.
+At `1B48` the code clears the upper ten bits of `FF08007C`.
+These operations account for the measured bit changes, though the function of those fields remains unknown.
 
 ## Sources
 
