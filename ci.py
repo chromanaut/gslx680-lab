@@ -119,6 +119,12 @@ def check_eviction(out):
 def check_independent(out):
     for name, pages in images.INDEPENDENT_PAGES.items():
         check_program(out, name, (out / f"{name}.bin").read_bytes(), pages)
+    # Match the two pulse programs outside the three-instruction signaling decision.
+    periodic = (out / "irq_periodic.text").read_bytes()
+    touch = (out / "irq_touch.text").read_bytes()
+    changed = [i for i in range(0, len(touch), 4) if periodic[i:i+4] != touch[i:i+4]]
+    if len(periodic) != len(touch) or len(changed) != 3 or changed[-1] - changed[0] != 8:
+        raise SystemExit("Expected only the three IRQ decision instructions to differ")
     # Each control replaces just the listed stores with nops, preserving both loops.
     for active, control, stores in (
         ("independent", "independent_idle", ["cc210000"]),        # FF080000

@@ -161,5 +161,27 @@ publish:
     st %l1, [%g1]
     add %g7, 2, %o0              ! 47534c37
     st %o0, [%g1 + 48]
+.ifdef IRQ
+    st %l1, [%g1 + 52]
+.ifdef PERIODIC
+    andcc %l1, 7, %g0
+    bne wait_index
+    nop
+.else
+    orcc %l0, %o7, %g0           ! include one release after a contact
+    be wait_index
+    mov %l0, %o7
+.endif
+    mov 1, %o0
+    st %o0, [%i7 + 0x20]
+    mov 3508, %o0                ! about 1 ms on the Lite
+pulse:
+    subcc %o0, 1, %o0
+    bne pulse
+    nop
+    ba wait_index
+    st %g0, [%i7 + 0x20]
+.else
     ba wait_index
     st %l1, [%g1 + 52]
+.endif

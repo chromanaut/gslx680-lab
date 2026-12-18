@@ -487,6 +487,31 @@ A gap counts as missed scan numbers. A repeated scan must carry the same report.
 The time fraction sums all poll durations over the span from the first poll start to the last completion.
 It measures elapsed time inside the polling code, including waits. CPU utilization and physical touch latency remain unmeasured.
 
+## Touch interrupt on GPIO9
+
+**Inferred from V1.1.7.** The controller dispatch table at `0F5C` and `0F60` puts `4BCC` after the report writer at `4A4C`.
+The call at `4C6C` reaches `22A4`, which writes `FF000020`, waits and writes it again.
+On the Lite, our own stores of 1 then 0 to this address produced a high pulse on GPIO9.
+
+The A4 Lite reader sets up both edges. Its ISR at `40378344` notifies the touch task.
+At `42019FB6` the task waits indefinitely while idle and uses a one-tick timeout while active.
+It reads eight bytes from register `80`. This describes the original reader code. All four runs here use our RAM bridge.
+
+**Independent programs.** [Periodic](firmware/irq_periodic.s) and [touch](firmware/irq_touch.s) each occupy 968 bytes.
+They differ only in the three instructions that decide whether to signal after [publishing the report](firmware/coordinates.inc).
+Both start low and hold the line high for a 3,508-iteration loop.
+The touch program tests the current and previous report together so that one clear scan follows a contact.
+
+**Capture format.** The first line names the mode. Each `^` line records read start and end, pin level before reading,
+attempt count, two hexadecimal report words and zero or more `time:level` edges.
+Times are microseconds on the reader clock. The GPIO9 ISR queues both edges, including those during I²C reads.
+Each request waits up to 100 ms for an edge, reads the report and drains queued edges into the record.
+Queue overflow fails the run. An attempt count of zero means none of four read pairs agreed.
+
+[Replay](irq.py) measures high time between adjacent rising and falling events, even across records.
+It associates reports only with stable reads whose batch contains a single rise at or before read start.
+A delayed read can see a newer report. The ISR timestamps include interrupt latency.
+
 ## Sources
 
 - Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.

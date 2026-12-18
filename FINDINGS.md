@@ -450,3 +450,30 @@ Of 20,110 polls, 16,866 repeated a scan and 1,199 needed a second pair of reads.
 Polls took 2.166 ms at the median and 4.331 ms at the 95th percentile.
 Continuous polling occupied 77.0% of the measured time.
 The compact run checks delivery and report consistency. It omits the independent coordinate calculation check from experiment 20.
+
+## 22. Can the controller signal a new report?
+
+**Yes. Our independent program pulsed GPIO9 after publishing each contact and once on release.**
+The reader saw no edges in the [eight-second control](examples/irq-control.log.gz) with the original coordinate program.
+With [periodic signaling](examples/irq-periodic.log.gz) it received 55 pulses on scans 88 through 520, exactly eight scans apart.
+This isolates the [output register](REVERSE_ENGINEERING.md#touch-interrupt-on-gpio9) from touch detection.
+
+We repeated a center hold, left-to-right swipe and bottom-center bezel hold in separate 60-second runs on one A4 Lite.
+Each rising edge had a matching fall and a stable report.
+
+| Touch program | Center | Swipe | Bezel | Clear after each gesture | Median high time |
+|---|---:|---:|---:|---:|---:|
+| [OEM V1.1.7](examples/irq-oem.log.gz) | 150 | 209 | 170 | 5 | 1,018 µs |
+| [Independent](examples/irq-touch.log.gz) | 116 | 179 | 142 | 1 | 1,018 µs |
+
+Counts are pulses. Gesture durations varied. The OEM header indicated two contacts on 37 bezel reports.
+We classified only the first point and ignored stale coordinates when the count was zero.
+All 440 independent pulses had consecutive scan numbers within each gesture through release.
+The swipe went from 32 to 608 across. Neither run produced a contact on the idle timeout reads.
+
+The median delay from rising edge to read start was 7 µs in both runs.
+On independent scan 2,131, the reader started reading 11.558 ms after the rise, after the pulse ended.
+Queuing the edge preserved the notification even though the pin was low.
+
+The independent run spent 3.5% of elapsed time in reads, including reads after the 100 ms timeout and excluding the wait itself, compared with 77.0% during continuous polling in experiment 21.
+These runs include different amounts of idle time. We have yet to test sleep wakeup, power consumption or recovery from a missed release.
