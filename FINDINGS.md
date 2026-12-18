@@ -1,4 +1,4 @@
-# A4 Lite measurements · 2026-12-17 to 2026-12-18
+# A4 Lite and A4 measurements · 2026-12-17 to 2026-12-18
 
 ## 1. Independent execution
 
@@ -741,3 +741,34 @@ what happens when replay uses the full controller's recorded decision instead.
 
 Five scans is the better candidate for the next test. These center taps on one Lite leave short-lived
 disturbances, other panel locations and the overnight baseline check open.
+
+## 33. Does Home use the same channel on the A4 and Lite?
+
+**Yes. Only channel 140 reached the threshold during the isolated bottom-center holds on both readers.**
+The A4 has a Home marking and the Lite has none. The measurements support using the same sensor
+mapping on these two units. They cannot tell us whether the physical digitizers are identical.
+
+We ran the [fixed-baseline diagnostic](REVERSE_ENGINEERING.md#fixed-baseline-diagnostic) on one
+USB-powered non-Lite A4. The [idle run](examples/a4-bezel-idle.log.gz) gave 640 clear scans.
+The screen peaked at 22 and the bezel at 17, below the threshold of 180.
+
+| Isolated hold | Scans | Bezel peak | Highest screen signal |
+| --- | ---: | ---: | ---: |
+| [A4](examples/a4-bezel-touch.log.gz) | 811–982 | 753 | 117 |
+| [Lite, experiment 25](examples/drift-touch.log.gz) | 708–810 | 926 | 118 |
+
+In the A4 run the three short Home taps gave 13, 13 and 10 bezel reports. The three taps on the
+bottom screen row gave 22, 20 and 20 screen reports. None of these six taps crossed the other
+region's threshold. A single slide crossed both thresholds for 11 scans going down to Home and
+four coming back up. Each slide switched the reported region once without an intervening clear scan.
+
+### What happened when we held Home and touched the center?
+
+Channel 140 stayed above threshold for all 673 scans from 2,799 through 3,471. During scans
+3,082–3,340 the strongest screen channel was always 72 near the center. Both signals reached
+threshold for those 259 consecutive scans. The current single-point decision switched between
+screen and bezel **68 times** during the hold, with 157 bezel and 102 screen reports in the overlap.
+
+This gives us a test for reporting Home independently of the screen. A reader acting on each change
+of winner could create spurious presses. A transition at the bottom row also needs to be distinguished
+from a separate finger at the center. Detecting two fingers on the glass remains untested.

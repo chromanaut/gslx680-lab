@@ -27,6 +27,12 @@ class Frame:
     mask: int
 
     @property
+    def kind(self):
+        if self.point is None:
+            return "clear"
+        return "bezel" if self.point == "bezel" else "screen"
+
+    @property
     def bank(self):
         return 0 if self.index & 1 else 1
 
@@ -150,7 +156,36 @@ class Run:
         return "\n".join(lines)
 
 
-def replay(path, first=1, last=None, around=None):
+class Contact:
+    """One uninterrupted run of non-clear scans, including changes of region."""
+
+    def __init__(self, first):
+        self.first = self.last = self.strongest = first
+        self.bezel_peak = first.bezel
+        self.switches = self.screen = self.overlap = 0
+        self.add(first)
+
+    def add(self, frame):
+        self.switches += frame.kind != self.last.kind
+        self.last = frame
+        self.screen += frame.kind == "screen"
+        if frame.peak > self.strongest.peak:
+            self.strongest = frame
+        self.bezel_peak = max(self.bezel_peak, frame.bezel)
+        self.overlap += frame.peak >= THRESHOLD and frame.bezel >= THRESHOLD
+
+    def summary(self):
+        switches = "switch" if self.switches == 1 else "switches"
+        count = self.last.scan - self.first.scan + 1
+        peak = self.strongest
+        location = f" on {peak.channel}" if peak.peak else ""
+        return (f"{self.first.scan}–{self.last.scan}  {self.first.kind} to {self.last.kind}, "
+                f"{self.switches} {switches}, {self.screen} screen, {count - self.screen} bezel, "
+                f"overlap {self.overlap}, screen peak {peak.peak}{location}, bezel peak {self.bezel_peak}")
+
+
+def replay(path, first=1, last=None, around=None, contacts=False):
+    contact = None
     opener = gzip.open if path.suffix == ".gz" else open
     with opener(path, "rt", encoding="ascii") as log:
         header = re.fullmatch(r"drift (\d+)", log.readline().strip())
@@ -167,10 +202,22 @@ def replay(path, first=1, last=None, around=None):
                     raise ValueError("requested scan outside selected blocks")
                 if log.read(1):
                     raise ValueError("unexpected data after final heartbeat")
+                if contact:
+                    print(contact.summary())
                 return run
             if line.startswith("error "):
                 raise ValueError(line.strip())
             frames = run.add(line.strip())
+            if contacts and frames:
+                for f in frames:
+                    if f.point is None:
+                        if contact:
+                            print(contact.summary())
+                            contact = None
+                    elif contact is None:
+                        contact = Contact(f)
+                    else:
+                        contact.add(f)
             if around is not None and frames:
                 for f in frames:
                     if abs(f.scan - around) <= 4:
@@ -184,9 +231,10 @@ if __name__ == "__main__":
     parser.add_argument("path", type=Path)
     parser.add_argument("--blocks", type=int, nargs=2, metavar=("FIRST", "LAST"), help="inclusive, starting at 1")
     parser.add_argument("--around", type=int, metavar="SCAN", help="show nine scans around a crossing")
+    parser.add_argument("--contacts", action="store_true", help="summarize each run of non-clear scans")
     parser.add_argument("--channels", action="store_true", help="include each channel in both buffers")
     args = parser.parse_args()
-    run = replay(args.path, *(args.blocks or ()), around=args.around)
+    run = replay(args.path, *(args.blocks or ()), around=args.around, contacts=args.contacts)
     print(run.summary())
     if args.channels:
         print("buffer,channel,peak,samples_at_threshold_or_higher,crossings")

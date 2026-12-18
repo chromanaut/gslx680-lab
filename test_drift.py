@@ -103,6 +103,36 @@ class DriftTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "outside"):
                 drift.replay(path, 2, 2, around=127)
 
+    def test_contact_runs(self):
+        # Stay on screen across a block boundary, slide to the bezel, lift and tap again.
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "slide.log"
+            lines = ["drift 86", block(128, {127: {0: 200}, 128: {1: 500, 140: 180}}),
+                     block(192, {129: {3: 210}, 130: {3: 350, 140: 350}, 131: {140: 600},
+                                 133: {140: 200}, 192: {2: 180}}), "end 220"]
+            path.write_text("\n".join(lines))
+            with redirect_stdout(StringIO()) as out:
+                drift.replay(path, contacts=True)
+            rows = out.getvalue().splitlines()
+            self.assertEqual(len(rows), 3)
+            self.assertIn("127–131  screen to bezel, 1 switch, 3 screen, 2 bezel, overlap 2", rows[0])
+            self.assertIn("screen peak 500 on 1, bezel peak 600", rows[0])
+            self.assertIn("133–133  bezel to bezel", rows[1])
+            self.assertIn("192–192  screen to screen", rows[2])
+
+    def test_a4_bezel(self):
+        idle = drift.replay(EXAMPLES / "a4-bezel-idle.log.gz")
+        self.assertEqual((idle.blocks, idle.screen, idle.bezel), (10, 0, 0))
+        with redirect_stdout(StringIO()) as out:
+            run = drift.replay(EXAMPLES / "a4-bezel-touch.log.gz", contacts=True)
+        self.assertEqual((run.blocks, run.screen, run.bezel), (56, 390, 859))
+        rows = out.getvalue().splitlines()
+        self.assertEqual(len(rows), 10)
+        self.assertIn("811–982  bezel to bezel, 0 switches, 0 screen, 172 bezel, overlap 0", rows[3])
+        self.assertIn("1908–2059  screen to bezel, 1 switch, 118 screen, 34 bezel, overlap 11", rows[7])
+        self.assertIn("2362–2515  bezel to screen, 1 switch, 108 screen, 46 bezel, overlap 4", rows[8])
+        self.assertIn("2799–3471  bezel to bezel, 68 switches, 102 screen, 571 bezel, overlap 259", rows[9])
+
     def test_idle_recording(self):
         run = drift.replay(EXAMPLES / "drift-idle.log.gz")
         self.assertEqual((run.blocks, run.span), (52, 60_874_000))
