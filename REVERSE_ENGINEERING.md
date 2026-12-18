@@ -529,6 +529,28 @@ An idle line ends with the time the wait expired. A read line gives the rising e
 followed by the [compact record](#compact-report-timing). A queued edge can predate the USB request.
 Startup and final checks of the controller signature and heartbeat fall outside the recording.
 
+## Light sleep and GPIO9
+
+The [bridge](bridge/main/probe.c) keeps GPIO4 (board power) and GPIO3 (touch reset) high while the ESP32-S3 sleeps.
+It enables high-level wake on GPIO9 and a backup timer. It runs no edge ISR during this test.
+The touch controller continues running its existing program.
+
+To identify the first scheduled pulse, the bridge reads `B4` until the scan number modulo eight is two for [periodic](firmware/irq_periodic.s)
+or modulo 32 is six for [synthetic contact](firmware/irq_missing.s).
+The next pulse is six or 26 scans later respectively. For synthetic contact the report must also contain (320, 448).
+Four scans carry that point, so the coordinates alone cannot identify the first scan.
+
+USB Serial/JTAG loses its clock in light sleep. The `%` command acknowledges startup, disconnects the USB pads for the batch
+and saves the results in RAM. The [runner](run.py) waits out the batch before reopening the registered device.
+In two early control runs the serial port was already listed during sleep, but commands sent then got no reply.
+ESP-IDF 6.1 omits cache suspend and resume functions from pure RAM builds on this target.
+The [build](bridge/main/CMakeLists.txt) compiles the SDK sources that provide those functions.
+
+Each `$` reply records wake cause, GPIO9 level on return, pre-sleep scan in hex, elapsed microseconds in
+`esp_light_sleep_start` and a [compact report](#compact-report-timing).
+Here the read interval starts on return from sleep and includes the pin and wake cause checks.
+[Replay](wake.py) distinguishes GPIO alone (`G`), timer alone (`T`), rejected sleep (`R`) and other or combined causes (`?`).
+
 ## Sources
 
 - Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.
