@@ -12,6 +12,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/queue.h"
 #include "images.h"
 
 static i2c_master_bus_handle_t bus;
@@ -207,6 +208,58 @@ static bool is_word_map(char tag) {
          (tag >= SWEEP_FIRST && tag <= SWEEP_LAST);
 }
 
+// GPIO9 stays an input. Timestamp both edges even while the task is reading I2C.
+typedef struct {
+  int64_t time;
+  int level;
+} edge_t;
+
+static QueueHandle_t edges;
+static volatile bool overflow;
+
+static void on_edge(void* arg) {
+  edge_t edge = {esp_timer_get_time(), gpio_get_level(9)};
+  BaseType_t wake = pdFALSE;
+  if (xQueueSendFromISR(edges, &edge, &wake) != pdTRUE) overflow = true;
+  if (wake) portYIELD_FROM_ISR();
+}
+
+static bool irq_sample(void) {
+  if (!edges) {
+    edges = xQueueCreate(64, sizeof(edge_t));
+    if (!edges || gpio_install_isr_service(0) != ESP_OK ||
+        gpio_set_intr_type(9, GPIO_INTR_ANYEDGE) != ESP_OK ||
+        gpio_isr_handler_add(9, on_edge, NULL) != ESP_OK) return false;
+  }
+  // The timeout also samples the silent control. Do no I2C work in the ISR.
+  edge_t batch[32];
+  unsigned n = xQueueReceive(edges, batch, pdMS_TO_TICKS(100)) == pdTRUE;
+  int level = gpio_get_level(9);
+  int64_t start = esp_timer_get_time();
+  uint32_t live[2], check[2];
+  unsigned attempts = 0;
+  for (unsigned i = 1; i <= 4; ++i) {
+    if (!read_reg(0x80, live, sizeof live) || !read_reg(0x80, check, sizeof check)) return false;
+    if (!memcmp(live, check, sizeof live)) {
+      attempts = i;
+      break;
+    }
+  }
+  int64_t end = esp_timer_get_time();
+  while (n < 32 && xQueueReceive(edges, &batch[n], 0) == pdTRUE) ++n;
+  if (overflow) {
+    strcpy(error, "ERROR GPIO9 queue overflow");
+    return false;
+  }
+  char line[100 + 32 * 24];
+  int pos = snprintf(line, sizeof line, "^ %" PRId64 " %" PRId64 " %d %u %08lx %08lx",
+                     start, end, level, attempts, live[0], live[1]);
+  for (unsigned i = 0; i < n; ++i)
+    pos += snprintf(line + pos, sizeof line - pos, " %" PRId64 ":%d", batch[i].time, batch[i].level);
+  send_line(line);
+  return true;
+}
+
 // Both modes require two matching reads of the published scan and position.
 static bool coordinates(bool compact) {
   uint32_t live[2], check[2], record[74], sequence, signature;
@@ -367,6 +420,7 @@ void app_main(void) {
   for (;;) {
     char cmd;
     if (usb_serial_jtag_read_bytes(&cmd, 1, pdMS_TO_TICKS(120000)) != 1 || cmd == 'Q') {
+      if (edges) gpio_intr_disable(9);
       if (ready) gpio_set_level(3, 0);
       send_line("STOP");
       usb_serial_jtag_wait_tx_done(pdMS_TO_TICKS(200));
@@ -397,6 +451,8 @@ void app_main(void) {
       case '~':
       case '@':
       case '9':
+      case '[':
+      case ']':
       case '>':
       case '!':
       case 'U': {
@@ -406,9 +462,12 @@ void app_main(void) {
         row = 16;
         tag = 0;
         if (!halt()) break;
-        if (cmd == '>') {
+        if (cmd == '>' || cmd == '[' || cmd == ']') {
           // Two warm-up scans, then 32 baseline samples from each buffer.
-          ok = upload(independent_coordinates, sizeof independent_coordinates) && set(0xe0, 0, 1400);
+          _Static_assert(sizeof independent_coordinates == sizeof irq_periodic &&
+                         sizeof independent_coordinates == sizeof irq_touch, "IRQ page count differs");
+          const uint8_t* image = cmd == '[' ? irq_periodic : cmd == ']' ? irq_touch : independent_coordinates;
+          ok = upload(image, sizeof independent_coordinates) && set(0xe0, 0, 1400);
         } else if (cmd == '!') {
           // The signature follows three scan intervals (about 56 ms on the Lite).
           ok = upload(independent_touch, sizeof independent_touch) && set(0xe0, 0, 100);
@@ -420,7 +479,7 @@ void app_main(void) {
         }
         ok = ok && status();
         if (ok) {
-          if (cmd != '!' && cmd != '>') row = 0;
+          if (cmd == 'U' || is_word_map(cmd)) row = 0;
           tag = cmd;
         }
         break;
@@ -478,6 +537,9 @@ void app_main(void) {
         send_line("ERROR rebuild with a local OEM backup to capture");
         continue;
 #endif
+        break;
+      case '^':
+        ok = (scanning || tag == '>' || tag == '[' || tag == ']') && irq_sample();
         break;
       case '<':
         ok = tag == '>' && coordinates(true);

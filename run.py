@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 
+import irq
 from compact import parse_poll, summarize
 from images import LINE_READS, PERIOD_READS
 from reports import decode
@@ -97,6 +98,28 @@ def capture_coordinates(port, log, seconds):
     if check(port, "S", "47534c37") <= last:
         raise RuntimeError("Controller stopped after coordinate capture")
     print(f"Verified {count} coordinate reports in {log.name}")
+
+
+def capture_irq(port, log, mode, seconds):
+    print("Keep the panel clear during startup.", flush=True)
+    signature = "5a5a5a5a" if mode == "oem" else "47534c37"
+    last = check(port, irq.COMMANDS[mode], signature)
+    print(mode, file=log)
+    start = time.monotonic()
+    cued = False
+    while time.monotonic() - start < seconds:
+        reply = command(port, "^")
+        sample = irq.parse(reply)
+        if mode != "oem" and sample.attempts:
+            if sample.header < last:
+                raise RuntimeError("Stale IRQ report")
+            last = sample.header
+        print(reply, file=log, flush=True)
+        if not cued and mode in ("oem", "touch") and time.monotonic() - start >= 2:
+            print("Touch now. Hold, swipe, then try the bottom bezel.", flush=True)
+            cued = True
+    if check(port, "S", signature) <= last:
+        raise RuntimeError("Controller stopped during IRQ capture")
 
 
 def capture_compact(port, log, seconds):
@@ -435,7 +458,8 @@ def run():
     parser.add_argument("log", type=Path, nargs="?", help="omit for the independent counter only")
     parser.add_argument("--devices", type=Path, default=Path.home() / ".config/gslx680-lab/devices")
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--seconds", type=int, default=90, help="duration of an OEM scan capture")
+    parser.add_argument("--seconds", type=int, help="duration of an OEM or IRQ capture (default 90)")
+    mode.add_argument("--irq", choices=irq.COMMANDS, help="record GPIO9 edges alongside eight-byte reports")
     mode.add_argument("--compact", type=int, metavar="SECONDS", help="time the eight-byte coordinate report")
     mode.add_argument("--coordinates", type=int, metavar="SECONDS", help="verify on-controller coordinates")
     mode.add_argument("--touch", type=int, metavar="SECONDS", help="record independent scans without an OEM backup")
@@ -462,6 +486,11 @@ def run():
                   or args.freshness or args.word_map or args.counter_read or args.line_sweep or args.period_sweep
                   or args.eviction or args.independent)
     streaming = any(n is not None for n in (args.touch, args.coordinates, args.compact))
+    if args.seconds is not None and (diagnostic or args.handoff or streaming):
+        parser.error("--seconds only applies to OEM scans and --irq")
+    if args.seconds is None:
+        args.seconds = 90
+    streaming = streaming or args.irq is not None
     if (diagnostic or args.handoff or streaming) and not args.log:
         parser.error("this experiment requires an output log")
     if any(n is not None and n < 6 for n in (args.seconds, args.touch, args.coordinates, args.compact)):
@@ -481,7 +510,11 @@ def run():
                 raise RuntimeError("No A4 response")
             print("   ID       B0       B4       B8       BC       RAM[0]")
             check(port, "C", "47534c31")
-            if args.compact is not None:
+            if args.irq:
+                with args.log.open("x") as log:
+                    capture_irq(port, log, args.irq, args.seconds)
+                print(irq.summarize(*irq.load(args.log)))
+            elif args.compact is not None:
                 with args.log.open("x") as log:
                     capture_compact(port, log, args.compact)
             elif args.coordinates is not None:

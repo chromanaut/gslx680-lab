@@ -70,6 +70,11 @@ fill:
 .else
     st %g6, [%g4]                ! release scan control, interrupts still masked
 .endif
+.ifdef IRQ
+    sethi %hi(0xff000000), %i7
+    st %g0, [%i7 + 0x20]         ! idle low
+    mov 0, %o7                   ! previous report
+.endif
 wait_index:
     sethi %hi(65536), %l2
 poll:
