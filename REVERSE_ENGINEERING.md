@@ -579,6 +579,36 @@ between peaks, masks and reports. A crossing starts when a channel reaches 180 a
 The first sample in a selected interval counts if already above threshold. The index alone cannot reveal a whole missed
 cycle of four changes. The reader timestamps apply to block observations. Individual scans carry no timestamp.
 
+## Timing controller startup
+
+Each `*` request runs one trial in the [RAM bridge](bridge/main/probe.c) with the same 100 kHz bus and reset sequence.
+The four probes include [the touch IRQ program](firmware/irq_touch.s). Each adds two timing markers and fits in eight pages.
+Only the two scan limits, rounding constant and divisor shift differ between the four images.
+With N samples per buffer, [the estimator](firmware/coordinates.inc) uses `(sum + N/2) >> log2(N)`.
+The normal build still uses N = 32.
+
+The reply starts with `*` and N, then seven elapsed times in microseconds from asserting GPIO3 low.
+
+| Timestamp | Event on the ESP32-S3 |
+|---|---|
+| Reset | Finished the reset pulse and settling delay |
+| Setup | Finished the register and halt sequence |
+| Upload | Wrote the last of eight pages |
+| Warm-up | First saw B0 = `47534C35` after two scan index changes |
+| Baseline | First saw B0 = `47534C39` after 2N samples |
+| Ready | Two matching reads of the first nonzero scan number and its point |
+| Follow-up | Two matching reads of a different scan number and its point |
+
+The last four fields give the two scan numbers in decimal, each followed by its point in hex.
+After each pair the bridge checks B0 = `47534C37` and B4 against the scan number.
+The controller clears the stale report header at the warm-up marker.
+Polling includes the time to observe each change over I²C. The markers bound the phases to that precision.
+
+[Replay](boot.py) requires all 120 trials in order and increasing timestamps within each trial.
+A clean trial needs scans 2N + 1 and 2N + 2, both clear. Only clean trials contribute to the timing statistics.
+The total ends at Ready. The follow-up tests continuity. The 95th percentile uses nearest rank, the 29th of 30 sorted values.
+Timing excludes USB loading, the counter test and host delays between trials.
+
 ## Sources
 
 - Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.

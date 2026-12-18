@@ -540,3 +540,28 @@ The screen peaked at 776 and the bezel at 926. Both buffers recorded one crossin
 
 Only the short recordings measured individual channels. We still need an overnight run with touches before and after
 to check whether this fixed baseline also preserves sensitivity over time.
+
+## 26. How long does controller startup take?
+
+**The current 32-sample baseline takes about 1.19 seconds to collect. Uploading the eight pages takes 99 ms.**
+Both the [first run](examples/boot-first.log.gz) and the [repeat](examples/boot.log.gz) gave 30 clean starts
+per setting. We repeated the comparison after adding experiment 25 to the bridge. The four controller images
+were byte-identical between runs.
+
+The table shows milliseconds from the [repeat at 100 kHz](REVERSE_ENGINEERING.md#timing-controller-startup).
+Each pair is the median and 95th percentile. The total ends when two reads agree on the first usable report.
+
+| Samples per buffer | First scan | Baseline (ms) | Total (ms) |
+|---:|---:|---:|---:|
+| 32 | 65 | 1,193.9 / 1,193.9 | 1,648.9 / 1,649.1 |
+| 16 | 33 | 597.3 / 597.3 | 1,052.1 / 1,052.4 |
+| 8 | 17 | 298.7 / 298.7 | 753.2 / 753.7 |
+| 4 | 9 | 149.7 / 149.7 | 604.7 / 604.8 |
+
+The remaining time included about 72 ms for reset and settling, 243 ms for setup, 21 ms for scan startup
+and 21 ms from the baseline marker to the first stable report. These include the bridge's reset and setup delays
+and the cost of observing the markers. USB loading and the runner's waits fall outside the measurement.
+
+The reader stayed powered over USB while GPIO3 reset the controller. We checked the first two reports with
+the panel untouched. Keep 32 samples as the default until we test a finger already down at startup and repeat
+the drift and sensitivity checks with a shorter baseline.

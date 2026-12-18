@@ -100,11 +100,12 @@ static bool upload_and_restart(const uint8_t* image, size_t n) {
   return upload(image, n) && set(0xe0, 0, 10) && halt() && set(0xe0, 0, 50);
 }
 
-static bool prepare(void) {
+static bool prepare_timed(int64_t* reset) {
   if (gpio_set_level(3, 0) != ESP_OK) return false;
   wait_ms(20);
   if (gpio_set_level(3, 1) != ESP_OK) return false;
   wait_ms(50);
+  if (reset) *reset = esp_timer_get_time();
   uint8_t probe;
   read_reg(0xf0, &probe, 1);
   wait_ms(2);
@@ -114,6 +115,60 @@ static bool prepare(void) {
         (i == 0 && !halt()))
       return false;
   }
+  return true;
+}
+
+static bool prepare(void) { return prepare_timed(NULL); }
+
+// One GPIO3 reset per request. Time all phases on the ESP32 before sending USB data.
+static bool boot_trial(unsigned trial) {
+  static const uint8_t* const images[] = {boot32, boot16, boot8, boot4};
+  _Static_assert(sizeof boot32 == sizeof boot16 && sizeof boot32 == sizeof boot8 &&
+                 sizeof boot32 == sizeof boot4, "boot images must have the same page count");
+  unsigned index = trial % 4, samples = 32 >> index;
+  int64_t start = esp_timer_get_time(), reset;
+  if (!prepare_timed(&reset)) return false;
+  int64_t prepared = esp_timer_get_time();
+  if (!upload(images[index], sizeof boot32)) return false;
+  int64_t uploaded = esp_timer_get_time();
+  if (!set(0xe0, 0, 0)) return false;
+
+  int64_t deadline = uploaded + 2000000;
+  uint32_t state[2], live[2], confirm[2], reports[2][2];
+  int64_t observed[4];
+  for (unsigned phase = 0; phase < 4; ++phase) {
+    for (;;) {
+      if (esp_timer_get_time() >= deadline) {
+        snprintf(error, sizeof error, "ERROR boot timeout in phase %u", phase);
+        return false;
+      }
+      if (phase < 2) {
+        uint32_t marker = phase ? 0x47534c39 : 0x47534c35;
+        if (!read_reg(0xb0, state, 4)) return false;
+        if (state[0] == marker) break;
+      } else {
+        if (!read_reg(0x80, live, sizeof live)) return false;
+        if (!live[0] || (phase == 3 && live[0] == reports[0][0])) continue;
+        if (!read_reg(0x80, confirm, sizeof confirm)) return false;
+        if (!memcmp(live, confirm, sizeof live)) break;
+      }
+    }
+    observed[phase] = esp_timer_get_time();
+    if (phase >= 2) {
+      memcpy(reports[phase - 2], live, sizeof live);
+      if (!read_reg(0xb0, state, sizeof state)) return false;
+      if (state[0] != 0x47534c37 || state[1] != live[0]) {
+        strcpy(error, "ERROR boot signature or heartbeat mismatch");
+        return false;
+      }
+    }
+  }
+  char line[144];
+  snprintf(line, sizeof line, "* %u %" PRId64 " %" PRId64 " %" PRId64 " %" PRId64 " %" PRId64
+           " %" PRId64 " %" PRId64 " %lu %08lx %lu %08lx", samples, reset - start, prepared - start,
+           uploaded - start, observed[0] - start, observed[1] - start, observed[2] - start, observed[3] - start,
+           reports[0][0], reports[0][1], reports[1][0], reports[1][1]);
+  send_line(line);
   return true;
 }
 
@@ -551,7 +606,7 @@ void app_main(void) {
   usb_serial_jtag_driver_config_t cfg = {.tx_buffer_size = 2048, .rx_buffer_size = 256};
   ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&cfg));
   bool ready = board(), scanning = false;
-  unsigned row = 16;
+  unsigned row = 16, trial = 0;
   char tag = 0;
   for (;;) {
     char cmd;
@@ -572,6 +627,11 @@ void app_main(void) {
       case '?':
         send_line("A4");
         continue;
+      case '*':
+        tag = 0;
+        scanning = false;
+        ok = boot_trial(trial++);
+        break;
       case 'C':
         row = 16;
         tag = 0;
