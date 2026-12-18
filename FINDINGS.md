@@ -565,3 +565,27 @@ and the cost of observing the markers. USB loading and the runner's waits fall o
 The reader stayed powered over USB while GPIO3 reset the controller. We checked the first two reports with
 the panel untouched. Keep 32 samples as the default until we test a finger already down at startup and repeat
 the drift and sensitivity checks with a shorter baseline.
+
+## 27. What happens with a finger down at startup?
+
+**The initial hold and lift produced no reports, but the controller missed three of ten subsequent taps.**
+We used the normal 32-sample touch program with the reader on USB power. Ten [untouched resets](examples/held-idle.log.gz)
+gave no reports and a maximum change of 22 counts in the middle two rows relative to a clean start.
+
+In the [held starts](examples/held-touch.log.gz), a finger rested near the center across each controller reset.
+The largest baseline increase in each buffer ranged from 348 to 773 counts. Lifting left a negative difference
+at the touched area. On the next tap, much of the signal had already been counted as part of the baseline.
+
+| Missed tap | Scans with a center signal | Peak above untouched baseline | Peak above startup baseline |
+|---:|---:|---:|---:|
+| 2 | 315–320 | 716 | 16 |
+| 4 | 266–274 | 749 | 97 |
+| 5 | 259–267 | 712 | 164 |
+
+Each peak is the largest difference in the two recorded rows during the tap. The threshold was 180.
+The controller reported one continuous screen contact for each of the seven other taps.
+The full sensor array can trigger a report outside these two rows. We scored detection only, without testing position accuracy.
+
+The [reference measurement](REVERSE_ENGINEERING.md#held-start-reference) distinguishes missed taps from missing input samples.
+A real reader starting under a finger has no such clean reference. Before shortening startup, test whether the controller
+can recognize the lift and recover sensitivity without treating a held finger as idle.

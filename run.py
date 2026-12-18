@@ -9,6 +9,7 @@ import time
 
 import boot
 import drift
+import held
 import irq
 import reader
 import wake
@@ -58,6 +59,19 @@ def check(port, op, expected):
     if not counts[0] < counts[1] < counts[2]:
         raise RuntimeError("Counter did not advance")
     return counts[-1]
+
+
+def capture_held(port, log, mode):
+    def read(op):
+        reply = command(port, op)
+        print(reply, file=log, flush=True)
+        return reply
+
+    print("Keep the panel clear for the reference startup.", flush=True)
+    print(mode, file=log, flush=True)
+    result = held.experiment(mode, read, lambda message: print(message, flush=True))
+    print("end", file=log, flush=True)
+    print(result, flush=True)
 
 
 def capture_boot(port, log):
@@ -589,6 +603,7 @@ def run():
     mode.add_argument("--compact", type=int, metavar="SECONDS", help="time the eight-byte coordinate report")
     mode.add_argument("--coordinates", type=int, metavar="SECONDS", help="verify on-controller coordinates")
     mode.add_argument("--touch", type=int, metavar="SECONDS", help="record independent scans without an OEM backup")
+    mode.add_argument("--held-start", choices=("idle", "touch"), help="test ten starts with a clean reference")
     mode.add_argument("--boot", action="store_true", help="time 30 controller resets per baseline length")
     mode.add_argument("--independent", choices=INDEPENDENT, help="compare scan settings without OEM code")
     mode.add_argument("--eviction", choices=EVICTION,
@@ -609,7 +624,7 @@ def run():
     mode.add_argument("--registers", action="store_true", help="compare live and restarted scan registers")
     mode.add_argument("--handoff", action="store_true", help="replace OEM processing with the SPARC monitor")
     args = parser.parse_args()
-    diagnostic = (args.boot or args.setup or args.live or args.registers or args.startup or args.visibility
+    diagnostic = (args.held_start or args.boot or args.setup or args.live or args.registers or args.startup or args.visibility
                   or args.freshness or args.word_map or args.counter_read or args.line_sweep or args.period_sweep
                   or args.eviction or args.independent)
     durations = (args.touch, args.coordinates, args.compact, args.drift)
@@ -638,7 +653,10 @@ def run():
                 raise RuntimeError("No A4 response")
             print("   ID       B0       B4       B8       BC       RAM[0]")
             check(port, "C", "47534c31")
-            if args.boot:
+            if args.held_start:
+                with args.log.open("x") as log:
+                    capture_held(port, log, args.held_start)
+            elif args.boot:
                 with args.log.open("x") as log:
                     capture_boot(port, log)
             elif args.wake:
@@ -699,7 +717,7 @@ def run():
                         capture(port, log, args.seconds)
         finally:
             try:
-                if port.is_open and (args.boot or args.independent or streaming):
+                if port.is_open and (args.held_start or args.boot or args.independent or streaming):
                     command(port, "Q")  # hold the touch controller in reset before rebooting the reader
             finally:
                 if port.is_open:
