@@ -36,7 +36,7 @@ CI runs after publication, so keep backups outside the repository.
 Start with the counter test.
 It runs a tiny program on the touch controller without a firmware backup.
 You can also run [experiment 6](#6-set-and-restore-scan-registers) with the same build.
-Experiments 2–5, 7 and 8 need a local backup of the original A4 or A4 Lite firmware (V1.1.7).
+Experiments 2–5 and 7–9 need a local backup of the original A4 or A4 Lite firmware (V1.1.7).
 
 > **Keep USB connected and skip the flash commands printed by ESP-IDF.**
 > `run.py` pauses normal operation, runs the experiment in RAM and resets the reader when it finishes.
@@ -257,3 +257,23 @@ Both immediately repeat the count with interrupts still masked.
 Compare the **Before** and **After** lines in each run.
 Check that the scan index and change count stayed the same and the frame counter stayed at zero.
 [On our Lite](FINDINGS.md#8-what-does-the-asi-2-write-change), only the second run reached 75 words in each buffer during that comparison.
+
+### 9. Check whether the buffers keep updating
+
+Use the build from experiment 8 or rebuild with your local backup.
+Leave the reader still and the screen clear to reduce variation between runs.
+
+```sh
+python run.py a4lite captures/once.txt --freshness once
+python run.py a4lite captures/each.txt --freshness each
+```
+
+Both runs write through ASI 2 before the first recorded read.
+Only the second repeats the write before every subsequent read.
+Look for **Changes in 15 transitions** at the end of each run.
+The first column counts changes in the buffer selected by the new scan index.
+The second counts changes in the other buffer.
+
+[On our Lite](FINDINGS.md#9-is-one-asi-2-write-enough), the first word stayed fixed in both buffers with `once`.
+With `each`, the selected buffer’s first word and sum changed at every step.
+Individual sample values can vary between runs.

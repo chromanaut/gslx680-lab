@@ -157,4 +157,28 @@ The two logs agreed on every index and frame counter reading.
 The OEM code still initialized the panel.
 
 These counts cannot show whether the CPU sees fresh samples on later scans.
-Next, compare sample values across successive buffer updates with a single ASI 2 write and with one write per scan.
+
+## 9. Is one ASI 2 write enough?
+
+**A single write left both first words unchanged as the index advanced.**
+With a write before each read, the selected buffer’s first word and sum changed on all 15 transitions.
+The OEM program configured the panel, but its frame counter stayed at zero throughout each capture.
+
+Each run recorded 16 consecutive indices, starting at 3.
+A was selected on seven transitions and B on eight.
+The table counts changes relative to the preceding record.
+
+| ASI 2 write | A first word | A sum | B first word | B sum |
+|---|---:|---:|---:|---:|
+| [Once](examples/freshness-once.txt) | 0/7 | 0/7 | 0/8 | 8/8 |
+| [Before each read](examples/freshness-each.txt) | 7/7 | 7/7 | 8/8 | 8/8 |
+
+The other buffer’s first word and sum never changed at those steps.
+Three paired runs gave the same counts, including a pair in reverse order.
+The examples come from the final repeat.
+
+B’s changing sum alongside its fixed first word shows why a change somewhere in a buffer is insufficient evidence of a fresh scan.
+A sum can also stay the same when individual words change.
+[The probe](REVERSE_ENGINEERING.md#scan-freshness) cannot establish that every word was current.
+
+Next, compare individual words across updates to locate which parts of B remain visible without another ASI 2 write.

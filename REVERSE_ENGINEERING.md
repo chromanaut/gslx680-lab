@@ -200,6 +200,31 @@ The other five fields match experiment 7.
 **Hypothesis.** [The immediate change in visible words](FINDINGS.md#8-what-does-the-asi-2-write-change) is consistent with invalidating cached data.
 The experiment does not identify which bits of the store matter, the exact cache operation or whether the two buffers hold complete scans.
 
+## Scan freshness
+
+**Measured.** [Both probes](firmware/freshness.s) start scanning in the OEM startup window and leave frame interrupts masked while recording.
+They skip two index transitions, then record the next 16.
+Both issue the ASI 2 store before the first read.
+For the remaining reads [the single-write variant](firmware/freshness_once.s) replaces the repeated store with a no-op.
+CI checks that this is the only instruction difference.
+
+Each `W` (once) or `X` (each) record has six hexadecimal words.
+
+| Word | Meaning |
+|---|---|
+| 1 | Record number in the upper 16 bits, then one byte each for the scan index before and after reading |
+| 2 | OEM frame counter at `0500` |
+| 3–4 | First words at `5F80` and `60C0` |
+| 5–6 | Sums modulo 2³² of the first 75 words in A and B, excluding the five padding words |
+
+The probe bounds each wait at 65,536 index polls and re-enables interrupts even on timeout.
+An early version returned immediately and the OEM frame counter stalled at 1.
+We excluded that run and added a bounded delay after enabling interrupts.
+The runner checks that OEM processing resumes and rejects mixed indices, skipped steps or a nonzero frame counter in the capture.
+
+**Inferred.** [The observed updates](FINDINGS.md#9-is-one-asi-2-write-enough) support repeating the store before reading each selected buffer.
+The measurements leave the cache mechanism and the exact set of stale words unresolved.
+
 ## Sources
 
 - Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.

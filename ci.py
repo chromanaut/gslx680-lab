@@ -45,7 +45,7 @@ def check_program(out, name, packed, pages):
     code = (out / f"{name}.text").read_bytes()
     if len(packed) != 129 * pages or packed[::129] != bytes(range(pages)):
         raise SystemExit(f"Unexpected {name} page count or order")
-    if name in ("live", "registers", "startup", "visibility", "visibility_nop"):
+    if name in ("live", "registers", "startup", "visibility", "visibility_nop", "freshness", "freshness_once"):
         if len(code) > 128 * pages - 4:
             raise SystemExit("A live routine must reserve its last word for the byte count")
     elif not code.startswith(bytes.fromhex("01000000")):
@@ -60,6 +60,20 @@ def check_program(out, name, packed, pages):
     print(f"Verified {len(code)} bytes of SPARC code in {name}")
 
 
+def check_store_pair(out, name, control, stores):
+    """The control replaces only the last sta %l7, [%g0] 2 instruction with a nop."""
+    for program in (name, control):
+        check_program(out, program, images.assemble(out, program), 2)
+    store = bytes.fromhex("eea00040")
+    code = (out / f"{name}.text").read_bytes()
+    offsets = [i for i in range(0, len(code), 4) if code[i:i+4] == store]
+    if len(offsets) != stores:
+        raise SystemExit(f"Unexpected ASI 2 store count in {name}")
+    i = offsets[-1]
+    if code[:i] + bytes.fromhex("01000000") + code[i+4:] != (out / f"{control}.text").read_bytes():
+        raise SystemExit(f"{name} and {control} must differ only at the last ASI 2 store")
+
+
 def check_programs(out):
     images.build(out, None)
     check_program(out, "counter", (out / "counter.bin").read_bytes(), 1)
@@ -68,14 +82,8 @@ def check_programs(out):
         raise SystemExit("The independent build must disable OEM acquisition")
     # Assemble the diagnostics separately so CI never needs an OEM program.
     check_program(out, "startup", images.assemble(out, "startup"), 2)
-    for name in ("visibility", "visibility_nop"):
-        check_program(out, name, images.assemble(out, name), 2)
-    # The only changed instruction must be sta %l7, [%g0] 2 in place of a nop.
-    store = bytes.fromhex("eea00040")
-    code = (out / "visibility.text").read_bytes()
-    control = (out / "visibility_nop.text").read_bytes()
-    if code.find(store) % 4 or code.count(store) != 1 or code.replace(store, bytes.fromhex("01000000")) != control:
-        raise SystemExit("Visibility probes must differ only at the ASI 2 store")
+    check_store_pair(out, "visibility", "visibility_nop", 1)
+    check_store_pair(out, "freshness", "freshness_once", 2)
     check_program(out, "monitor", images.assemble(out, "monitor"), 2)
     for name in ("live", "registers", "restart"):
         check_program(out, name, images.assemble(out, name), 1)

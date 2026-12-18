@@ -97,6 +97,13 @@ def snapshots(port, op, tag):
     return rows
 
 
+def trace_record(port, tag):
+    reply = command(port, "R")
+    if not re.fullmatch(tag + r"(?: [0-9a-f]{8}){6}", reply):
+        raise RuntimeError("Invalid startup record")
+    return reply, tuple(int(field, 16) for field in reply.split()[1:])
+
+
 def read_trace(port, op, tag, phases):
     """Read the six-word startup records, checking the probe and phase markers."""
     before = check(port, op, "5a5a5a5a")
@@ -105,10 +112,7 @@ def read_trace(port, op, tag, phases):
     previous = 0
     print("  phase+row index    changes  frame    words A  words B")
     for number, phase in enumerate(phases, 1):
-        reply = command(port, "R")
-        if not re.fullmatch(tag + r"(?: [0-9a-f]{8}){6}", reply):
-            raise RuntimeError("Invalid startup record")
-        marker, index, total, frame, a, b = (int(field, 16) for field in reply.split()[1:])
+        reply, (marker, index, total, frame, a, b) = trace_record(port, tag)
         if marker != ((phase << 8) | number):
             raise RuntimeError("Unexpected startup phase or record number")
         if index > 0xffff or max(a, b) > 80:
@@ -146,6 +150,43 @@ def trace_visibility(port, mode):
         raise RuntimeError("OEM frame counter active during masked comparison")
     if samples[8][1] != samples[7][1]:
         print("The scan index changed between the two counts. Repeat with a new log.")
+    return rows
+
+
+def trace_freshness(port, mode):
+    """Track changes in both buffers over 16 consecutive scan indices."""
+    op = {"once": "W", "each": "X"}[mode]
+    before = check(port, op, "5a5a5a5a")
+    rows = []
+    previous = None
+    first_changes = [0, 0]
+    sum_changes = [0, 0]
+    print("  row+idx  frame    first A  first B  sum A    sum B")
+    for number in range(1, 17):
+        reply, (marker, frame, a, b, sum_a, sum_b) = trace_record(port, op)
+        index, end = (marker >> 8) & 255, marker & 255
+        if marker >> 16 != number or index > 3 or end != index:
+            raise RuntimeError("Invalid record or scan index changed during read")
+        if frame:
+            raise RuntimeError("OEM frame counter active during freshness capture")
+        # The OEM lookup selects A on odd indices and B on even ones.
+        first, sums = (a, b), (sum_a, sum_b)
+        if previous is not None:
+            last_index, last_first, last_sums = previous
+            if index != (last_index + 1) % 4:
+                raise RuntimeError("Nonconsecutive scan indices")
+            selected = 0 if index & 1 else 1
+            for column, buffer in enumerate((selected, 1 - selected)):
+                first_changes[column] += first[buffer] != last_first[buffer]
+                sum_changes[column] += sums[buffer] != last_sums[buffer]
+        previous = index, first, sums
+        rows.append(reply)
+        print(reply)
+    if check(port, "S", "5a5a5a5a") <= before:
+        raise RuntimeError("OEM counter stalled after freshness capture")
+    print("Changes in 15 transitions (selected buffer, other buffer)")
+    print("First word", *first_changes)
+    print("75-word sum", *sum_changes)
     return rows
 
 
@@ -220,6 +261,7 @@ def run():
     parser.add_argument("--devices", type=Path, default=Path.home() / ".config/gslx680-lab/devices")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--seconds", type=int, default=90, help="duration of an OEM scan capture")
+    mode.add_argument("--freshness", choices=["once", "each"], help="write through ASI 2 once or before every read")
     mode.add_argument("--visibility", choices=["nop", "asi2"], help="compare buffer counts with interrupts masked")
     mode.add_argument("--startup", choices=["mask-first", "control-first"],
                       help="separate the last two OEM startup writes")
@@ -228,7 +270,7 @@ def run():
     mode.add_argument("--registers", action="store_true", help="compare live and restarted scan registers")
     mode.add_argument("--handoff", action="store_true", help="replace OEM processing with the SPARC monitor")
     args = parser.parse_args()
-    diagnostic = args.setup or args.live or args.registers or args.startup or args.visibility
+    diagnostic = args.setup or args.live or args.registers or args.startup or args.visibility or args.freshness
     if (diagnostic or args.handoff) and not args.log:
         parser.error("this experiment requires an output log")
     if args.seconds < 6:
@@ -249,7 +291,9 @@ def run():
             print("   ID       B0       B4       B8       BC       RAM[0]")
             check(port, "C", "47534c31")
             if diagnostic:
-                if args.visibility:
+                if args.freshness:
+                    rows = trace_freshness(port, args.freshness)
+                elif args.visibility:
                     rows = trace_visibility(port, args.visibility)
                 elif args.startup:
                     rows = trace_startup(port, args.startup)
