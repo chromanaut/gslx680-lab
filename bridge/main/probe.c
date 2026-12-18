@@ -173,7 +173,7 @@ static bool frame(unsigned address) {
   return true;
 }
 
-// The on-chip probes stop after 16 records. Never read a partial capture.
+// Never read a partial capture.
 static bool complete(unsigned base, unsigned bytes) {
   uint32_t used = 0;
   for (int retry = 0; retry < 100; ++retry) {
@@ -186,16 +186,35 @@ static bool complete(unsigned base, unsigned bytes) {
   return false;
 }
 
+enum { MAP_ROWS = 5, DATA_WORDS = 75, MAP_WORDS = 4 + 2 * DATA_WORDS };
+
+static bool is_word_map(char tag) {
+  return tag == 'Y' || tag == 'Z';
+}
+
 static bool snapshot(unsigned row, char tag) {
-  uint32_t words[8];
-  if (!tag || row >= 16) return false;
-  bool startup = tag == 'J' || tag == 'N' || tag == 'V' || tag == 'W' || tag == 'X';
+  uint32_t words[MAP_WORDS];
+  bool map = is_word_map(tag);
+  unsigned rows = map ? MAP_ROWS : 16;
+  if (!tag || row >= rows) return false;
+  bool startup = map || tag == 'J' || tag == 'N' || tag == 'V' || tag == 'W' || tag == 'X';
   unsigned base = startup ? 0x4e80 : 0x4e00;
-  unsigned count = startup ? 6 : 8;
+  unsigned count = map ? MAP_WORDS : (startup ? 6 : 8);
   unsigned bytes = count * sizeof words[0];
-  if (row == 0 && !complete(base, 16 * bytes)) return false;
+  if (row == 0 && !complete(base, rows * bytes)) return false;
   if (!memory(base + row * bytes, (uint8_t*)words, bytes)) return false;
-  char line[90] = {tag};
+  if (map) {
+    for (unsigned bank = 0; bank < 2; ++bank) {
+      uint32_t sum = 0;
+      for (unsigned i = 0; i < DATA_WORDS; ++i) sum += words[4 + bank * DATA_WORDS + i];
+      if (sum != words[2 + bank]) {
+        strcpy(error, "ERROR word map checksum");
+        return false;
+      }
+    }
+  }
+  char line[2 + 9 * MAP_WORDS];
+  line[0] = tag;
   for (unsigned i = 0; i < count; ++i) {
     snprintf(line + 1 + i * 9, 10, " %08lx", words[i]);
   }
@@ -214,15 +233,19 @@ static bool start_trace(char cmd) {
     case 'V': pages = visibility; break;
     case 'W': pages = freshness_once; break;
     case 'X': pages = freshness; break;
+    case 'Y': pages = word_map_once; break;
+    case 'Z': pages = word_map; break;
     default: return false;
   }
   _Static_assert(sizeof mask_first == sizeof control_first && sizeof mask_first == sizeof visibility &&
                  sizeof mask_first == sizeof visibility_nop && sizeof mask_first == sizeof freshness_once &&
-                 sizeof mask_first == sizeof freshness, "different startup page counts");
+                 sizeof mask_first == sizeof freshness && sizeof mask_first == sizeof word_map &&
+                 sizeof mask_first == sizeof word_map_once, "different startup page counts");
+  unsigned bytes = is_word_map(cmd) ? MAP_ROWS * MAP_WORDS * sizeof(uint32_t) : 384;
   if (!prepare() || !upload(scan, sizeof scan) || !upload(pages, sizeof mask_first) ||
-      !set(0xe0, 0, 50) || !complete(0x4e80, 384)) return false;
+      !set(0xe0, 0, 50) || !complete(0x4e80, bytes)) return false;
   // The freshness probes publish their log just before enabling frame interrupts.
-  if (cmd == 'W' || cmd == 'X') wait_ms(20);
+  if (cmd == 'W' || cmd == 'X' || is_word_map(cmd)) wait_ms(20);
   return status();
 }
 
@@ -302,6 +325,8 @@ void app_main(void) {
       case 'E':
       case 'W':
       case 'X':
+      case 'Y':
+      case 'Z':
 #if HAVE_SCAN
         scanning = false;
         ok = start_trace(cmd);

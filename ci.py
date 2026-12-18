@@ -45,7 +45,8 @@ def check_program(out, name, packed, pages):
     code = (out / f"{name}.text").read_bytes()
     if len(packed) != 129 * pages or packed[::129] != bytes(range(pages)):
         raise SystemExit(f"Unexpected {name} page count or order")
-    if name in ("live", "registers", "startup", "visibility", "visibility_nop", "freshness", "freshness_once"):
+    if name in ("live", "registers", "startup", "visibility", "visibility_nop", "freshness", "freshness_once",
+                "word_map", "word_map_once"):
         if len(code) > 128 * pages - 4:
             raise SystemExit("A live routine must reserve its last word for the byte count")
     elif not code.startswith(bytes.fromhex("01000000")):
@@ -84,6 +85,7 @@ def check_programs(out):
     check_program(out, "startup", images.assemble(out, "startup"), 2)
     check_store_pair(out, "visibility", "visibility_nop", 1)
     check_store_pair(out, "freshness", "freshness_once", 2)
+    check_store_pair(out, "word_map", "word_map_once", 2)
     check_program(out, "monitor", images.assemble(out, "monitor"), 2)
     for name in ("live", "registers", "restart"):
         check_program(out, name, images.assemble(out, name), 1)

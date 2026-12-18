@@ -225,6 +225,33 @@ The runner checks that OEM processing resumes and rejects mixed indices, skipped
 **Inferred.** [The observed updates](FINDINGS.md#9-is-one-asi-2-write-enough) support repeating the store before reading each selected buffer.
 The measurements leave the cache mechanism and the exact set of stale words unresolved.
 
+## Word map
+
+**Measured.** The [single-write](firmware/word_map_once.s) and [repeated-write](firmware/word_map.s) probes reuse the scan freshness loop.
+They preserve its read order and save each word as they sum it.
+CI checks that the assembled pair differs only at the second ASI 2 store.
+
+Five 616-byte records occupy `4E80–5A87`.
+The probe publishes the total byte count at `4E7C` after the fifth record.
+Each `Y` (once) or `Z` (each) record contains 154 hexadecimal words.
+
+| Word | Meaning |
+|---|---|
+| 1–2 | Record and index marker, then the frame counter, as in experiment 9 |
+| 3–4 | Sums modulo 2³² for A and B |
+| 5–79 | A data words 0–74 |
+| 80–154 | B data words 0–74 |
+
+The bridge and runner independently recompute both sums.
+The runner applies the same index and frame checks as in experiment 9.
+OEM processing resumed after all four captures.
+
+**Hypothesis.** [The eight changing words](FINDINGS.md#10-which-words-change) start at `60C0 + 16 × 4 = 6100` and span 32 bytes.
+The frame counter at `0500` and this block share the same low ten address bits.
+Reading the counter before each scan buffer pass might evict that block from cache.
+To test this, move the counter checks outside the five-record loop and see if those eight changes disappear.
+The measurements alone establish neither the cache geometry nor the effect of the counter read.
+
 ## Sources
 
 - Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.

@@ -181,4 +181,25 @@ B’s changing sum alongside its fixed first word shows why a change somewhere i
 A sum can also stay the same when individual words change.
 [The probe](REVERSE_ENGINEERING.md#scan-freshness) cannot establish that every word was current.
 
-Next, compare individual words across updates to locate which parts of B remain visible without another ASI 2 write.
+## 10. Which words change?
+
+**After a single ASI 2 write, only words 16–23 of B changed.**
+That explains why B’s sum kept changing while its first word stayed fixed in experiment 9.
+With a write before each read, 72–74 of the 75 words changed in the selected buffer.
+The other buffer never changed.
+
+Each run recorded indices 3, 0, 1, 2, 3 with the OEM frame counter at zero.
+The table counts changed words in the selected buffer relative to the preceding record.
+
+| ASI 2 write | 3 → 0 (B) | 0 → 1 (A) | 1 → 2 (B) | 2 → 3 (A) |
+|---|---:|---:|---:|---:|
+| [Once](examples/word-map-once.txt) | 8 | 0 | 8 | 0 |
+| [Before each read](examples/word-map-each.txt) | 74 | 73 | 73 | 72 |
+
+The examples come from the second pair, run in reverse order.
+The first pair gave the same eight positions with one write and counts of 73, 72, 73 and 72 with repeated writes.
+Across both pairs, every selected update with repeated writes changed words 0–70, covering all 140 screen channels and the bottom sensor.
+Each word holds two channels, so a changed word only tells us that at least one changed.
+Equal values can also recur in fresh scans.
+
+Next, test whether [reading the frame counter](REVERSE_ENGINEERING.md#word-map) explains the eight-word block.
