@@ -189,8 +189,9 @@ static bool complete(unsigned base, unsigned bytes) {
 static bool snapshot(unsigned row, char tag) {
   uint32_t words[8];
   if (!tag || row >= 16) return false;
-  unsigned base = tag == 'J' ? 0x4e80 : 0x4e00;
-  unsigned count = tag == 'J' ? 6 : 8;
+  bool startup = tag == 'J' || tag == 'N' || tag == 'V';
+  unsigned base = startup ? 0x4e80 : 0x4e00;
+  unsigned count = startup ? 6 : 8;
   unsigned bytes = count * sizeof words[0];
   if (row == 0 && !complete(base, 16 * bytes)) return false;
   if (!memory(base + row * bytes, (uint8_t*)words, bytes)) return false;
@@ -273,6 +274,8 @@ void app_main(void) {
         }
         break;
       }
+      case 'N':
+      case 'V':
       case 'D':
       case 'E':
       case 'I':
@@ -287,15 +290,22 @@ void app_main(void) {
         if (cmd == 'O') {
           ok = prepare() && upload_and_restart(scan, sizeof scan) && status();
           scanning = ok;
-        } else if (cmd == 'D' || cmd == 'E') {
+        } else if (cmd == 'D' || cmd == 'E' || cmd == 'N' || cmd == 'V') {
           // Single release. Let the probe finish separating the two startup writes.
-          const uint8_t* pages = cmd == 'D' ? mask_first : control_first;
+          const uint8_t* pages;
+          if (cmd == 'N' || cmd == 'V') {
+            pages = cmd == 'N' ? visibility_nop : visibility;
+          } else {
+            pages = cmd == 'D' ? mask_first : control_first;
+          }
+          _Static_assert(sizeof visibility == sizeof mask_first && sizeof visibility_nop == sizeof mask_first,
+                         "different visibility page counts");
           _Static_assert(sizeof mask_first == sizeof control_first, "different startup page counts");
           ok = prepare() && upload(scan, sizeof scan) && upload(pages, sizeof mask_first) &&
                set(0xe0, 0, 50) && complete(0x4e80, 384) && status();
           if (ok) {
             row = 0;
-            tag = 'J';
+            tag = cmd == 'N' || cmd == 'V' ? cmd : 'J';
           }
         } else if (cmd == 'I') {
           // Baseline after the counter. Skip the dispatch table and load only our two pages.

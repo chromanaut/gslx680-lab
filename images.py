@@ -26,7 +26,7 @@ def assemble(out, name):
     obj = out / f"{name}.o"
     binary = out / f"{name}.text"
     src = Path(__file__).with_name("firmware") / f"{name}.s"
-    subprocess.run(["llvm-mc", "-triple=sparc", "-filetype=obj", src, "-o", obj], check=True)
+    subprocess.run(["llvm-mc", "-triple=sparc", "-filetype=obj", "-I", src.parent, src, "-o", obj], check=True)
     subprocess.run(["llvm-objcopy", "-O", "binary", "-j", ".text", obj, binary], check=True)
     code = binary.read_bytes()
     if not 0 < len(code) <= 256 or len(code) % 4:
@@ -57,7 +57,7 @@ def live_pages(scan, probe, *, first):
     return bytes(table) + bytes([155]) + probe[1:]
 
 
-def startup_pages(scan, probe, *, control_first):
+def startup_pages(scan, probe, *, entry=0x4d80):
     """Redirect the last two writes in the verified V1.1.7 startup routine."""
     if len(probe) != 258 or probe[::129] != bytes([0, 1]) or probe[-4:] != bytes(4):
         raise ValueError("expected two startup probe pages with a final byte count")
@@ -71,7 +71,8 @@ def startup_pages(scan, probe, *, control_first):
     # ba,a annuls its delay slot. Use that skipped word to preserve the OEM sum.
     # The probe performs both stores and returns in the original register window.
     a, b = struct.unpack_from("<II", patch, offset + 1)
-    entry = 0x4d88 if control_first else 0x4d80
+    if entry not in (0x4d80, 0x4d88):
+        raise ValueError("unexpected startup entry point")
     branch = 0x30800000 | ((entry - site) // 4)
     struct.pack_into("<II", patch, offset + 1, branch, (a + b - branch) & 0xffffffff)
     code = bytearray(probe)
@@ -92,8 +93,10 @@ def build(out, image):
         programs["settings"] = live_pages(programs["scan"], assemble(out, "registers"), first=True)
         programs["restart_probe"] = assemble(out, "restart")
         startup = assemble(out, "startup")
-        programs["mask_first"] = startup_pages(programs["scan"], startup, control_first=False)
-        programs["control_first"] = startup_pages(programs["scan"], startup, control_first=True)
+        programs["mask_first"] = startup_pages(programs["scan"], startup)
+        programs["control_first"] = startup_pages(programs["scan"], startup, entry=0x4d88)
+        for name in ("visibility", "visibility_nop"):
+            programs[name] = startup_pages(programs["scan"], assemble(out, name))
     with (out / "images.h").open("w") as f:
         print(f"#define HAVE_SCAN {int(bool(image))}", file=f)
         for name, data in programs.items():

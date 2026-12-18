@@ -36,7 +36,7 @@ CI runs after publication, so keep backups outside the repository.
 Start with the counter test.
 It runs a tiny program on the touch controller without a firmware backup.
 You can also run [experiment 6](#6-set-and-restore-scan-registers) with the same build.
-Experiments 2–5 and 7 need a local backup of the original A4 or A4 Lite firmware (V1.1.7).
+Experiments 2–5, 7 and 8 need a local backup of the original A4 or A4 Lite firmware (V1.1.7).
 
 > **Keep USB connected and skip the flash commands printed by ESP-IDF.**
 > `run.py` pauses normal operation, runs the experiment in RAM and resets the reader when it finishes.
@@ -237,3 +237,23 @@ Both runs finish the OEM startup sequence and check that the frame counter advan
 Compare the **Between writes** summaries.
 [On our Lite](FINDINGS.md#7-which-write-advances-the-scan-index), the scan index advanced only in the control-first pause.
 The frame counter stayed still in both pauses.
+
+### 8. Check what the CPU can see before the frame handler runs
+
+Use the build from experiment 7.
+No touches are needed.
+Run both commands with fresh log filenames.
+
+```sh
+python run.py a4lite captures/nop.txt --visibility nop
+python run.py a4lite captures/asi2.txt --visibility asi2
+```
+
+Both runs count the words in each buffer that differ from the startup fill.
+The first run executes a no-op between counts.
+The second executes the ASI 2 write from the start of the OEM frame handler.
+Both immediately repeat the count with interrupts still masked.
+
+Compare the **Before** and **After** lines in each run.
+Check that the scan index and change count stayed the same and the frame counter stayed at zero.
+[On our Lite](FINDINGS.md#8-what-does-the-asi-2-write-change), only the second run reached 75 words in each buffer during that comparison.

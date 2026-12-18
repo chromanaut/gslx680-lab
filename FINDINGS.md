@@ -139,4 +139,22 @@ They describe what the CPU read, which may differ from what the scan engine had 
 
 The OEM program had already configured the panel.
 This result does not establish that the control write alone starts a freshly reset chip or which of the two cleared bits matters.
-Next, test whether the call to `0DB8` at the start of the frame handler changes how much buffer data the CPU can see while interrupts remain masked.
+
+## 8. What does the ASI 2 write change?
+
+**One write made 75 words in each scan buffer visible to the CPU while interrupts were still masked.**
+We used the control-first sequence from experiment 7 and counted words different from `AAAAAAAA` immediately before and after [one instruction](REVERSE_ENGINEERING.md#buffer-visibility).
+We ran the pair again in reverse order and got identical logs for each variant.
+
+| Instruction | Before (A, B) | Immediately after (A, B) | After interrupts resumed (A, B) |
+|---|---:|---:|---:|
+| [No-op](examples/visibility-nop.txt) | 0, 8 | 0, 8 | 75, 75 |
+| [ASI 2 write](examples/visibility-asi2.txt) | 0, 8 | 75, 75 | 75, 75 |
+
+Counts are decimal.
+Across the immediate reread, the index and observed change count both stayed at 3 and the OEM frame counter stayed at zero.
+The two logs agreed on every index and frame counter reading.
+The OEM code still initialized the panel.
+
+These counts cannot show whether the CPU sees fresh samples on later scans.
+Next, compare sample values across successive buffer updates with a single ASI 2 write and with one write per scan.
