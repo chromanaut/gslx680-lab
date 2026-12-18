@@ -44,6 +44,9 @@ python3 drift.py examples/a4-bezel-idle.log.gz
 python3 drift.py examples/a4-bezel-touch.log.gz --contacts
 python3 drift.py examples/a4-independent-bezel-idle.log.gz
 python3 drift.py examples/a4-independent-bezel-touch.log.gz --contacts
+python3 home.py examples/a4-independent-bezel-touch.log.gz
+python3 home.py examples/lite-home-idle.log.gz
+python3 home.py examples/lite-home-touch.log.gz
 python3 boot.py examples/boot.log.gz
 python3 held.py examples/held-idle.log.gz
 python3 held.py examples/held-touch.log.gz
@@ -921,3 +924,28 @@ from experiments 33 and 34. Only the [new format](REVERSE_ENGINEERING.md#indepen
 preserves a screen point when the bezel wins.
 [The A4 results](FINDINGS.md#34-can-the-controller-report-home-and-a-screen-point-together)
 include both orders of contact and both slide directions.
+
+### 35. Distinguish Home presses from slides
+
+Use the same counter build as experiment 34. On the Lite, touch the unmarked bezel below the
+middle of the screen where the A4 has its Home symbol. Leave the reader clear for the idle run.
+
+```sh
+python run.py a4lite captures/lite-home-idle.log --bezel 12
+python run.py a4lite captures/lite-home-touch.log --bezel 69
+python3 drift.py captures/lite-home-touch.log --contacts
+python3 home.py captures/lite-home-touch.log
+```
+
+Wait for **Recording** on the second run. Lift fully between gestures.
+
+1. Tap the bezel twice, then tap the glass just above it twice.
+2. Slide slowly from the center onto the bezel. Lift, then slide back up from the bezel.
+3. Repeat both slides quickly.
+4. Hold the bezel and add a finger at screen center. Lift the screen finger first, then the bezel finger.
+5. Hold the center and add a finger on the bezel. Lift the bezel finger first, then the screen finger.
+
+[Replay](home.py) shows each bezel interval and the decision on release. Expect four Home actions
+(two taps and two combined holds), four cancelled slides and no actions from the screen taps.
+The [recorded results](FINDINGS.md#35-can-a-reader-distinguish-home-presses-from-slides) also cover
+the A4 and simulated missed reports. Run `python3 -m unittest test_home` to repeat those checks.
