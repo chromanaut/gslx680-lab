@@ -589,3 +589,26 @@ The full sensor array can trigger a report outside these two rows. We scored det
 The [reference measurement](REVERSE_ENGINEERING.md#held-start-reference) distinguishes missed taps from missing input samples.
 A real reader starting under a finger has no such clean reference. Before shortening startup, test whether the controller
 can recognize the lift and recover sensitivity without treating a held finger as idle.
+
+## 28. Can the controller recover when the finger lifts?
+
+**The [recovery program](firmware/recovery.s) detected 10/10 taps after held starts.**
+There were no reports during the initial holds or lifts. The [previous program](#27-what-happens-with-a-finger-down-at-startup)
+detected 7/10 in a separate run. Both used 32 samples per buffer on the same USB-powered Lite.
+
+The [new recording](examples/recovery-touch.log.gz) includes the original differences and corrected reports.
+The controller applied one correction 7–8 scan intervals after the first clear reference scan in each trial.
+The tap followed 92–126 intervals after that first clear scan. Each tap produced one continuous contact and cleared on lift.
+On all 71 tap scans the corrected peak reconstructed from the middle two rows matched the peak over all 141 channels.
+In five trials those two rows would have stayed below 180 without correction. Other rows could still have triggered a report.
+
+All 30 untouched resets gave 96 clear reports each with no adjustment across [run 1](examples/recovery-idle.log.gz),
+[run 2](examples/recovery-idle-2.log.gz) and [run 3](examples/recovery-idle-3.log.gz). The largest difference from the untouched reference
+in the recorded rows was 37 counts.
+
+We tuned the [recovery rule](REVERSE_ENGINEERING.md#one-correction-after-lift) using the two recorded rows from experiment 27.
+The first model crossed threshold one scan early on trial 2. Leaving 64 counts of margin gave 10/10 in replay
+before the new hardware trials. The host reference scores the test. The controller never receives it.
+
+This checks center taps after a pause. Immediate taps, very long initial holds, grip changes and edge accuracy remain open.
+A sustained negative disturbance can resemble a lift. The recovery program remains a separate experiment.

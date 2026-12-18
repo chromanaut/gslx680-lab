@@ -43,6 +43,8 @@ python3 drift.py examples/drift-touch.log.gz --around 554
 python3 boot.py examples/boot.log.gz
 python3 held.py examples/held-idle.log.gz
 python3 held.py examples/held-touch.log.gz
+python3 held.py examples/recovery-idle.log.gz
+python3 held.py examples/recovery-touch.log.gz
 ```
 
 ## Continuous integration
@@ -66,6 +68,7 @@ Start with the counter test.
 It runs a tiny program on the touch controller without a firmware backup.
 After the counter test, choose the data you want.
 
+- [Recovery after lifting a finger](#28-recover-after-lifting-a-finger-held-through-startup)
 - [Startup with a finger down](#27-start-with-a-finger-on-the-screen)
 - [Controller startup time](#26-time-controller-startup)
 - [Fixed baseline and false touches](#25-check-the-fixed-baseline)
@@ -716,3 +719,27 @@ For **touch**, follow the terminal cues ten times.
 Keep each gesture in the middle two sensor rows. The runner uses an untouched reference to detect the gestures even
 when the controller misses a tap. A trial needs zero early reports and one screen contact during the tap.
 [Our recording](FINDINGS.md#27-what-happens-with-a-finger-down-at-startup) includes three misses.
+
+### 28. Recover after lifting a finger held through startup
+
+Use the counter build without a backup. These modes select a separate controller program.
+Keep the screen clear for the reference at the start of each command.
+
+```sh
+python run.py a4lite captures/recovery-idle.log --held-start recover-idle
+python run.py a4lite captures/recovery-touch.log --held-start recover-touch
+```
+
+Wait for the reader to restart between commands. For the first run leave the screen untouched.
+For the second, follow the [same ten hold, lift and tap cues](#27-start-with-a-finger-on-the-screen).
+Look for 10/10 clean trials in each run. For each tap compare the uncorrected peak with the second value
+in the tap peak pair, the corrected peak. [Our results](FINDINGS.md#28-can-the-controller-recover-when-the-finger-lifts)
+include three idle runs.
+
+Compare the original recording with the two-row model, then check the new controller recording.
+
+```sh
+python3 held.py examples/held-touch.log.gz
+python3 held.py examples/held-touch.log.gz --model
+python3 held.py examples/recovery-touch.log.gz
+```
