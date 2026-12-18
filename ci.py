@@ -105,7 +105,8 @@ def check_counter_reads(out):
 def check_eviction(out):
     """Match both controls and verify the 640-byte walk in 32-byte steps."""
     check_store_pair(out, "eviction_each", "eviction_control", 2)
-    check_program(out, "eviction", images.assemble(out, "eviction"), 2)
+    check_store_pair(out, "eviction_control", "eviction_fixed_only", 1)
+    check_store_pair(out, "eviction", "eviction_lines_only", 1)
     control = (out / "eviction_control.text").read_bytes()
     # mov 640, %o2 / subcc %o2, 32, %o2 / bne back to subcc / ld in the delay slot
     loop = bytes.fromhex("94102280 94a2a020 12bfffff")
