@@ -213,7 +213,7 @@ synthetic_done:
     add %g7, 3, %o0              ! 47534c38
 .else
 .ifdef RECOVERY
-    add %g7, 5, %o0              ! 47534c3a
+    add %g7, LIFT_SIGNATURE, %o0
 .else
     add %g7, 2, %o0              ! 47534c37
 .endif
