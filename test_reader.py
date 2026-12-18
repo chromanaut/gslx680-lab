@@ -50,6 +50,12 @@ class ReaderTests(unittest.TestCase):
         self.assertTrue(all(not e.poll for e in events))
         self.assertGreaterEqual(events[-1].end - events[0].request, 10_000_000)
 
+    def test_idle_30_minutes(self):
+        mode, events = reader.load(EXAMPLES / "reader-idle-30m.log.gz")
+        self.assertEqual(mode, "idle")
+        self.assertTrue(all(not e.rise and not e.poll for e in events))
+        self.assertGreaterEqual(events[-1].end - events[0].request, 1_800_000_000)
+
     def test_missing(self):
         events = self.replay("missing")
         reads = [e for e in events if e.poll]

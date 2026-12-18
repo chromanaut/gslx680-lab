@@ -517,3 +517,26 @@ In both scheduled runs every read returned the scan that issued the [first expec
 A real touch has no known starting scan, so the center test establishes wake and a usable report only.
 Time in the sleep call includes waiting for the pulse. We did not measure touch latency or battery draw.
 The RAM bridge ran over USB with the display unused. Sleep between page turns in the full reader still needs testing.
+
+## 25. Does the fixed baseline stay clear at idle?
+
+**The [interrupt reader](examples/reader-idle-30m.log.gz) saw no false touches in 1,800.10 seconds.**
+Across 3,595 idle waits there were zero rising edges and zero report reads.
+The last heartbeat before the run was 86 and the first one afterward was 96,806.
+The runner checked these values outside the reader log.
+
+We then ran a [separate diagnostic](REVERSE_ENGINEERING.md#fixed-baseline-diagnostic) to measure the margin below the 180-count threshold.
+The [idle recording](examples/drift-idle.log.gz) covered 3,328 consecutive scans with no crossings.
+The first and last block observations were 60.874 seconds apart.
+
+| Buffer | Largest screen difference | Largest bezel difference |
+|---|---:|---:|
+| A | 26 | 21 |
+| B | 23 | 18 |
+
+In a [second recording](examples/drift-touch.log.gz) a center hold produced 80 screen reports (scans 554–633)
+and a bottom-center bezel hold produced 103 bezel reports (708–810). Each was continuous and cleared on the next scan.
+The screen peaked at 776 and the bezel at 926. Both buffers recorded one crossing on channel 140 for the bezel hold.
+
+Only the short recordings measured individual channels. We still need an overnight run with touches before and after
+to check whether this fixed baseline also preserves sensitivity over time.

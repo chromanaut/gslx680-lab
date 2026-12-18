@@ -141,6 +141,49 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
   return true;
 }
 
+// The bridge can read one completed block while the controller fills the next.
+// A slot remains valid for three more blocks. Never silently skip an overwrite.
+static bool drift_block(uint32_t expected) {
+  static uint32_t words[2 + 2 * 141 + 64 * 8];
+  unsigned address = 0x1000 + ((expected / 64 - 2) & 3) * 0x1000;
+  uint32_t state[2], again;
+  int64_t deadline = esp_timer_get_time() + 2500000;
+  for (;;) {
+    if (!read_reg(0xb0, state, sizeof state)) return false;
+    if (state[0] != 0x47534c38 || state[1] < expected - 64 || esp_timer_get_time() >= deadline) {
+      snprintf(error, sizeof error, "ERROR drift stopped or restarted before %lu, B0 %08lx B4 %lu",
+               expected, state[0], state[1]);
+      return false;
+    }
+    if (state[1] >= expected) break;
+    wait_ms(20);
+  }
+  int64_t observed = esp_timer_get_time();
+  if (!memory(address, (uint8_t*)words, sizeof words) ||
+      !memory(address, (uint8_t*)&again, sizeof again)) return false;
+  if (words[0] != expected || again != expected) {
+    snprintf(error, sizeof error, "ERROR drift block %lu overwritten (%lu, %lu)", expected, words[0], again);
+    return false;
+  }
+
+  // One logical line, in pieces smaller than the USB transmit ring.
+  char chunk[256];
+  int n = snprintf(chunk, sizeof chunk, "/ %" PRId64 " %lu ", observed, state[1]);
+  if (usb_serial_jtag_write_bytes(chunk, n, pdMS_TO_TICKS(200)) != n) return false;
+  const char hex[] = "0123456789abcdef";
+  n = 0;
+  for (unsigned i = 0; i < sizeof words; ++i) {
+    uint8_t byte = ((uint8_t*)words)[i];
+    chunk[n++] = hex[byte >> 4];
+    chunk[n++] = hex[byte & 15];
+    if (n == sizeof chunk || i + 1 == sizeof words) {
+      if (usb_serial_jtag_write_bytes(chunk, n, pdMS_TO_TICKS(200)) != n) return false;
+      n = 0;
+    }
+  }
+  return usb_serial_jtag_write_bytes("\n", 1, pdMS_TO_TICKS(200)) == 1;
+}
+
 static bool status(void) {
   uint32_t id = 0, regs[4] = {0}, sample = 0;
   if (!read_reg(0xb0, regs, 16)) return false;
@@ -546,6 +589,7 @@ void app_main(void) {
       case '9':
       case '[':
       case ']':
+      case '+':
       case '}':
       case '>':
       case '!':
@@ -566,6 +610,9 @@ void app_main(void) {
           if (cmd == ']') image = irq_touch;
           if (cmd == '}') image = irq_missing;
           ok = upload(image, sizeof independent_coordinates) && set(0xe0, 0, 1400);
+        } else if (cmd == '+') {
+          row = 128;  // first complete block covers scans 65 through 128
+          ok = upload(drift, sizeof drift) && set(0xe0, 0, 1400);
         } else if (cmd == '!') {
           // The signature follows three scan intervals (about 56 ms on the Lite).
           ok = upload(independent_touch, sizeof independent_touch) && set(0xe0, 0, 100);
@@ -635,6 +682,10 @@ void app_main(void) {
         send_line("ERROR rebuild with a local OEM backup to capture");
         continue;
 #endif
+        break;
+      case '/':
+        ok = tag == '+' && drift_block(row);
+        if (ok) row += 64;
         break;
       case '^':
         ok = (scanning || tag == '>' || tag == '[' || tag == ']') && irq_sample();

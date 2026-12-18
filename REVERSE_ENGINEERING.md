@@ -551,6 +551,34 @@ Each `$` reply records wake cause, GPIO9 level on return, pre-sleep scan in hex,
 Here the read interval starts on return from sleep and includes the pin and wake cause checks.
 [Replay](wake.py) distinguishes GPIO alone (`G`), timer alone (`T`), rejected sleep (`R`) and other or combined causes (`?`).
 
+## Fixed baseline diagnostic
+
+The [diagnostic](firmware/drift.s) uses the [coordinate loop](#controller-coordinate-reports) and touch pulse from experiment 22.
+It adds [scan logging](firmware/drift.inc) before publication. Command `+` starts it with signature `47534C38`.
+The first block covers scans 65–128. Four slots rotate at `1000`, `2000`, `3000` and `4000` hex.
+
+| Byte offset | Contents of one 3,184-byte block |
+|---:|---|
+| 0 | Last scan number, cleared before reuse and written last |
+| 4 | Sum of the last scan number and all words from offset 8, modulo 2³² |
+| 8, 572 | Largest positive difference for each of 141 channels in A and B respectively, zero if none |
+| 1136 | 64 consecutive records of eight words each |
+
+Each record starts with the compact point. The next word pairs the strongest screen channel in the high half
+with its positive peak in the low half. Both are zero if no screen channel rose above baseline.
+The third word pairs the signed bezel difference with the scan index. The last five words mark every channel
+at or above 180, starting with channel 0 in bit 0. Channel 140 is the bezel. A bezel tie wins the point.
+
+The bridge waits for B4 to reach the requested scan and reads the block over I²C. It checks the last scan number again
+after the transfer to catch reuse. The controller can fill three more blocks before overwriting this one.
+Each `/` reply records the reader time in microseconds before transfer, B4 and the block as hex bytes in little-endian word order.
+The log starts with `drift` and the initial B4 and ends with `end` and the final B4, both in decimal.
+
+[Replay](drift.py) checks consecutive blocks, checksums, advancing clocks, scan index steps modulo four and agreement
+between peaks, masks and reports. A crossing starts when a channel reaches 180 after being below it in the same buffer.
+The first sample in a selected interval counts if already above threshold. The index alone cannot reveal a whole missed
+cycle of four changes. The reader timestamps apply to block observations. Individual scans carry no timestamp.
+
 ## Sources
 
 - Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.
