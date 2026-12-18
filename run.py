@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 
-from images import LINE_READS
+from images import LINE_READS, PERIOD_READS
 
 ROOT = Path(__file__).resolve().parent
 BUILD = ROOT / "build"
@@ -213,12 +213,12 @@ def trace_word_map(port, mode):
     return rows
 
 
-def trace_line_sweep(port, order):
+def trace_sweep(port, order, reads):
     """Start a fresh scan for each fixed load and compare all four transitions."""
     rows = []
     summary = []
-    for tag in (LINE_READS if order == "forward" else reversed(LINE_READS)):
-        address = LINE_READS[tag]
+    for tag in (reads if order == "forward" else reversed(reads)):
+        address = reads[tag]
         print(f"Testing read at 0x{address:04x}")
         records, changes = read_word_map(port, tag)
         rows.extend(records)
@@ -334,6 +334,8 @@ def run():
     parser.add_argument("--devices", type=Path, default=Path.home() / ".config/gslx680-lab/devices")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--seconds", type=int, default=90, help="duration of an OEM scan capture")
+    mode.add_argument("--period-sweep", choices=["forward", "reverse"],
+                      help="test reads from 0x0000 through 0x0f00 in 256-byte steps")
     mode.add_argument("--line-sweep", choices=["forward", "reverse"],
                       help="test each aligned word from 0x04fc through 0x0520")
     mode.add_argument("--counter-read", choices=COUNTER_READS,
@@ -349,7 +351,7 @@ def run():
     mode.add_argument("--handoff", action="store_true", help="replace OEM processing with the SPARC monitor")
     args = parser.parse_args()
     diagnostic = (args.setup or args.live or args.registers or args.startup or args.visibility
-                  or args.freshness or args.word_map or args.counter_read or args.line_sweep)
+                  or args.freshness or args.word_map or args.counter_read or args.line_sweep or args.period_sweep)
     if (diagnostic or args.handoff) and not args.log:
         parser.error("this experiment requires an output log")
     if args.seconds < 6:
@@ -371,7 +373,9 @@ def run():
             check(port, "C", "47534c31")
             if diagnostic:
                 if args.line_sweep:
-                    rows = trace_line_sweep(port, args.line_sweep)
+                    rows = trace_sweep(port, args.line_sweep, LINE_READS)
+                elif args.period_sweep:
+                    rows = trace_sweep(port, args.period_sweep, PERIOD_READS)
                 elif args.word_map or args.counter_read:
                     rows = trace_word_map(port, args.word_map or args.counter_read)
                 elif args.freshness:

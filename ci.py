@@ -96,7 +96,9 @@ def check_counter_reads(out):
 
     compare("counter_skip", "01000000")
     compare("counter_shift", "d8002520")
-    for tag, addr in images.LINE_READS.items():
+    if "".join(images.SWEEP_READS) != "abcdefghijklmnopqrstuvwxyz":
+        raise SystemExit("Sweep programs must be packed in bridge command order")
+    for tag, addr in images.SWEEP_READS.items():
         compare(f"line_{tag}", f"{0xd8002000 | addr:08x}", addr)  # ld [addr], %o4
 
 

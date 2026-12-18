@@ -36,7 +36,7 @@ CI runs after publication, so keep backups outside the repository.
 Start with the counter test.
 It runs a tiny program on the touch controller without a firmware backup.
 You can also run [experiment 6](#6-set-and-restore-scan-registers) with the same build.
-Experiments 2–5 and 7–12 need a local backup of the original A4 or A4 Lite firmware (V1.1.7).
+Experiments 2–5 and 7–13 need a local backup of the original A4 or A4 Lite firmware (V1.1.7).
 
 > **Keep USB connected and skip the flash commands printed by ESP-IDF.**
 > `run.py` pauses normal operation, runs the experiment in RAM and resets the reader when it finishes.
@@ -334,3 +334,21 @@ A dash means no changes.
 Compare the **3 → 0** and **1 → 2** rows for each address.
 [On our Lite](FINDINGS.md#12-where-does-the-changing-block-move), B showed the same eight positions throughout `0x0500–0x051C`.
 Look one word beyond either end to see the block move.
+
+### 13. Check how often the same block changes
+
+Use the build from experiment 12 or rebuild with your local backup.
+Keep the screen clear for about a minute per run.
+
+```sh
+python run.py a4lite captures/period-forward.txt --period-sweep forward
+python run.py a4lite captures/period-reverse.txt --period-sweep reverse
+```
+
+Each run tests 16 addresses from `0x0000` through `0x0F00` in steps of 256 bytes.
+The controller restarts at each address.
+In the final table, compare the **A changed words** and **B changed words** columns across addresses.
+A dash means the buffer stayed fixed for that transition.
+
+Start with `0000` and `0100`, then look for the same word positions four addresses later at `0400` and `0500`.
+[On our Lite](FINDINGS.md#13-how-often-do-the-same-words-change), that pattern repeated every 1 KiB in both directions.

@@ -243,3 +243,23 @@ A stayed fixed across all 80 transitions, and B changed only when selected.
 
 This supports a [32-byte cache line](REVERSE_ENGINEERING.md#line-boundaries) on this Lite.
 The sweep does not determine how many lines the controller holds.
+
+## 13. How often do the same words change?
+
+**The pattern repeated every `0x400` bytes (1 KiB) in both buffers.**
+We tested 16 addresses in 256-byte steps with one ASI 2 write per address.
+The table lists zero-based word positions that changed on both turns of the selected buffer.
+
+| Read addresses | Changed A words | Changed B words |
+|---|---|---|
+| `0000`, `0400`, `0800`, `0C00` | 32–39 | None |
+| `0100`, `0500`, `0900`, `0D00` | None | 16–23 |
+| `0200`, `0600`, `0A00`, `0E00` | None | None |
+| `0300`, `0700`, `0B00`, `0F00` | None | None |
+
+The [forward recording](examples/period-sweep.txt) contains five scans per address.
+The reverse sweep reproduced every changed position.
+Across all 128 transitions, the unselected buffer always stayed fixed.
+
+This gives us a way to predict which scan words a diagnostic read can affect.
+The [cache model](REVERSE_ENGINEERING.md#conflict-period) still leaves total capacity open.
