@@ -800,3 +800,30 @@ during one hold. Replaying its thresholds shows just two changes to the active r
 Both single-finger slides also raised the flag alongside a point. In all 16 such scans the point
 was at the bottom of the grid. A reader still needs to distinguish crossing that boundary from
 a separate Home press. We have yet to test two contacts on the glass or this format with lift recovery.
+
+## 35. Can a reader distinguish Home presses from slides?
+
+On these recordings, yes. The same independent report worked on the A4 and the Lite's unmarked
+bottom-center bezel. The [Lite idle run](examples/lite-home-idle.log.gz) stayed clear for 768 scans.
+In the two combined holds, the Lite reported a point with the bezel flag for 246 and 234 consecutive
+scans. The stronger signal changed 12 and 56 times during those holds.
+
+[The replay](home.py) uses just the screen point and the bezel flag. It waits for the flag to
+clear before issuing Home. A point in the bottom row (down ≥ 832) while the flag is set cancels
+that press, even if the finger moves away again. A direct change from screen alone to bezel alone
+or vice versa also cancels it. A finger held near screen center can stay down across a Home press.
+
+| Recording | Bezel taps accepted | Glass taps triggering Home | Slides cancelled | Combined holds accepted |
+|---|---:|---:|---:|---:|
+| [A4, experiment 34](examples/a4-independent-bezel-touch.log.gz) | 2/2 | 0/2 | 2/2 | 2/2 |
+| [Lite](examples/lite-home-touch.log.gz) | 2/2 | 0/2 | 4/4 | 2/2 |
+
+Each quick Lite swipe had just one scan of overlap. On the downward swipe, dropping scans 1,868
+and 1,869 hides the entire bottom row. The reader sees a point at down 792 followed by bezel alone.
+That case motivated the direct transition rule. [Tests](test_home.py) removed one to five consecutive
+reports at every possible position within each of the six slides. None of those 2,385 simulated
+gaps produced Home. All kept the clear reports before and after the gesture.
+
+This conservative rule can cancel a deliberate press made with another finger on the bottom row.
+A clear gap within a slide could still split it into two gestures. This was offline replay of
+fixed-baseline reports. The released controller and reader behavior are unchanged.

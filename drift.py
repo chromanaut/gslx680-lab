@@ -218,7 +218,7 @@ class Contact:
                 f"overlap {self.overlap}, screen peak {peak.peak}{location}, bezel peak {self.bezel_peak}{comparison}")
 
 
-def replay(path, first=1, last=None, around=None, contacts=False):
+def replay(path, first=1, last=None, around=None, contacts=False, *, on_bezel_report=None):
     contact = None
     opener = gzip.open if path.suffix == ".gz" else open
     with opener(path, "rt", encoding="ascii") as log:
@@ -226,6 +226,8 @@ def replay(path, first=1, last=None, around=None, contacts=False):
         if not header:
             raise ValueError("missing initial heartbeat")
         run = Run(int(header[2]), first, last, separate=header[1] == "bezel")
+        if on_bezel_report is not None and not run.separate:
+            raise ValueError("independent bezel reports required")
         if around is not None and (around <= first * SCANS or (last and around > (last + 1) * SCANS)):
             raise ValueError("requested scan outside selected blocks")
         for line in log:
@@ -242,6 +244,9 @@ def replay(path, first=1, last=None, around=None, contacts=False):
             if line.startswith("error "):
                 raise ValueError(line.strip())
             frames = run.add(line.strip())
+            if on_bezel_report is not None and frames:
+                for f in frames:
+                    on_bezel_report(f.scan, f.point, f.home)
             if contacts and frames:
                 for f in frames:
                     if f.kind == "clear":
