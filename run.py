@@ -9,6 +9,7 @@ import time
 
 import irq
 import reader
+import wake
 from compact import parse_poll, summarize
 from images import LINE_READS, PERIOD_READS
 from reports import decode
@@ -99,6 +100,57 @@ def capture_coordinates(port, log, seconds):
     if check(port, "S", "47534c37") <= last:
         raise RuntimeError("Controller stopped after coordinate capture")
     print(f"Verified {count} coordinate reports in {log.name}")
+
+
+def reconnect(port, device, devices):
+    import serial
+
+    # USB can reappear on a different path. Match the registered serial again.
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        time.sleep(0.25)
+        try:
+            port.port = locate(device, devices)
+        except SystemExit:
+            continue
+        try:
+            port.open()
+        except serial.SerialException:
+            continue
+        time.sleep(0.25)
+        return
+    raise RuntimeError("Reader did not reconnect after sleep. Reconnect USB and reset the reader.")
+
+
+def capture_wake(port, log, mode, device, devices):
+    print("Keep the panel clear during startup.", flush=True)
+    last = check(port, wake.COMMANDS[mode], "47534c37")
+    if command(port, "%") != "ARMED":
+        raise RuntimeError("Light sleep did not arm")
+    port.close()
+    # A serial port may remain listed throughout sleep. Sending commands
+    # before the batch finishes can lose them even on an open port.
+    if mode == "touch":
+        time.sleep(1)
+        print("Touch now. Hold the center briefly, then lift. Results follow after one minute.", flush=True)
+        time.sleep(61)
+    else:
+        time.sleep({"control": 4, "periodic": 5, "contact": 16}[mode])
+    reconnect(port, device, devices)
+    if command(port, "?") != "A4":
+        raise RuntimeError("No A4 response after sleep")
+    print(mode, file=log)
+    trials = []
+    for _ in range(1 if mode == "touch" else 12):
+        reply = command(port, "$")
+        trial = wake.parse(reply, mode, trials[-1] if trials else None)
+        if trial.before < last:
+            raise RuntimeError("Stale pre-sleep scan")
+        print(reply, file=log, flush=True)
+        trials.append(trial)
+    if check(port, "S", "47534c37") <= trials[-1].poll.scan:
+        raise RuntimeError("Controller stopped during wake capture")
+    print(wake.summarize(mode, trials))
 
 
 def capture_reader(port, log, mode, seconds):
@@ -487,6 +539,7 @@ def run():
     parser.add_argument("--devices", type=Path, default=Path.home() / ".config/gslx680-lab/devices")
     mode = parser.add_mutually_exclusive_group()
     parser.add_argument("--seconds", type=int, help="duration of an OEM, IRQ or reader capture (default 90)")
+    mode.add_argument("--wake", choices=wake.COMMANDS, help="read the first report after light sleep")
     mode.add_argument("--reader", choices=("idle", "touch", "missing"), help="read on rising edges with release recovery")
     mode.add_argument("--irq", choices=irq.COMMANDS, help="record GPIO9 edges alongside eight-byte reports")
     mode.add_argument("--compact", type=int, metavar="SECONDS", help="time the eight-byte coordinate report")
@@ -514,7 +567,7 @@ def run():
     diagnostic = (args.setup or args.live or args.registers or args.startup or args.visibility
                   or args.freshness or args.word_map or args.counter_read or args.line_sweep or args.period_sweep
                   or args.eviction or args.independent)
-    streaming = any(n is not None for n in (args.touch, args.coordinates, args.compact))
+    streaming = args.wake is not None or any(n is not None for n in (args.touch, args.coordinates, args.compact))
     if args.seconds is not None and (diagnostic or args.handoff or streaming):
         parser.error("--seconds only applies to OEM scans, --irq and --reader")
     if args.seconds is None:
@@ -539,7 +592,10 @@ def run():
                 raise RuntimeError("No A4 response")
             print("   ID       B0       B4       B8       BC       RAM[0]")
             check(port, "C", "47534c31")
-            if args.reader:
+            if args.wake:
+                with args.log.open("x") as log:
+                    capture_wake(port, log, args.wake, args.device, args.devices)
+            elif args.reader:
                 with args.log.open("x") as log:
                     capture_reader(port, log, args.reader, args.seconds)
             elif args.irq:
@@ -591,10 +647,11 @@ def run():
                         capture(port, log, args.seconds)
         finally:
             try:
-                if args.independent or streaming:
+                if port.is_open and (args.independent or streaming):
                     command(port, "Q")  # hold the touch controller in reset before rebooting the reader
             finally:
-                HardReset(port, uses_usb=True)()
+                if port.is_open:
+                    HardReset(port, uses_usb=True)()
 
 
 if __name__ == "__main__":

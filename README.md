@@ -23,8 +23,7 @@ Open `controller.html` to see [positions calculated by the controller](#20-read-
 Open `independent-touch.html` to follow the estimate from raw scans alone.
 Open `paired.html` to [compare it with OEM reports](#19-compare-single-touch-coordinates) from a separate recording.
 
-For [compact report timing](#21-measure-compact-report-delivery), [GPIO9 pulses](#22-test-the-touch-interrupt) and [release recovery](#23-read-on-interrupt-and-recover-a-missed-release), print a summary in the terminal.
-These logs contain no heatmap data.
+Print timing, interrupt and wake results in the terminal. These logs contain no heatmap data.
 
 ```sh
 python3 compact.py examples/compact.log.gz
@@ -34,6 +33,10 @@ python3 irq.py examples/irq-oem.log.gz
 python3 reader.py examples/reader-idle.log.gz
 python3 reader.py examples/reader-touch.log.gz
 python3 reader.py examples/reader-missing.log.gz
+python3 wake.py examples/wake-control.log.gz
+python3 wake.py examples/wake-periodic.log.gz
+python3 wake.py examples/wake-contact.log.gz
+python3 wake.py examples/wake-touch.log.gz
 ```
 
 ## Continuous integration
@@ -57,6 +60,7 @@ Start with the counter test.
 It runs a tiny program on the touch controller without a firmware backup.
 After the counter test, choose the data you want.
 
+- [Touch wake from light sleep](#24-wake-the-reader-from-light-sleep)
 - [Interrupt-driven reads and release recovery](#23-read-on-interrupt-and-recover-a-missed-release)
 - [Touch interrupts](#22-test-the-touch-interrupt)
 - [Compact coordinates and timing](#21-measure-compact-report-delivery)
@@ -609,3 +613,28 @@ python run.py a4lite captures/reader-touch.log --reader touch --seconds 60
 Wait for **Touch now**. Hold the center for two seconds, swipe slowly left to right across the middle and hold the bottom-center bezel for two seconds.
 Lift and pause between gestures. Look for three releases and zero timeout reads.
 [Our results](FINDINGS.md#23-can-the-reader-stop-polling-while-idle) include the timing of the recovery check.
+
+### 24. Wake the reader from light sleep
+
+Use the counter build without an OEM backup. Keep USB connected even if the serial port disappears.
+The reader saves the results in RAM and the runner reconnects automatically.
+
+Keep the screen clear for these three runs. Wait for the reader to reboot between them.
+
+```sh
+python run.py a4lite captures/wake-control.log --wake control
+python run.py a4lite captures/wake-periodic.log --wake periodic
+python run.py a4lite captures/wake-contact.log --wake contact
+```
+
+Expect 12 timer wakes in the silent control. For periodic pulses and synthetic contacts,
+look for 12 GPIO wakes and **12/12** matching scans.
+
+For a real touch, run the following command and wait for **Touch now**.
+
+```sh
+python run.py a4lite captures/wake-touch.log --wake touch
+```
+
+Hold the center briefly and lift. The runner waits one minute before fetching the result even if you touch immediately.
+Look for one GPIO wake and a position near the center. [Our results](FINDINGS.md#24-can-touch-wake-the-reader-from-light-sleep) cover one A4 Lite.

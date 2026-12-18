@@ -497,5 +497,23 @@ With the release pulse suppressed, the reader found a clear report on the first 
 The interval from completing the last contact read to completing the clear read ranged from 31.232 to 32.874 ms.
 This interval includes the 30 ms timeout, scheduler timing and I²C work. It does not measure physical lift latency.
 
-The controller kept scanning and the reader stayed awake. Sleep wakeup and power consumption remain untested.
+The controller kept scanning and the reader stayed awake. Experiment 24 tests wakeup from light sleep.
 A contact whose every pulse is lost can still go undetected.
+
+## 24. Can touch wake the reader from light sleep?
+
+**Yes. A center touch woke the ESP32-S3 after 20.389 seconds on one A4 Lite.**
+The controller advanced from scan 100 to 1,200 without a reload or a new baseline.
+GPIO9 was still high when the reader resumed. The first two reads agreed on (343, 420) in sensor units.
+
+| Run | Backup timer | Wake source | Median time in sleep call |
+|---|---:|---|---:|
+| [Silent control](examples/wake-control.log.gz) | 200 ms | 12 timer | 200.020 ms |
+| [Periodic pulse](examples/wake-periodic.log.gz) | 200 ms | 12 GPIO | 110.844 ms |
+| [Synthetic contact](examples/wake-contact.log.gz) | 700 ms | 12 GPIO | 480.304 ms |
+| [Center touch](examples/wake-touch.log.gz) | 60 s | 1 GPIO | 20,389.033 ms |
+
+In both scheduled runs every read returned the scan that issued the [first expected pulse](REVERSE_ENGINEERING.md#light-sleep-and-gpio9).
+A real touch has no known starting scan, so the center test establishes wake and a usable report only.
+Time in the sleep call includes waiting for the pulse. We did not measure touch latency or battery draw.
+The RAM bridge ran over USB with the display unused. Sleep between page turns in the full reader still needs testing.

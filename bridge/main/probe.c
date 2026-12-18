@@ -9,7 +9,9 @@
 #include "driver/i2c_master.h"
 #include "driver/usb_serial_jtag.h"
 #include "esp_rom_sys.h"
+#include "esp_sleep.h"
 #include "esp_timer.h"
+#include "hal/usb_serial_jtag_ll.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/queue.h"
@@ -321,6 +323,69 @@ static bool coordinates(char cmd) {
   return false;
 }
 
+// USB Serial/JTAG loses its clock during light sleep. Keep the batch in RAM
+// and reconnect once, after the last read. No GPIO ISR runs in this mode.
+enum { WAKE_TRIALS = 12 };
+static char wake_rows[WAKE_TRIALS][112];
+static unsigned wake_count, wake_index;
+
+static bool wake_trial(char tag, char* line, size_t size) {
+  // Enter during a known quiet part of each synthetic cycle.
+  unsigned mask = tag == '[' ? 7 : tag == '}' ? 31 : 0;
+  unsigned phase = tag == '[' ? 2 : tag == '}' ? 6 : 0;
+  uint32_t before;
+  int64_t limit = esp_timer_get_time() + 1000000;
+  do {
+    if (esp_timer_get_time() >= limit || !read_reg(0xb4, &before, sizeof before)) return false;
+  } while ((before & mask) != phase);
+  uint64_t timeout_us = tag == ']' ? 60000000 : tag == '}' ? 700000 : 200000;
+  if (esp_sleep_enable_timer_wakeup(timeout_us) != ESP_OK) return false;
+
+  int64_t start = esp_timer_get_time();
+  esp_err_t rc = esp_light_sleep_start();
+  int64_t end = esp_timer_get_time();
+  int level = gpio_get_level(9);
+  if (rc != ESP_OK && rc != ESP_ERR_SLEEP_REJECT) return false;
+  uint32_t causes = rc == ESP_OK ? esp_sleep_get_wakeup_causes() : 0;
+  char cause = rc == ESP_ERR_SLEEP_REJECT ? 'R' :
+               causes == BIT(ESP_SLEEP_WAKEUP_GPIO) ? 'G' :
+               causes == BIT(ESP_SLEEP_WAKEUP_TIMER) ? 'T' : '?';
+
+  uint32_t live[2], check[2];
+  for (unsigned i = 1; i <= 4; ++i) {
+    if (!read_reg(0x80, live, sizeof live) || !read_reg(0x80, check, sizeof check)) return false;
+    if (!live[0] || memcmp(live, check, sizeof live)) continue;
+    int64_t done = esp_timer_get_time();
+    snprintf(line, size, "$ %c %d %08lx %" PRId64 " < %08lx %08lx %" PRId64 " %" PRId64 " %u",
+             cause, level, before, end - start, live[0], live[1], done, done - end, i);
+    return true;
+  }
+  return false;
+}
+
+static bool wake_batch(char tag) {
+  // Keep the board powered and the touch controller out of reset.
+  if (edges || wake_count || gpio_sleep_sel_dis(4) != ESP_OK || gpio_sleep_sel_dis(3) != ESP_OK ||
+      gpio_wakeup_enable(9, GPIO_INTR_HIGH_LEVEL) != ESP_OK ||
+      esp_sleep_enable_gpio_wakeup() != ESP_OK) return false;
+  send_line("ARMED");
+  usb_serial_jtag_wait_tx_done(pdMS_TO_TICKS(200));
+  wait_ms(250);
+  usb_serial_jtag_ll_phy_enable_pad(false);
+  unsigned count = tag == ']' ? 1 : WAKE_TRIALS;
+  for (unsigned i = 0; i < count; ++i) {
+    if (!wake_trial(tag, wake_rows[i], sizeof wake_rows[i])) {
+      snprintf(wake_rows[i], sizeof wake_rows[i], "ERROR wake trial %u %.80s", i, error);
+      wake_count = i + 1;
+      break;
+    }
+    ++wake_count;
+  }
+  gpio_wakeup_disable(9);
+  usb_serial_jtag_ll_phy_enable_pad(true);
+  return true;
+}
+
 static bool snapshot(unsigned row, char tag) {
   uint32_t words[MAP_WORDS];
   bool map = is_word_map(tag);
@@ -574,6 +639,13 @@ void app_main(void) {
       case '^':
         ok = (scanning || tag == '>' || tag == '[' || tag == ']') && irq_sample();
         break;
+      case '%':
+        ok = (tag == '>' || tag == '[' || tag == '}' || tag == ']') && wake_batch(tag);
+        break;
+      case '$':
+        if (wake_index >= wake_count) break;
+        send_line(wake_rows[wake_index++]);
+        continue;
       case '&':
         ok = (tag == ']' || tag == '}') && coordinates(cmd);
         break;
