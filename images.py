@@ -9,7 +9,7 @@ import sys
 INDEPENDENT_PAGES = {
     "independent_idle": 3, "independent_basic": 3, "independent_mask": 3, "independent": 3,
     "independent_touch": 3, "independent_coordinates": 8,
-    "irq_periodic": 8, "irq_touch": 8, "irq_missing": 8, "drift": 10,
+    "irq_periodic": 8, "irq_touch": 8, "irq_missing": 8, "drift": 10, "bezel": 11,
     "recovery": 11, "recovery6": 11, "recovery_join": 12, "recovery5": 12,
     **{f"boot{n}": 8 for n in (4, 8, 16, 32)},
     **{f"independent_seq{n}": 4 for n in (0, 7, 14, 15, 16)},

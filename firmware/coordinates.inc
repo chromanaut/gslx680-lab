@@ -72,6 +72,11 @@ even:
 .else
     add %l7, %o4, %l7
 .endif
+.ifdef SEPARATE_BEZEL
+    cmp %l6, 140                 ! leave the last delta in %o4, outside the screen peak
+    be advance
+    nop
+.endif
     cmp %o4, %i0
     ble advance                  ! first maximum in raw channel order
     nop
@@ -100,12 +105,21 @@ advance:
 .endif
 
     st %i2, [%o2 + 280]          ! channel 140 and zero padding
+.ifdef SEPARATE_BEZEL
+    cmp %o4, 180
+    bl bezel_ready
+    mov 0, %l6
+    sethi %hi(0x80000000), %l6   ! keep the flag across the centroid calculation
+bezel_ready:
+.endif
     cmp %i0, 180
     bl publish
     mov 0, %l0                   ! clear
+.ifndef SEPARATE_BEZEL
     cmp %o4, %i0                 ! channel 140 wins ties
     be publish
     mov -1, %l0                  ! bezel
+.endif
 
     ! Convert the peak index to a bottom-up row and an interleaved column.
     wr %g0, %g0, %y
@@ -187,6 +201,9 @@ next_row:
     or %l0, %i4, %l0
 
 publish:
+.ifdef SEPARATE_BEZEL
+    or %l0, %l6, %l0
+.endif
 .ifdef RECOVERY
 .include "recovery.inc"
 .endif
@@ -210,7 +227,11 @@ synthetic_done:
     st %l0, [%g1 + 4]
     st %l1, [%g1]
 .ifdef DRIFT
+.ifdef SEPARATE_BEZEL
+    add %g7, 9, %o0              ! 47534c3e
+.else
     add %g7, 3, %o0              ! 47534c38
+.endif
 .else
 .ifdef RECOVERY
     add %g7, LIFT_SIGNATURE, %o0

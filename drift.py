@@ -7,11 +7,12 @@ from pathlib import Path
 import re
 import struct
 
-from coordinates import THRESHOLD
+from coordinates import GRID, PITCH, THRESHOLD
 from reports import unpack_point
 
 CHANNELS = 141
 BEZEL = 140
+HOME_FLAG = 1 << 31
 SCANS = 64
 WORDS = 2 + 2 * CHANNELS + SCANS * 8
 
@@ -20,7 +21,8 @@ WORDS = 2 + 2 * CHANNELS + SCANS * 8
 class Frame:
     scan: int
     index: int
-    point: tuple[int, int] | str | None
+    point: tuple[int, int] | None
+    home: bool
     channel: int
     peak: int
     bezel: int
@@ -28,9 +30,13 @@ class Frame:
 
     @property
     def kind(self):
-        if self.point is None:
-            return "clear"
-        return "bezel" if self.point == "bezel" else "screen"
+        if self.home:
+            return "both" if self.point else "bezel"
+        return "screen" if self.point else "clear"
+
+    @property
+    def regions(self):
+        return self.peak >= THRESHOLD, self.bezel >= THRESHOLD
 
     @property
     def bank(self):
@@ -44,7 +50,7 @@ def bits(mask):
         mask ^= lowest
 
 
-def decode(reply, expected, previous_index=None):
+def decode(reply, expected, previous_index=None, *, separate=False):
     match = re.fullmatch(rf"/ (\d+) (\d+) ([0-9a-f]{{{WORDS * 8}}})", reply)
     if not match:
         raise ValueError("invalid drift record")
@@ -67,13 +73,30 @@ def decode(reply, expected, previous_index=None):
         if index > 3 or (previous_index is not None and index != (previous_index + 1) % 4):
             raise ValueError(f"scan index discontinuity at {scan}")
         previous_index = index
-        frame = Frame(scan, index, unpack_point(report), channel, peak, bezel, mask)
+        if separate:
+            point = unpack_point(report & ~HOME_FLAG)
+            home = bool(report & HOME_FLAG)
+            if home != (bezel >= THRESHOLD) or bool(point) != (peak >= THRESHOLD):
+                raise ValueError(f"inconsistent independent report at {scan}")
+        else:
+            point = unpack_point(report)
+            home = point == "bezel"
+            if home:
+                point = None
+            if home != (bezel >= THRESHOLD and bezel >= peak):
+                raise ValueError(f"inconsistent threshold report at {scan}")
+        frame = Frame(scan, index, point, home, channel, peak, bezel, mask)
         if channel >= BEZEL or peak > maxima[frame.bank][channel] or mask >> CHANNELS:
             raise ValueError(f"invalid channel or peak at {scan}")
+        if separate and point:
+            # The block stores peaks and threshold bits, not all nine centroid weights.
+            row, column = divmod(GRID.index(channel), 10)
+            if (abs(point[0] - (column * PITCH + PITCH // 2)) > PITCH or
+                    abs(point[1] - (row * PITCH + PITCH // 2)) > PITCH):
+                raise ValueError(f"point outside peak neighborhood at {scan}")
         screen_bits = mask & ((1 << BEZEL) - 1)
         if (bool(screen_bits) != (peak >= THRESHOLD) or (screen_bits and not mask & (1 << channel))
-                or bool(mask >> BEZEL) != (bezel >= THRESHOLD) or bool(mask) != bool(report)
-                or (frame.point == "bezel") != (bezel >= THRESHOLD and bezel >= peak)):
+                or bool(mask >> BEZEL) != (bezel >= THRESHOLD) or bool(mask) != bool(report)):
             raise ValueError(f"inconsistent threshold report at {scan}")
         frames.append(frame)
 
@@ -90,12 +113,13 @@ def decode(reply, expected, previous_index=None):
 
 
 class Run:
-    def __init__(self, start, first=1, last=None):
+    def __init__(self, start, first=1, last=None, *, separate=False):
         if not 65 <= start < 128 or first < 1 or (last is not None and last < first):
             raise ValueError("invalid start or block range")
+        self.separate = separate
         self.first, self.last = first, last
         self.heartbeat = start
-        self.time = self.blocks = self.screen = self.bezel = 0
+        self.time = self.blocks = self.screen = self.bezel = self.both = 0
         self.start_time = self.stop_time = None
         self.index = None
         self.previous = [0, 0]
@@ -105,7 +129,8 @@ class Run:
         self.crossings = [[0] * CHANNELS for _ in range(2)]
 
     def add(self, reply):
-        observed, heartbeat, maxima, frames = decode(reply, (self.blocks + 2) * SCANS, self.index)
+        observed, heartbeat, maxima, frames = decode(
+            reply, (self.blocks + 2) * SCANS, self.index, separate=self.separate)
         if observed <= self.time or heartbeat <= self.heartbeat:
             raise ValueError("reader or controller clock stopped or restarted")
         self.time, self.heartbeat = observed, heartbeat
@@ -119,8 +144,9 @@ class Run:
         for bank, values in enumerate(maxima):
             self.maximum[bank] = list(map(max, self.maximum[bank], values))
         for f in frames:
-            self.screen += isinstance(f.point, tuple)
-            self.bezel += f.point == "bezel"
+            self.screen += f.point is not None
+            self.bezel += f.home
+            self.both += f.kind == "both"
             bank = f.bank
             for channel in bits(f.mask):
                 self.samples[bank][channel] += 1
@@ -147,6 +173,8 @@ class Run:
         lines = [f"Scans {self.first * SCANS + 1}–{(stop + 1) * SCANS}  "
                  f"{self.screen} screen, {self.bezel} bezel reports",
                  f"Blocks {self.first}–{stop}  {self.span / 1e6:.3f} s between first and last observations"]
+        if self.separate:
+            lines[0] += f" ({self.both} simultaneous)"
         for bank, values in enumerate(self.maximum):
             peak = max(values[:BEZEL])
             lines.append(f"{'AB'[bank]}  screen peak {peak} on channel {values.index(peak)}, "
@@ -162,36 +190,42 @@ class Contact:
     def __init__(self, first):
         self.first = self.last = self.strongest = first
         self.bezel_peak = first.bezel
-        self.switches = self.screen = self.overlap = 0
+        self.winner_changes = self.region_changes = 0
+        self.switches = self.screen = self.bezel = self.overlap = 0
         self.add(first)
 
     def add(self, frame):
+        self.region_changes += frame.regions != self.last.regions
+        self.winner_changes += (frame.bezel >= frame.peak) != (self.last.bezel >= self.last.peak)
         self.switches += frame.kind != self.last.kind
         self.last = frame
-        self.screen += frame.kind == "screen"
+        self.screen += frame.point is not None
+        self.bezel += frame.home
         if frame.peak > self.strongest.peak:
             self.strongest = frame
         self.bezel_peak = max(self.bezel_peak, frame.bezel)
-        self.overlap += frame.peak >= THRESHOLD and frame.bezel >= THRESHOLD
+        self.overlap += all(frame.regions)
 
     def summary(self):
         switches = "switch" if self.switches == 1 else "switches"
-        count = self.last.scan - self.first.scan + 1
         peak = self.strongest
         location = f" on {peak.channel}" if peak.peak else ""
+        comparison = ""
+        if self.overlap:
+            comparison = f", winner changes {self.winner_changes}, region changes {self.region_changes}"
         return (f"{self.first.scan}–{self.last.scan}  {self.first.kind} to {self.last.kind}, "
-                f"{self.switches} {switches}, {self.screen} screen, {count - self.screen} bezel, "
-                f"overlap {self.overlap}, screen peak {peak.peak}{location}, bezel peak {self.bezel_peak}")
+                f"{self.switches} {switches}, {self.screen} screen, {self.bezel} bezel, "
+                f"overlap {self.overlap}, screen peak {peak.peak}{location}, bezel peak {self.bezel_peak}{comparison}")
 
 
 def replay(path, first=1, last=None, around=None, contacts=False):
     contact = None
     opener = gzip.open if path.suffix == ".gz" else open
     with opener(path, "rt", encoding="ascii") as log:
-        header = re.fullmatch(r"drift (\d+)", log.readline().strip())
+        header = re.fullmatch(r"(drift|bezel) (\d+)", log.readline().strip())
         if not header:
             raise ValueError("missing initial heartbeat")
-        run = Run(int(header[1]), first, last)
+        run = Run(int(header[2]), first, last, separate=header[1] == "bezel")
         if around is not None and (around <= first * SCANS or (last and around > (last + 1) * SCANS)):
             raise ValueError("requested scan outside selected blocks")
         for line in log:
@@ -210,7 +244,7 @@ def replay(path, first=1, last=None, around=None, contacts=False):
             frames = run.add(line.strip())
             if contacts and frames:
                 for f in frames:
-                    if f.point is None:
+                    if f.kind == "clear":
                         if contact:
                             print(contact.summary())
                             contact = None
@@ -221,8 +255,9 @@ def replay(path, first=1, last=None, around=None, contacts=False):
             if around is not None and frames:
                 for f in frames:
                     if abs(f.scan - around) <= 4:
+                        report = f"{f.point} + bezel" if f.kind == "both" else f.point or f.kind
                         print(f"{f.scan} {'AB'[f.bank]}  screen {f.channel}={f.peak}, bezel {f.bezel}, "
-                              f"above {list(bits(f.mask))}, report {f.point or 'clear'}")
+                              f"above {list(bits(f.mask))}, report {report}")
     raise ValueError("incomplete capture, missing final heartbeat")
 
 
