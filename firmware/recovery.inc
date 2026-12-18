@@ -50,8 +50,8 @@ recovery_sample:
 .if LIFT_SCANS == 8
     ldsh [%o2], %o1
 .else
-    ! Slot zero is not necessarily the oldest. Visit scan - 5 through
-    ! scan, wrapping at eight slots and skipping the two stale entries.
+    ! Visit the newest LIFT_SCANS entries in order, wrapping at eight
+    ! slots. Skip the older entries even when the history wraps.
     add %l1, 1, %i3
     sub %i3, %o3, %i3
     and %i3, 7, %i3

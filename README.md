@@ -50,6 +50,8 @@ python3 held.py examples/six-idle.log.gz
 python3 held.py examples/six-window.log.gz --compare
 python3 held.py examples/join-idle.log.gz
 python3 held.py examples/join-window.log.gz --compare
+python3 held.py examples/five-idle.log.gz
+python3 held.py examples/five-window.log.gz --compare
 ```
 
 ## Continuous integration
@@ -73,6 +75,7 @@ Start with the counter test.
 It runs a tiny program on the touch controller without a firmware backup.
 After the counter test, choose the data you want.
 
+- [Five-scan lift recovery](#32-test-five-scan-lift-recovery)
 - [Channels that settle one scan later](#31-test-channels-that-settle-one-scan-later)
 - [Six-scan lift recovery](#30-test-six-scan-lift-recovery)
 - [Quick retaps and long holds](#29-test-quick-retaps-and-long-holds)
@@ -811,3 +814,24 @@ later. An empty second group means no additions. For either six-scan recording, 
 the two-row tap peak when allowing one extra scan at the recorded decision. The timing summaries below it
 simulate independent searches using just those rows. [Our results](FINDINGS.md#31-can-a-channel-join-the-correction-one-scan-later)
 include a replay of the earlier missed tap.
+
+### 32. Test five-scan lift recovery
+
+Use the counter build without a backup. Keep the screen and bezel clear until the reference reaches
+scan 1,089 and all 30 untouched starts finish. Allow about two minutes.
+
+```sh
+python run.py a4lite captures/five-idle.log --held-start five-idle
+```
+
+After the reader reboots, start with the panel clear. Follow the [same nine gestures](#29-test-quick-retaps-and-long-holds).
+
+```sh
+python run.py a4lite captures/five-window.log --held-start five-window
+python3 held.py captures/five-window.log --compare
+```
+
+The first summary scores the controller. The last two lines compare six and five stable scans with a
+one-scan follow-up in both cases. Use the same `--compare` option on the earlier window logs to check
+whether a shorter wait would have helped on the same gestures. The models see only two sensor rows.
+[Our results](FINDINGS.md#32-does-five-scan-recovery-catch-quick-retaps) compare the earlier misses with two new taps.

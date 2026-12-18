@@ -19,6 +19,29 @@ def at_lift(first=2, late=1, scan=70):
 
 
 class JoinTests(unittest.TestCase):
+    def test_five_stable_scans(self):
+        # A settling scan leaves five usable readings before the tap.
+        for stable, expected in ((5, 536), (6, 0)):
+            rule = Recovery(2, stable=stable, window=1024, join=True)
+            rule.step(65, [-300, -300])
+            for scan in range(66, 71):
+                self.assertEqual(rule.step(scan, [-600, -600]), -600)
+            self.assertEqual(rule.step(71, [0, 0]), expected)
+
+    def test_five_scan_follow_up(self):
+        for count, state in ((1, 0), (2, 69), (12, 69), (13, CLOSED)):
+            rule = Recovery(count + 1, stable=5, window=1024, join=True)
+            rule.step(65, [-500] * count + [-320])
+            for scan in range(66, 70):
+                self.assertEqual(rule.state, 0)
+                rule.step(scan, [-500] * count + [-600])
+            self.assertEqual(rule.state, state)
+            rule.step(70, [-500] * count + [-600])
+            if count == 1:
+                self.assertEqual(rule.state, 70)  # first pair, no isolated correction
+            self.assertEqual(rule.shift[-1], 536 if count <= 2 else 0)
+            self.assertEqual(rule.shift[:-1], [436 if count <= 12 else 0] * count)
+
     def test_one_follow_up(self):
         rule = at_lift(late=2)
         self.assertEqual(rule.shift, [436, 436, 0, 0])
@@ -69,13 +92,15 @@ class JoinTests(unittest.TestCase):
             "Trial 8 two-row tap peak at recorded commit, without join 118, with join 455"])
 
     def test_idle(self):
-        messages = []
-        path = EXAMPLES / "join-idle.log.gz"
-        self.assertEqual(held.replay(path, messages.append), "join recovery idle  30/30 clean trials")
-        self.assertEqual(messages[0], "Idle reference stayed clear through scan 1089")
-        with gzip.open(path, "rt") as log:
-            peaks = [int(line.split()[4], 16) & 0xffff for line in log if line.startswith(")")]
-        self.assertEqual((len(peaks), max(peaks)), (3905, 26))
+        for mode, label, peak in (("join", "join", 26), ("five", "five-scan", 25)):
+            with self.subTest(mode=mode):
+                messages = []
+                path = EXAMPLES / f"{mode}-idle.log.gz"
+                self.assertEqual(held.replay(path, messages.append), f"{label} recovery idle  30/30 clean trials")
+                self.assertEqual(messages[0], "Idle reference stayed clear through scan 1089")
+                with gzip.open(path, "rt") as log:
+                    peaks = [int(line.split()[4], 16) & 0xffff for line in log if line.startswith(")")]
+                self.assertEqual((len(peaks), max(peaks)), (3905, peak))
 
     def test_trace_at_follow_up(self):
         def frame(scan, last):
@@ -102,9 +127,22 @@ class JoinTests(unittest.TestCase):
         messages = []
         result = held.replay(EXAMPLES / "join-window.log.gz", messages.append, compare=True)
         self.assertEqual(result.splitlines()[0], "join recovery window  6/6 quick, 3/3 long clean trials, 0 unresolved")
+        for stable, line in zip((6, 5), result.splitlines()[-2:], strict=True):
+            self.assertIn(f"{stable} stable, 1024 window, follow-up  6/6 quick, 3/3 long clean trials", line)
         self.assertEqual(sum("early reports 0, contacts 1, clean" in m for m in messages), 9)
         corrections = [m for m in messages if m.startswith("Corrections")]
         self.assertEqual(len(corrections), 9)
         self.assertEqual(corrections[0], "Corrections at 166 {52: 242, 62: 672, 67: 436}, next scan {57: 116, 72: 124}")
         self.assertTrue(all(m.endswith("next scan {}") for m in corrections[1:]))
         self.assertFalse(any(m.startswith("Trial ") for m in messages))
+
+    def test_five_scan_gestures(self):
+        messages = []
+        result = held.replay(EXAMPLES / "five-window.log.gz", messages.append, compare=True)
+        lines = result.splitlines()
+        self.assertEqual(lines[0], "five-scan recovery window  6/6 quick, 3/3 long clean trials, 0 unresolved")
+        self.assertIn("6 stable, 1024 window, follow-up  4/6 quick, 3/3 long", lines[-2])
+        self.assertIn("5 stable, 1024 window, follow-up  6/6 quick, 3/3 long", lines[-1])
+        self.assertEqual(sum("early reports 0, contacts 1, clean" in m for m in messages), 9)
+        self.assertEqual([m for m in messages if m.startswith("Trial ")], [
+            "Trial 5 two-row tap peak at recorded commit, without join 272, with join 691"])

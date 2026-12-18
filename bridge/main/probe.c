@@ -198,10 +198,11 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 
 // All held-start images save the original differences for the middle two sensor rows.
 static uint32_t held_signature(char tag) {
+  if (tag == '.') return 0x47534c3d;
   if (tag == '#') return 0x47534c3c;
   if (tag == '|') return 0x47534c3b;
   if (tag == '{') return 0x47534c3a;
-  return 0x47534c37;
+  return tag == '(' ? 0x47534c37 : 0;
 }
 
 static bool held_start(char tag) {
@@ -209,6 +210,7 @@ static bool held_start(char tag) {
   switch (tag) {
     case '(': if (!upload(irq_touch, sizeof irq_touch)) return false; break;
     case '{': if (!upload(recovery, sizeof recovery)) return false; break;
+    case '.': if (!upload(recovery5, sizeof recovery5)) return false; break;
     case '#': if (!upload(recovery_join, sizeof recovery_join)) return false; break;
     case '|': if (!upload(recovery6, sizeof recovery6)) return false; break;
     default: return false;
@@ -260,7 +262,7 @@ static bool held_frame(unsigned scan, char tag) {
   if (recover) pos += snprintf(line + pos, sizeof line - pos, " %08lx", header[2]);
   for (unsigned i = 0; i < 10; ++i) pos += snprintf(line + pos, sizeof line - pos, " %08lx", values[i]);
   // After the follow-up scan the list is immutable until the next reset.
-  if (tag == '#' && (header[2] >> 16) + 1 == scan) {
+  if ((tag == '#' || tag == '.') && (header[2] >> 16) + 1 == scan) {
     uint32_t changes[14];
     if (!memory(0x3400, (uint8_t*)changes, sizeof changes)) return false;
     if (changes[0] < 2 || changes[0] > 12 || changes[0] > changes[1] || changes[1] > 13) {
@@ -708,6 +710,7 @@ void app_main(void) {
       case '?':
         send_line("A4");
         continue;
+      case '.':
       case '#':
       case '|':
       case '{':
@@ -719,7 +722,7 @@ void app_main(void) {
         if (ok) tag = cmd;
         break;
       case ')':
-        ok = (tag == '(' || tag == '{' || tag == '|' || tag == '#') && held_frame(row, tag);
+        ok = held_signature(tag) && held_frame(row, tag);
         if (ok) ++row;
         break;
       case '*':
