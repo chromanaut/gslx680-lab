@@ -83,7 +83,7 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(max(samples[i] for i in range(827, 831)), 118)
 
     def test_capture(self):
-        for path in (RECORDING, EXAMPLES / "six-window.log.gz"):
+        for path in (RECORDING, EXAMPLES / "six-window.log.gz", EXAMPLES / "join-window.log.gz"):
             with self.subTest(path=path):
                 self.check_capture(path)
 

@@ -679,3 +679,29 @@ controller while the untouched reference in those rows peaked at 249. The two ru
 
 Keep the six-scan image experimental. Next, record which channels participate in each correction and test
 whether a channel that settles one scan later can join safely before the next contact.
+
+## 31. Can a channel join the correction one scan later?
+
+**Yes. The Lite registered all six quick retaps and all three taps after long holds.**
+Each [tap](examples/join-window.log.gz) produced one screen contact with no early reports.
+We used one USB-powered Lite without an OEM backup. The [new program](firmware/recovery_join.s)
+keeps 32 baseline samples per buffer, six stable scans and the 1,024-scan search from experiment 30.
+
+The [untouched reference](examples/join-idle.log.gz) closed at scan 1,089. All 30 subsequent starts passed.
+Across 3,905 scans the peak reached 26 with no corrections or contacts.
+
+In trial 1, the controller corrected channels 52, 62 and 67 at scan 166. At scan 167 it added 116 counts to
+channel 57 and 124 to channel 72. The tap began at scan 168. The other eight trials used only the first group.
+Quick gaps ranged from six to eight scans. The three long holds first cleared at scans 720, 722 and 721.
+
+### Did the extra scan save a tap?
+
+The two-row peak stayed the same with and without the additions on all nine fresh taps.
+A clean run demonstrates that the follow-up can work alongside detection. It does not establish how often
+it helps or whether it can cause false touches under other conditions.
+
+For the [previous recording](examples/six-window.log.gz), [replay](held.py) keeps the controller's original
+decision at scan 733 in trial 8. Channel 62 qualifies at 734 for a 337-count correction. That would raise
+the tap peak in the recorded rows from 118 to 455, above the threshold of 180, assuming the unrecorded
+channels leave room under the twelve-channel limit. Both earlier quick misses still end before the initial
+correction. Shortening that first decision is a separate experiment.

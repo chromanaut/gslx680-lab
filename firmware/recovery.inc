@@ -3,8 +3,27 @@
 ! Keep the original signed differences in all eight verification slots.
     ld [%l2 + 564], %i1
     cmp %i1, 0
+.ifdef LIFT_JOIN
+    sethi %hi(0x3400), %i4       ! initial count, final count, 12 packed changes
+    be recovery_first
+    mov 0, %i5                   ! size of the group already applied
+    add %i1, 1, %o0
+    cmp %l1, %o0
+    bne recovery_end             ! only the very next scan can add channels
+    cmp %l0, 0
+    bne recovery_end             ! freeze on contact
+    cmp %l1, (BASELINE_SCANS + LIFT_WINDOW)
+    bg recovery_end
+    nop
+    ld [%i4], %i5
+    ba recovery_channels
+    mov %i5, %i2
+recovery_first:
+    cmp %l0, 0
+.else
     bne recovery_end
     cmp %l0, 0
+.endif
     bne recovery_close           ! never adjust after a reported contact
     cmp %l1, (BASELINE_SCANS + LIFT_WINDOW)
     bg recovery_close
@@ -13,6 +32,7 @@
     nop
 
     mov 0, %i2                   ! number of qualifying channels
+recovery_channels:
     mov 0, %l6
 recovery_channel:
     sll %l6, 1, %o0
@@ -64,7 +84,20 @@ recovery_max:
     sll %l6, 2, %o0
     sub %g0, %o5, %o5
     sub %o5, 64, %o5             ! leave a noise margin
+.ifdef LIFT_JOIN
+    ld [%l2 + %o0], %o1
+    cmp %o1, 0
+    bne recovery_next            ! never replace an applied correction
+    cmp %i2, 12
+    be join_overflow             ! cap the union before changing any shifts
+    sll %l6, 16, %o1
+    or %o1, %o5, %o1
+    sll %i2, 2, %o0
+    add %i4, 8, %o2
+    st %o1, [%o2 + %o0]
+.else
     st %o5, [%l2 + %o0]
+.endif
     add %i2, 1, %i2
 recovery_next:
     add %l6, 1, %l6
@@ -72,6 +105,36 @@ recovery_next:
     bl recovery_channel
     nop
 
+.ifdef LIFT_JOIN
+    cmp %i2, 2
+    bl recovery_end              ! keep waiting on an isolated drop
+    cmp %i2, %i5
+    be recovery_end              ! no additions
+    cmp %i5, 0
+    bne join_apply
+    st %i2, [%i4 + 4]            ! final count defaults to the initial count
+    st %i2, [%i4]
+    mov %l1, %i1
+join_apply:
+    sll %i5, 2, %o0
+    add %i4, 8, %o2
+    ld [%o2 + %o0], %o1
+    srl %o1, 16, %o0
+    sll %o0, 2, %o0
+    and %o1, 2047, %o1           ! correction is at most 1472
+    st %o1, [%l2 + %o0]
+    add %i5, 1, %i5
+    cmp %i5, %i2
+    bl join_apply
+    nop
+    ba recovery_commit
+    nop
+join_overflow:
+    cmp %i5, 0
+    mov 13, %o0
+    bne,a recovery_end           ! discard all additions, preserve initial group
+    st %o0, [%i4 + 4]            ! 13 marks overflow on the follow-up scan
+.else
     cmp %i2, 0
     be recovery_end
     cmp %i2, 1
@@ -88,6 +151,7 @@ recovery_zero:
     st %g0, [%l2 + %o0]
     ba recovery_commit
     nop
+.endif
 recovery_close:
     mov -1, %i1
 recovery_commit:

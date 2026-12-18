@@ -16,9 +16,10 @@ from reports import unpack_point
 MODES = {
     "idle": "(", "touch": "(",
     "recover-idle": "{", "recover-touch": "{", "recover-window": "{",
+    "join-idle": "#", "join-window": "#",
     "six-idle": "|", "six-touch": "|", "six-window": "|",
 }
-LABELS = {"(": "", "{": "recovery ", "|": "six-scan recovery "}
+LABELS = {"(": "", "{": "recovery ", "|": "six-scan recovery ", "#": "join recovery "}
 
 
 @dataclass(frozen=True)
@@ -37,14 +38,30 @@ class Frame:
         return self.peak >= THRESHOLD
 
 
+def lift_groups(trace):
+    if not re.fullmatch(r"\d+ \d+( [0-9a-f]{8}){2,12}", trace):
+        raise ValueError("invalid correction trace")
+    first, total, *words = trace.split()
+    first, total = int(first), int(total)
+    overflow = total == 13
+    pairs = [divmod(int(word, 16), 65536) for word in words]
+    if (not 2 <= first <= len(pairs) or len(pairs) != (first if overflow else total)
+            or len(dict(pairs)) != len(pairs)
+            or any(channel > 140 or not 116 <= amount <= 1472 for channel, amount in pairs)
+            or sorted(pairs[:first]) != pairs[:first] or sorted(pairs[first:]) != pairs[first:]):
+        raise ValueError("invalid correction groups")
+    return dict(pairs[:first]), dict(pairs[first:]), overflow
+
+
 class Start:
     def __init__(self, reply, reference=None, *, tag="(", model=False):
         self.tag = tag
         self.recover = tag != "("
         self.model = model
         self.rule = None
-        if tag == "|":
-            self.rule = Recovery(20, stable=6, window=1024)
+        self.groups = None
+        if tag in ("|", "#"):
+            self.rule = Recovery(20, stable=6, window=1024, join=tag == "#")
         elif self.recover or model:
             self.rule = Recovery(20)
         if not reply.startswith(tag) or not re.fullmatch(r" [0-3]( [0-9a-f]{8}){40}", reply[1:]):
@@ -62,6 +79,7 @@ class Start:
         self.decision = None
 
     def frame(self, reply):
+        reply, marker, trace = reply.partition(" + ")
         size = 12 if self.recover else 11
         if not re.fullmatch(rf"\) \d+ \d+( [0-9a-f]{{8}}){{{size}}}", reply):
             raise ValueError("invalid held frame")
@@ -78,7 +96,22 @@ class Start:
         report = unpack_point(int(point, 16))
         if max(delta) >= THRESHOLD and report is None:
             raise ValueError("missing report above running threshold")
-        effective = self.rule.step(scan, delta, status) if self.rule else max(delta)
+        follow = self.tag == "#" and scan == self.rule.state + 1
+        if bool(marker) != follow:
+            raise ValueError("missing or unexpected correction trace")
+        overflow = False
+        if follow:
+            initial, late, overflow = lift_groups(trace)
+            if (late or overflow) and (report is not None or scan > self.rule.last_scan):
+                raise ValueError("late correction after contact or expiry")
+            if self.rule.shift != [initial.get(c, 0) for c in range(60, 80)]:
+                raise ValueError("initial corrections disagree with recorded channels")
+            self.groups = initial, late, overflow
+        effective = self.rule.step(scan, delta, status, overflow=overflow) if self.rule else max(delta)
+        if follow:
+            combined = initial | late
+            if self.rule.shift != [combined.get(c, 0) for c in range(60, 80)]:
+                raise ValueError("late corrections disagree with recorded channels")
         if self.rule and self.rule.state and self.decision is None:
             self.decision = scan
         if self.recover and ((status & 0xffff) >= THRESHOLD) != (report is not None):
@@ -169,6 +202,9 @@ def window_trial(start, read, cue, long_hold):
         f"correction {when}, reference peak {max(x.peak for x in contact)}, "
         f"controller peak {max(x.full for x in contact)}, "
         f"early reports {early}, contacts {contacts}, {'clean' if clean else 'failed'}")
+    if start.groups:
+        initial, late, overflow = start.groups
+        cue(f"Corrections at {state} {initial}, next scan {'over limit' if overflow else late}")
     return before, tap
 
 
@@ -186,6 +222,28 @@ def project(trial, stable, window):
     return score_tap(prefix, [sample(f) for f in tap])[0]
 
 
+def compare_join(trial, start):
+    """Keep the observed commit scan, including decisions driven by unrecorded channels."""
+    before, tap = trial
+    state = start.rule.state
+    if state in (0, CLOSED):
+        return None
+    rule = Recovery(20, stable=6, window=1024, join=not start.rule.join)
+    measured, projected = [], []
+    for f in before + tap:
+        # Through the follow-up scan the reported peak is unchanged. Later peaks
+        # depend on which channels joined, so only use the raw two-row samples.
+        status = None
+        if f.scan <= state + 1:
+            status = ((state if f.scan >= state else 0) << 16) | f.full
+        peak = rule.step(f.scan, f.samples, status)
+        if f.scan >= tap[0].scan and f.down:
+            measured.append(f.delta)
+            projected.append(peak)
+    peaks = max(measured), max(projected)
+    return peaks[::-1] if start.rule.join else peaks
+
+
 def window_trials(start, read, cue, compare):
     reference = start.means
     tag = start.tag
@@ -196,7 +254,12 @@ def window_trials(start, read, cue, compare):
         cue(f"{trial}/9 Hold the center ({kind})")
         wait_for(start, read, True, 16)
         start = Start(read(tag), reference, tag=tag)
-        trials.append(window_trial(start, read, cue, long_hold))
+        trial_data = window_trial(start, read, cue, long_hold)
+        trials.append(trial_data)
+        if compare and tag in ("|", "#") and trial_data:
+            peaks = compare_join(trial_data, start)
+            if peaks and peaks[0] != peaks[1]:
+                cue(f"Trial {trial} two-row tap peak at recorded commit, without join {peaks[0]}, with join {peaks[1]}")
 
     def summary(results):
         return (f"{results[:6].count(True)}/6 quick, {results[6:].count(True)}/3 long clean trials, "
@@ -212,8 +275,8 @@ def window_trials(start, read, cue, compare):
 
 
 def experiment(mode, read, cue, *, model=False, compare=False):
-    if compare and mode not in ("recover-window", "six-window"):
-        raise ValueError("timing comparison requires a recover-window or six-window log")
+    if compare and mode not in ("recover-window", "six-window", "join-window"):
+        raise ValueError("timing comparison requires a recover-window, six-window or join-window log")
     if mode not in MODES:
         raise ValueError("unknown held-start mode")
     op = MODES[mode]
@@ -221,7 +284,7 @@ def experiment(mode, read, cue, *, model=False, compare=False):
         raise ValueError("use the model with an original held-start recording")
     start = Start(read(op), tag=op, model=model)
     reference = start.means
-    extended = mode == "six-idle"
+    extended = mode in ("six-idle", "join-idle")
     mode = mode.rpartition("-")[2]
     for _ in range(1025 if extended else 32):
         if start.frame(read(")")).point is not None:

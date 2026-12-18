@@ -48,6 +48,8 @@ python3 held.py examples/recovery-touch.log.gz
 python3 held.py examples/recovery-window.log.gz --compare
 python3 held.py examples/six-idle.log.gz
 python3 held.py examples/six-window.log.gz --compare
+python3 held.py examples/join-idle.log.gz
+python3 held.py examples/join-window.log.gz --compare
 ```
 
 ## Continuous integration
@@ -71,6 +73,7 @@ Start with the counter test.
 It runs a tiny program on the touch controller without a firmware backup.
 After the counter test, choose the data you want.
 
+- [Channels that settle one scan later](#31-test-channels-that-settle-one-scan-later)
 - [Six-scan lift recovery](#30-test-six-scan-lift-recovery)
 - [Quick retaps and long holds](#29-test-quick-retaps-and-long-holds)
 - [Recovery after lifting a finger](#28-recover-after-lifting-a-finger-held-through-startup)
@@ -786,3 +789,25 @@ python3 held.py captures/six-window.log --compare
 
 For the ten trials with a pause between lift and tap, use `--held-start six-touch` with a fresh log path.
 [Our results](FINDINGS.md#30-do-six-stable-scans-and-a-longer-search-prevent-missed-taps) cover the idle and nine-gesture runs.
+
+### 31. Test channels that settle one scan later
+
+Use the counter build without a backup. Start with the screen and bezel clear.
+
+```sh
+python run.py a4lite captures/join-idle.log --held-start join-idle
+```
+
+Wait for the clear reference through scan 1,089, 30/30 clean starts and the reader reboot.
+Run the [six quick retaps and three long holds](#29-test-quick-retaps-and-long-holds) with the new program.
+
+```sh
+python run.py a4lite captures/join-window.log --held-start join-window
+python3 held.py captures/join-window.log --compare
+```
+
+Each correction line lists the channel numbers and amounts added, first at the lift decision and again one scan
+later. An empty second group means no additions. For either six-scan recording, `--compare` flags any change in
+the two-row tap peak when allowing one extra scan at the recorded decision. The timing summaries below it
+simulate independent searches using just those rows. [Our results](FINDINGS.md#31-can-a-channel-join-the-correction-one-scan-later)
+include a replay of the earlier missed tap.

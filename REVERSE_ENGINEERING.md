@@ -672,6 +672,25 @@ Scan 1,088 is the last chance to commit. A pending search closes at 1,089, about
 The `six-idle` reference follows that transition before 30 shorter starts. The `six-touch` and `six-window`
 runs use the same frame layout as `recover-touch` and `recover-window`. The startup tag distinguishes the programs.
 
+## Channels that settle one scan later
+
+Command `#` loads the [1,440-byte program](firmware/recovery_join.s) with signature `47534C3C`.
+It retains the six-scan rule through the first correction. On the next scan only, the
+[controller](firmware/recovery.inc) can add channels passing the same six-scan test.
+It skips that pass on contact or past scan 1,088. Existing amounts stay fixed.
+If the combined group would exceed twelve channels, the controller discards all additions.
+As with the first correction, any additions take effect on the following scan.
+
+RAM at `3400` holds the initial and final counts followed by up to twelve words.
+The high half of each word is a channel index and the low half is its positive correction.
+The initial group comes first. Each group is in channel order. A final count of 13 signals
+overflow and only the initial entries are valid.
+
+After the follow-up scan the list stays fixed until reset. The bridge reads it once and appends
+`+ initial final words…` to that scan's `)` line. Counts are decimal and words are hexadecimal.
+[Replay](held.py) checks both groups against the raw differences in channels 60–79.
+For the remaining channels we know the applied amounts but lack the samples to recompute them.
+
 ## Sources
 
 - Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.
