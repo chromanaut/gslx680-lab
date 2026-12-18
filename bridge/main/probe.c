@@ -83,6 +83,14 @@ static bool halt(void) {
   return true;
 }
 
+static bool upload_and_restart(const uint8_t* image, size_t n) {
+  for (size_t i = 0; i < n; i += 129) {
+    if (!set(0xf0, image[i], 0) || !write_reg(0, image + i + 1, 64) || !write_reg(0x40, image + i + 65, 64))
+      return false;
+  }
+  return set(0xe0, 0, 10) && halt() && set(0xe0, 0, 50);
+}
+
 static bool start(const uint8_t* image, size_t n) {
   if (gpio_set_level(3, 0) != ESP_OK) return false;
   wait_ms(20);
@@ -97,11 +105,7 @@ static bool start(const uint8_t* image, size_t n) {
         (i == 0 && !halt()))
       return false;
   }
-  for (size_t i = 0; i < n; i += 129) {
-    if (!set(0xf0, image[i], 0) || !write_reg(0, image + i + 1, 64) || !write_reg(0x40, image + i + 65, 64))
-      return false;
-  }
-  return set(0xe0, 0, 10) && halt() && set(0xe0, 0, 50);
+  return upload_and_restart(image, n);
 }
 
 // Prime the page window before the actual read. Never read across a page boundary.
@@ -165,6 +169,35 @@ static bool frame(unsigned address) {
   return true;
 }
 
+#if HAVE_SCAN
+// Keep GPIO3 high. Use the normal software restart around the replacement of pages 0 and 1.
+static bool handoff(void) {
+  uint32_t state[2];
+  if (!read_reg(0xb0, state, sizeof state)) return false;
+  // The OEM frame loop takes its startup path for counts 0 through 40.
+  if (state[0] != 0x5a5a5a5a || state[1] <= 40) {
+    strcpy(error, "ERROR OEM startup incomplete");
+    return false;
+  }
+  return halt() && upload_and_restart(monitor, sizeof monitor) && status();
+}
+
+static bool observe(void) {
+  uint32_t state[7], counters[3];
+  if (!read_reg(0x80, state, sizeof state) || !read_reg(0xb0, counters, sizeof counters)) return false;
+  if (counters[0] != 0x47534c32) {
+    strcpy(error, "ERROR monitor signature missing");
+    return false;
+  }
+  char line[120];
+  snprintf(line, sizeof line, "M %08lx %08lx %08lx %08lx %08lx %08lx %08lx %08lx %08lx %08lx",
+           counters[0], counters[1], counters[2], state[0], state[1], state[2], state[3],
+           state[4], state[5], state[6]);
+  send_line(line);
+  return true;
+}
+#endif
+
 void app_main(void) {
   usb_serial_jtag_driver_config_t cfg = {.tx_buffer_size = 2048, .rx_buffer_size = 256};
   ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&cfg));
@@ -200,6 +233,15 @@ void app_main(void) {
         continue;
 #endif
         break;
+#if HAVE_SCAN
+      case 'H':
+        ok = scanning && handoff();
+        scanning = false;
+        break;
+      case 'M':
+        ok = observe();
+        break;
+#endif
       case 'S':
         ok = status();
         break;

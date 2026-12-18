@@ -41,3 +41,25 @@ This worked reliably here after 400 kHz reads failed.
 The median B4 advance during a buffer read was 15, so a read can mix scans.
 The viewer subtracts per-buffer channel medians from the first five seconds and groups increases of at least 180 counts within 350 ms.
 These thresholds serve replay navigation only.
+
+## 3. Can the scan engine keep running after software restart?
+
+We tested a handoff after OEM startup while leaving GPIO3 high.
+A single E0 stop and release did not give us the monitor signature, even when we cleared BC.
+The normal software sequence with clock setup and two starts let [our monitor](firmware/monitor.s) run.
+It reads the four address slots once at startup.
+It then counts changes in the scan index and repeatedly reads the first words at the original buffer addresses, regardless of the slot values.
+The bridge collected 24 observations over approximately 2.5 seconds per run.
+All register addresses and word values below are hexadecimal.
+
+| Reading | [Run 1](examples/handoff-1.txt) | [Run 2](examples/handoff-2.txt) |
+|---|---|---|
+| Heartbeat B4 | Increased in all 24 reads | Increased in all 24 reads |
+| Startup slots at `FF050080–FF05008C` | All `4000` | All `4000` |
+| Halfword at `FF050048` and its change count | Both zero | Both zero |
+| First words at `5F80` and `60C0` | `10131059` and `101D1066` | `1023106B` and `10281071` |
+
+The two sample words differed between runs but stayed fixed within each run.
+We saw no evidence of continued scanning at those addresses.
+These readings cannot establish whether the hardware wrote elsewhere or which settings survived the restart.
+Next, measure the same registers during live acquisition before attempting independent initialization.

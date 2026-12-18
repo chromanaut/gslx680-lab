@@ -41,23 +41,33 @@ def check_replays(out):
             raise SystemExit(f"Missing sensor data in {html.name}")
 
 
-def check_counter(out):
+def check_program(out, name, packed, pages):
+    code = (out / f"{name}.text").read_bytes()
+    if len(packed) != 129 * pages or packed[::129] != bytes(range(pages)):
+        raise SystemExit(f"Unexpected {name} page count or order")
+    if not code.startswith(bytes.fromhex("01000000")):
+        raise SystemExit(f"Expected {name} to start with a SPARC nop")
+    # Reverse each wire word and compare the complete image, including page padding.
+    decoded = bytearray()
+    for start in range(0, len(packed), 129):
+        for i in range(start + 1, start + 129, 4):
+            decoded.extend(packed[i:i+4][::-1])
+    if decoded != code.ljust(128 * pages, b"\0"):
+        raise SystemExit(f"Packed {name} differs from the assembled SPARC instructions")
+    print(f"Verified {len(code)} bytes of SPARC code in {name}")
+
+
+def check_programs(out):
     images.build(out, None)
-    code = (out / "counter.text").read_bytes()
-    page = (out / "counter.bin").read_bytes()
-    # Page zero starts with a SPARC nop. Check all word conversions and the trailing padding.
-    if len(page) != 129 or page[:5] != bytes.fromhex("00 00 00 00 01"):
-        raise SystemExit("Expected one counter page starting with a nop")
-    decoded = b"".join(page[i:i+4][::-1] for i in range(1, 129, 4))
-    if decoded != code.ljust(128, b"\0"):
-        raise SystemExit("Packed counter differs from the assembled SPARC instructions")
+    check_program(out, "counter", (out / "counter.bin").read_bytes(), 1)
     if "#define HAVE_SCAN 0" not in (out / "images.h").read_text().splitlines():
         raise SystemExit("The counter build must disable OEM acquisition")
-    print(f"Verified {len(code)} bytes of SPARC code in one page")
+    # Assemble the monitor separately so CI never needs an OEM program.
+    check_program(out, "monitor", images.assemble(out, "monitor"), 2)
 
 
 if __name__ == "__main__":
     check_files()
     with TemporaryDirectory() as tmp:
         check_replays(Path(tmp))
-        check_counter(Path(tmp))
+        check_programs(Path(tmp))

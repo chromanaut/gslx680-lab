@@ -1,8 +1,11 @@
+from io import StringIO
 from pathlib import Path
 import struct
 import unittest
+from unittest.mock import patch
 
 from images import pages
+from run import handoff
 from view import analyze, load, read
 
 
@@ -23,6 +26,38 @@ class ProbeTests(unittest.TestCase):
                 taps = [frames[i] for i in peaks if frames[i][4] == [928, 32, 1]]
                 self.assertEqual(len(taps), 4)
                 self.assertTrue(all(frame[-1].index(frame[5]) == 140 for frame in taps))
+
+    def replay_handoff(self, records):
+        status = "S b4820000 47534c32 00000001 00000000 00000000 01000000"
+        log = StringIO()
+        with (patch("run.command", side_effect=[status, *records]) as command,
+              patch("run.time.sleep"), patch("sys.stdout", new=StringIO())):
+            handoff(None, log)
+        self.assertEqual([call.args[1] for call in command.call_args_list], ["H"] + ["M"] * 24)
+        return [line.split(" ", 1)[1] for line in log.getvalue().splitlines()]
+
+    def test_recorded_handoffs(self):
+        for number, words in ((1, ["10131059", "101d1066"]), (2, ["1023106b", "10281071"])):
+            with self.subTest(run=number):
+                path = Path(__file__).with_name("examples") / f"handoff-{number}.txt"
+                records = [line.split(" ", 1)[1] for line in path.read_text().splitlines()]
+                self.assertEqual(self.replay_handoff(records), records)
+                # In these captures the monitor ran while the scan index stayed at zero.
+                for record in records:
+                    fields = record.split()
+                    self.assertEqual(fields[3], "00000000")  # index changes
+                    self.assertEqual(fields[4:8], ["00004000"] * 4)
+                    self.assertEqual(fields[8], "00000000")  # current index
+                    self.assertEqual(fields[9:], words)
+
+    def test_invalid_handoff(self):
+        sample = "M 47534c32 00000001" + " 00000000" * 8
+        with self.assertRaisesRegex(RuntimeError, "heartbeat stalled"):
+            self.replay_handoff([sample, sample])
+        with self.assertRaisesRegex(RuntimeError, "Invalid monitor record"):
+            self.replay_handoff([sample[:-1]])
+        with self.assertRaisesRegex(RuntimeError, "Invalid monitor record"):
+            self.replay_handoff([sample.replace("47534c32", "47534c31")])
 
     def test_bezel(self):
         def row(t, addr, peak=0, report=""):

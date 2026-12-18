@@ -41,6 +41,7 @@ def build(out, image):
     for name, data in programs.items():
         (out / f"{name}.bin").write_bytes(data)
     if image:
+        programs["monitor"] = assemble(out, "monitor")
         programs["scan"] = pages(image.read_bytes())
     with (out / "images.h").open("w") as f:
         print(f"#define HAVE_SCAN {int(bool(image))}", file=f)
