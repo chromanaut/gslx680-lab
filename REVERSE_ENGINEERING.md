@@ -97,7 +97,7 @@ Entry 23 publishes the report.
 After each call the dispatcher checks `0584` and can exit early.
 
 **Measured.** Each buffer holds 160 halfwords.
-The [sweeps and bezel tests](FINDINGS.md) map 140 channels to the screen and channel 140 to Home.
+The [sweeps and bezel tests](FINDINGS.md) map 140 channels to the screen and channel 140 to the bottom-center sensor.
 The final ten halfwords stayed at `AAAA`.
 
 **Measured.** [Live samples](FINDINGS.md#4-which-buffer-changes-during-live-acquisition) confirmed the alternating slot addresses.
@@ -383,6 +383,25 @@ The bridge holds the controller in reset before the reader reboots.
 **Inferred.** With these settings, `FF050058` affects the extent of buffer writes and `FF08004C` affects which samples vary.
 The individual bit meanings remain open.
 The channel numbers refer to positions in the raw buffer, with no assumption that they retain the OEM electrode mapping.
+
+## Scan register sequence
+
+**Observed in V1.1.7.** Routine `14D4` reads 16 unsigned halfwords starting at `0400` in CPU order.
+It writes each as a 32-bit value at `FF0800A0 + 4 × i` for indices 0–15.
+
+**Implemented independently.** [The probe](firmware/sequence.inc) generates the settings with two loops and a pair of final writes.
+The first seven settings count down from 25 to 19 in bits 4–0 while bits 9–5 hold 15.
+The next seven count down from 26 to 20 in bits 9–5 while bits 4–0 hold 15.
+The final pair uses the remaining endpoints, 26 and 19, in opposite fields.
+The upper nibble of the halfword also varies. The electrical meaning of these fields is unknown.
+
+The bridge loads four pages for these 480-byte probes.
+Each inserts the same calculations between the writes to `FF050058` and `FF08004C` in [experiment 16](#independent-scan-acquisition).
+The number after `seq` gives the number of consecutive registers written from `FF0800A0`.
+CI checks that adjacent variants differ only at the store instructions, with no-ops in the shorter sequence.
+
+**Measured.** [The comparison](FINDINGS.md#17-which-registers-extend-scan-coverage) links the first 14 writes to coverage of raw positions 0–139 and the write to `FF0800D8` to variation at position 140.
+We tested groups of settings. Individual register-to-electrode assignments remain open.
 
 ## Sources
 

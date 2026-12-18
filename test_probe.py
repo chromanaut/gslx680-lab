@@ -502,6 +502,38 @@ class ProbeTests(unittest.TestCase):
                 else:
                     self.assertEqual(lines[-1], "." * 150)
 
+    def test_independent_sequence_recordings(self):
+        # Positions in the five recorded runs, including the unidentified tail.
+        for mode, tag, start, stop, tail in (
+            ("seq0", ":", 40, 110, 0),
+            ("seq7", "=", 0, 110, 0),
+            ("seq14", "_", 0, 140, 0),
+            ("seq15", "~", 0, 141, 5),
+            ("seq16", "@", 0, 141, 5),
+        ):
+            path = Path(__file__).with_name("examples") / f"independent-{mode}.txt"
+            records = path.read_text().splitlines()
+            with (self.subTest(mode=mode), patch("run.check", side_effect=[74, 290]) as check,
+                  patch("run.command", side_effect=records), patch("sys.stdout", new=StringIO()) as output):
+                self.assertEqual(trace_word_map(None, mode), records)
+                self.assertEqual([c.args[1:] for c in check.call_args_list],
+                                 [(tag, "47534c35"), ("S", "47534c35")])
+                lines = output.getvalue().splitlines()
+                self.assertEqual(len(records), 5)
+                for line, index in zip(lines[:5], (3, 0, 1, 2, 3)):
+                    self.assertIn(f"index {index}  change after", line)
+                    self.assertTrue(line.endswith("A 75  B 75"))
+                changes = [line.split()[-4:] for line in lines if line.startswith("Changed channels")]
+                self.assertEqual(len(changes), 4)
+                for i, (_, a, _, b) in enumerate(changes):
+                    selected, other = (a, b) if i % 2 else (b, a)
+                    self.assertGreater(int(selected), 0)
+                    self.assertEqual(int(other), 0)
+                self.assertEqual(lines[-3], f"Varying positions 0-139  {min(stop, 140) - start}/140"
+                                 f"  position 140  {int(stop > 140)}/1  positions 141-149  {tail}/9")
+                self.assertEqual(lines[-2], f"Varying channels across both buffers ({stop - start + tail})")
+                self.assertEqual(lines[-1], "." * start + "#" * (stop - start) + "." * (150 - stop - tail) + "#" * tail)
+
     def test_independent_rejects_invalid_poll_records(self):
         path = Path(__file__).with_name("examples") / "independent-start.txt"
         rows = path.read_text().splitlines()

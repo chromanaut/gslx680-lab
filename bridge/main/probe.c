@@ -191,7 +191,8 @@ enum { MAP_ROWS = 5, DATA_WORDS = 75, MAP_WORDS = 4 + 2 * DATA_WORDS };
 enum { SWEEP_FIRST = 'a', SWEEP_LAST = 'z' };
 
 static bool is_word_map(char tag) {
-  return tag == 'Y' || tag == 'Z' || tag == '-' || tag == 'K' || (tag >= '0' && tag <= '9') ||
+  return tag == 'Y' || tag == 'Z' || tag == '-' || tag == 'K' ||
+         tag == ':' || tag == '=' || tag == '_' || tag == '~' || tag == '@' || (tag >= '0' && tag <= '9') ||
          (tag >= SWEEP_FIRST && tag <= SWEEP_LAST);
 }
 
@@ -298,6 +299,21 @@ static bool observe(void) {
 }
 #endif
 
+static bool upload_independent(char cmd) {
+  switch (cmd) {
+    case '0': return upload(independent_idle, sizeof independent_idle);
+    case '-': return upload(independent_basic, sizeof independent_basic);
+    case 'K': return upload(independent_mask, sizeof independent_mask);
+    case '9': return upload(independent, sizeof independent);
+    case ':': return upload(independent_seq0, sizeof independent_seq0);
+    case '=': return upload(independent_seq7, sizeof independent_seq7);
+    case '_': return upload(independent_seq14, sizeof independent_seq14);
+    case '~': return upload(independent_seq15, sizeof independent_seq15);
+    case '@': return upload(independent_seq16, sizeof independent_seq16);
+    default: return false;
+  }
+}
+
 void app_main(void) {
   usb_serial_jtag_driver_config_t cfg = {.tx_buffer_size = 2048, .rx_buffer_size = 256};
   ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&cfg));
@@ -331,6 +347,11 @@ void app_main(void) {
       case '0':
       case '-':
       case 'K':
+      case ':':
+      case '=':
+      case '_':
+      case '~':
+      case '@':
       case '9':
       case 'U': {
         // Only replace the independent counter. Start each diagnostic once.
@@ -342,14 +363,7 @@ void app_main(void) {
         if (cmd == 'U') {
           ok = upload(setup, sizeof setup) && set(0xe0, 0, 50);
         } else {
-          _Static_assert(sizeof independent == sizeof independent_idle &&
-                         sizeof independent == sizeof independent_basic && sizeof independent == sizeof independent_mask,
-                         "independent page counts differ");
-          const uint8_t* image = independent;
-          if (cmd == '0') image = independent_idle;
-          if (cmd == '-') image = independent_basic;
-          if (cmd == 'K') image = independent_mask;
-          ok = upload(image, sizeof independent) && set(0xe0, 0, 50) &&
+          ok = upload_independent(cmd) && set(0xe0, 0, 50) &&
                complete(0x4e80, MAP_ROWS * MAP_WORDS * sizeof(uint32_t));
         }
         ok = ok && status();

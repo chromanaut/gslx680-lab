@@ -35,7 +35,7 @@ CI runs after publication, so keep backups outside the repository.
 
 Start with the counter test.
 It runs a tiny program on the touch controller without a firmware backup.
-The same build can [set and restore scan registers](#6-set-and-restore-scan-registers) and [capture partial raw scans](#16-capture-raw-scans-without-an-oem-backup).
+With the same build, you can [set and restore scan registers](#6-set-and-restore-scan-registers), [start the scan engine](#16-capture-raw-scans-without-an-oem-backup) or [check all 141 mapped positions](#17-check-scan-coverage).
 Experiments 2–5 and 7–15 need a local backup of the original A4 or A4 Lite firmware (V1.1.7).
 
 > **Keep USB connected and skip the flash commands printed by ESP-IDF.**
@@ -420,3 +420,28 @@ python run.py a4lite captures/independent-mask.txt --independent mask
 Expect five timeouts with `idle`, which skips the start command.
 Compare the scan index and the counts beside **words different from fill** for `basic` and `mask`.
 The index can advance and both buffers can fill even when every channel stays constant.
+
+### 17. Check scan coverage
+
+After the counter test, leave the screen clear and run the full sequence.
+Use the build from experiment 16 or run `./build.sh` without a backup.
+
+```sh
+python run.py a4lite captures/seq16.txt --independent seq16
+```
+
+Look for **Varying positions** near the end.
+[Our Lite](FINDINGS.md#17-which-registers-extend-scan-coverage) showed `140/140` for positions 0–139 and `1/1` for position 140 across the five snapshots.
+The last nine positions have no known mapping, so the overall count can exceed 141.
+
+To see how coverage grows, run the shorter sequences with the same build.
+Wait for the reader to reboot between commands.
+
+```sh
+python run.py a4lite captures/seq0.txt --independent seq0
+python run.py a4lite captures/seq7.txt --independent seq7
+python run.py a4lite captures/seq14.txt --independent seq14
+python run.py a4lite captures/seq15.txt --independent seq15
+```
+
+The number after `seq` counts register writes. All five probes run the same loops and start the scan engine.
