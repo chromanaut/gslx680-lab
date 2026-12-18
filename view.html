@@ -18,7 +18,7 @@ pre{background:#132837;padding:16px;border-radius:10px;font-size:14px;line-heigh
 <section>
 <b>EEGOREAD A4 &nbsp; / &nbsp; GSLX680</b>
 <h1>Touch sensor readings</h1>
-<p>The grid uses the channel order measured with the original firmware and the display upright. Brighter cells show a larger increase from the first five seconds of idle readings. Blue indicates a decrease.</p>
+<p>The grid uses the channel order measured with the original firmware and the display upright. Brighter cells show a larger increase from the idle baseline. Blue indicates a decrease.</p>
 <div><button id="play">Play</button> <span id="stamp"></span></div>
 <input type="range" id="time" min="0" aria-label="Read time">
 <small>Jump to a signal peak</small>
@@ -26,7 +26,7 @@ pre{background:#132837;padding:16px;border-radius:10px;font-size:14px;line-heigh
 <pre id="status"></pre>
 <small>The green ring marks the estimate. A white cross marks a single OEM screen contact when available. Both use sensor units, 64 per cell, from the top left.</small>
 <p>Channel 140 at the lower left of the separate strip responds to the bottom-center sensor. Strip positions indicate memory order only.</p>
-<small>Each buffer read spans several scans. Independent scans contain raw readings only. For OEM scans, matching reports are sampled just before the read.</small>
+<small>Controller reports include differences from one scan. Raw buffer reads span several scans. For OEM scans, matching reports are sampled just before the read.</small>
 </section>
 </main>
 <script>
@@ -51,7 +51,7 @@ function draw(i){
  c.clearRect(0,0,840,1300);
  c.textAlign='center';
  c.font='23px monospace';
- for(let j=0;j<150;j++){
+ for(let j=0;j<Math.min(150,d.length);j++){
   const x=20+80*(j%10), y=j<140?20+80*Math.floor(j/10):1200;
   const k=j<140?grid[j]:j;
   const v=d[k], f=Math.sqrt(Math.max(0,Math.min(1,(Math.abs(v)-45)/1750)));
@@ -61,14 +61,19 @@ function draw(i){
   c.fillStyle=f>.49?'#0c1924':'#e1f0fa';
   c.fillText(v,x+38,y+46);
  }
- c.fillStyle='#abc3d1';c.fillText('AUXILIARY CHANNELS 140–149',420,1175);
+ c.fillStyle='#abc3d1';c.fillText(source==='C'?'BOTTOM SENSOR 140':'AUXILIARY CHANNELS 140–149',420,1175);
  const [estimate,ref]=points[i];
  if(estimate)marker(estimate,true);
  if(ref)marker(ref,false);
  $('stamp').textContent=t.toFixed(2)+' s / '+data.at(-1)[0].toFixed(1)+' s';
  const xy=p=>'across '+p[0]+'  down '+p[1];
- const result=t<5?'baseline':!estimate?'no contact':estimate==='bezel'?'bottom sensor':xy(estimate);
- const lines=['Estimate   '+result];
+ const result=source!=='C'&&t<5?'baseline':!estimate?'no contact':estimate==='bezel'?'bottom sensor':xy(estimate);
+ const lines=[(source==='C'?'Controller ':'Estimate   ')+result];
+ if(source==='C'){
+  lines.push('Scan       '+addr,'Peak       '+peak+'   channel '+d.indexOf(peak),'Verified against Python');
+  $('status').textContent=lines.join('\n');
+  return;
+ }
  if(source==='F'){
   const report=contact===null?'unavailable':!contact.length?'no contact':
    'X '+contact[0]+'  Y '+contact[1]+'  flag '+contact[2]+(contact[3]>1?' · first of '+contact[3]:'');

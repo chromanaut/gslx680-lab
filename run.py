@@ -8,6 +8,7 @@ import sys
 import time
 
 from images import LINE_READS, PERIOD_READS
+from reports import decode
 
 ROOT = Path(__file__).resolve().parent
 BUILD = ROOT / "build"
@@ -73,6 +74,28 @@ def capture(port, log, seconds, *, independent=False):
         index += 1
         time.sleep(0.013)
     print(f"Recorded {index} buffer reads in {log.name}")
+
+
+def capture_coordinates(port, log, seconds):
+    print("Keep the panel clear during baseline collection.", flush=True)
+    # The first report can still be the one seen in the last status read.
+    last = check(port, ">", "47534c37") - 1
+    start = time.monotonic()
+    count = 0
+    previous = None
+    print("Touch now. Lift between targets and swipe slowly.", flush=True)
+    while time.monotonic() - start < seconds:
+        reply = command(port, "R")
+        elapsed = time.monotonic() - start
+        sequence, point, _ = decode(reply, last)
+        print(f"{elapsed:.4f} {reply}", file=log, flush=True)
+        if point != previous:
+            print(f"{elapsed:6.2f} s  {sequence:6d}  {point or 'clear'}", flush=True)
+        last, previous = sequence, point
+        count += 1
+    if check(port, "S", "47534c37") <= last:
+        raise RuntimeError("Controller stopped after coordinate capture")
+    print(f"Verified {count} coordinate reports in {log.name}")
 
 
 def snapshots(port, op, tag):
@@ -391,6 +414,7 @@ def run():
     parser.add_argument("--devices", type=Path, default=Path.home() / ".config/gslx680-lab/devices")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--seconds", type=int, default=90, help="duration of an OEM scan capture")
+    mode.add_argument("--coordinates", type=int, metavar="SECONDS", help="verify on-controller coordinates")
     mode.add_argument("--touch", type=int, metavar="SECONDS", help="record independent scans without an OEM backup")
     mode.add_argument("--independent", choices=INDEPENDENT, help="compare scan settings without OEM code")
     mode.add_argument("--eviction", choices=EVICTION,
@@ -414,9 +438,9 @@ def run():
     diagnostic = (args.setup or args.live or args.registers or args.startup or args.visibility
                   or args.freshness or args.word_map or args.counter_read or args.line_sweep or args.period_sweep
                   or args.eviction or args.independent)
-    if (diagnostic or args.handoff or args.touch is not None) and not args.log:
+    if (diagnostic or args.handoff or args.touch is not None or args.coordinates is not None) and not args.log:
         parser.error("this experiment requires an output log")
-    if args.seconds < 6 or (args.touch is not None and args.touch < 6):
+    if any(n is not None and n < 6 for n in (args.seconds, args.touch, args.coordinates)):
         parser.error("allow at least six seconds")
     import serial
     from esptool.reset import HardReset
@@ -433,7 +457,10 @@ def run():
                 raise RuntimeError("No A4 response")
             print("   ID       B0       B4       B8       BC       RAM[0]")
             check(port, "C", "47534c31")
-            if args.touch is not None:
+            if args.coordinates is not None:
+                with args.log.open("x") as log:
+                    capture_coordinates(port, log, args.coordinates)
+            elif args.touch is not None:
                 check(port, "!", "47534c36")
                 with args.log.open("x") as log:
                     capture(port, log, args.touch, independent=True)
@@ -472,7 +499,7 @@ def run():
                         capture(port, log, args.seconds)
         finally:
             try:
-                if args.independent or args.touch is not None:
+                if args.independent or args.touch is not None or args.coordinates is not None:
                     command(port, "Q")  # hold the touch controller in reset before rebooting the reader
             finally:
                 HardReset(port, uses_usb=True)()

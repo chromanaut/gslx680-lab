@@ -437,6 +437,39 @@ We compare the estimate to `(Y, 896 − X)` only for a single contact with flag 
 The eight-byte sample includes only the first point of a multi-contact report.
 The [paired recording](FINDINGS.md#19-how-close-are-the-estimates-to-oem-reports) tests this convention. We have no display-pixel calibration.
 
+## Controller coordinate reports
+
+The [916-byte program](firmware/independent_coordinates.s) shares the scan setup and index checks from experiment 18.
+After two warm-up changes, the [coordinate loop](firmware/coordinates.inc) accumulates 32 scans per buffer into word sums at `4E80` and `5100`.
+It uses a fixed rounded mean, `(sum + 16) >> 5`, in place of the offline viewer’s five-second median.
+Each pass uses the 20 conflict reads from experiment 15 before reading the selected buffer.
+An index change during the read stops the probe and clears B0.
+
+The controller applies the [single-touch estimator](#estimating-one-contact) to the 141 signed differences.
+Even channels occupy the low half of each word. The CPU swaps the halfword offsets with XOR 2.
+It packs both halves before a word store. With separate halfword stores, both halves read back alike over I2C and the sum check failed.
+An early probe also stalled with consecutive divisions. Clearing `%y` and allowing three instructions before the second division worked on this Lite.
+
+### Report format
+
+| Host register | Meaning in this experiment |
+|---|---|
+| `80` | Scan number, zero while the controller replaces the report |
+| `84` | Zero for clear, `FFFFFFFF` for bezel, otherwise across in the high 16 bits and down in the low 16 bits |
+| `B0`, `B4` | Signature `47534C37` and latest published scan number |
+
+The counter starts after warm-up and includes 64 baseline scans. The first report is number 65.
+The bridge starts the probe with `>` and requests a sample with `R`.
+It requires two matching reads of the eight-byte report with a nonzero scan number.
+
+For verification, the controller keeps eight slots at `5400 + 320 × (scan & 7)`.
+It invalidates a slot before reuse and writes its scan number last.
+The bridge compares the slot header with the live report and rechecks the slot number after the slow read.
+Each log line contains elapsed seconds, `>` and 74 hexadecimal words.
+The first three words are scan number, report and sum of differences modulo 2³².
+The remaining 71 words hold the differences as signed halfwords with one zero pad.
+[The decoder](reports.py) checks increasing scan numbers, padding, the sum and agreement with Python during capture and replay.
+
 ## Sources
 
 - Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.

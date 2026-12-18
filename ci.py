@@ -32,7 +32,7 @@ def check_files():
 
 def check_replays(out):
     before, after = Path("view.html").read_text().split("/*data*/")
-    for name in ("sweeps", "bezel", "independent-touch", "paired"):
+    for name in ("sweeps", "bezel", "independent-touch", "paired", "controller"):
         html = out / f"{name}.html"
         view.render(Path("examples") / f"{name}.log.gz", html)
         payload = html.read_text().removeprefix(before).removesuffix(after)

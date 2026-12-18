@@ -205,6 +205,29 @@ static bool is_word_map(char tag) {
          (tag >= SWEEP_FIRST && tag <= SWEEP_LAST);
 }
 
+// Read the small live report first. Fetch its exact input from the matching
+// verification slot, which survives seven more updates during the I2C read.
+static bool coordinates(void) {
+  uint32_t live[2], check[2], record[74], sequence, signature;
+  for (unsigned retry = 0; retry < 4; ++retry) {
+    if (!read_reg(0x80, live, sizeof live) || !read_reg(0x80, check, sizeof check)) return false;
+    if (!live[0] || memcmp(live, check, sizeof live)) continue;
+    unsigned base = 0x5400 + 320 * (live[0] & 7);
+    if (!memory(base, (uint8_t*)record, sizeof record) ||
+        !memory(base, (uint8_t*)&sequence, sizeof sequence) ||
+        !read_reg(0xb0, &signature, sizeof signature)) return false;
+    if (signature != 0x47534c37) break;
+    if (sequence != live[0] || memcmp(live, record, sizeof live)) continue;
+    char line[2 + 9 * 74];
+    line[0] = '>';
+    for (unsigned i = 0; i < 74; ++i) snprintf(line + 1 + i * 9, 10, " %08lx", record[i]);
+    send_line(line);
+    return true;
+  }
+  strcpy(error, "ERROR no stable coordinate report");
+  return false;
+}
+
 static bool snapshot(unsigned row, char tag) {
   uint32_t words[MAP_WORDS];
   bool map = is_word_map(tag);
@@ -362,6 +385,7 @@ void app_main(void) {
       case '~':
       case '@':
       case '9':
+      case '>':
       case '!':
       case 'U': {
         // Only replace the independent counter. Start each diagnostic once.
@@ -370,7 +394,10 @@ void app_main(void) {
         row = 16;
         tag = 0;
         if (!halt()) break;
-        if (cmd == '!') {
+        if (cmd == '>') {
+          // Two warm-up scans, then 32 baseline samples from each buffer.
+          ok = upload(independent_coordinates, sizeof independent_coordinates) && set(0xe0, 0, 1400);
+        } else if (cmd == '!') {
           // The signature follows three scan intervals (about 56 ms on the Lite).
           ok = upload(independent_touch, sizeof independent_touch) && set(0xe0, 0, 100);
         } else if (cmd == 'U') {
@@ -381,7 +408,7 @@ void app_main(void) {
         }
         ok = ok && status();
         if (ok) {
-          if (cmd != '!') row = 0;
+          if (cmd != '!' && cmd != '>') row = 0;
           tag = cmd;
         }
         break;
@@ -441,8 +468,12 @@ void app_main(void) {
 #endif
         break;
       case 'R':
-        ok = snapshot(row, tag);
-        if (ok) ++row;
+        if (tag == '>') {
+          ok = coordinates();
+        } else {
+          ok = snapshot(row, tag);
+          if (ok) ++row;
+        }
         break;
 #if HAVE_SCAN
       case 'T':

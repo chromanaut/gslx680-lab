@@ -90,10 +90,14 @@ sampled:
     addcc %l1, 1, %l1
     ble wait_index               ! skip the same two warm-up intervals
     nop
+.ifdef COORDINATES
+.include "coordinates.inc"
+.else
     add %g7, 1, %o0              ! 47534c36 identifies continuous acquisition
     st %o0, [%g1 + 48]
     ba wait_index
     st %l1, [%g1 + 52]           ! B4 counts observed index changes after warm-up
+.endif
 stopped:
     st %g5, [%g4]
     ba stopped

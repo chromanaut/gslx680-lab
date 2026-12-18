@@ -12,6 +12,7 @@ __pycache__/
 *.o
 .DS_Store
 
+/controller.html
 /paired.html
 /independent-touch.html
 /sweeps.html
