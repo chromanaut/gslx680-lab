@@ -3,11 +3,14 @@
 import json
 import os
 from pathlib import Path
+import struct
 import subprocess
 from tempfile import TemporaryDirectory
 
+import budget
 import images
 import view
+from coordinates import GRID
 
 
 def check_files():
@@ -132,6 +135,10 @@ def check_eviction(out):
 def check_independent(out):
     for name, pages in images.INDEPENDENT_PAGES.items():
         check_program(out, name, (out / f"{name}.bin").read_bytes(), pages)
+    # The timed assembly reads an upright grid at a fixed address.
+    fixture = budget.fixture()
+    if (out / "budget.text").read_bytes()[0xc00:] != struct.pack(">140i", *(fixture[i] for i in GRID)):
+        raise SystemExit("Scan budget input differs from the reference grid")
     # Only the two scan limits, rounding constant and mean shift may change.
     reference = (out / "boot32.text").read_bytes()
     for shift in (2, 3, 4):

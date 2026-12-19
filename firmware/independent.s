@@ -86,6 +86,11 @@ poll:
     bne poll
     nop
 sampled:
+.ifdef SCAN_BUDGET
+    ba budget_sample
+    nop
+budget_return:
+.endif
 .ifdef STREAM
     add %l3, 1, %o0
     and %o0, 3, %o0
