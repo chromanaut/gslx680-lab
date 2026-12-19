@@ -1055,3 +1055,64 @@ every method's coordinate error and counted them separately. All other trials re
 expected count. The ranked methods can look steady while moving the two estimates away from
 their clean positions. Quiet correction merits further testing with moving pairs and a scan
 time budget before adding it to the controller.
+
+## 41. Does noise reduction improve position accuracy?
+
+**Usually in simulation. On the reader we can measure steadiness, but the actual fingertip
+center is unknown.** The raw estimate can be wrong too. The clean centroid used in experiment
+40 measures sensitivity to noise and can have its own bias near an edge or another finger.
+
+### Moving one finger beside another
+
+The [Lite idle check](examples/motion-idle.log.gz) had 165 clear samples. The [gesture run](examples/motion-touch.log.gz)
+recorded 745 samples, including a single-finger trip to the right edge and back and 280 uninterrupted
+two-finger samples. The left finger was meant to stay planted. Its strongest electrode switched
+between channels 65, 60 and 65 on scans 1711, 1714 and 1718. That moves the 3 × 3 window used
+to calculate position. The estimated horizontal coordinate went from 72 to 63 to 73.
+
+[Replay](motion.py) keeps the original detector and compares three estimates for each peak.
+**Quiet** uses experiment 40's local correction for centroid weights. **Blend** also averages
+the estimates from nearly tied neighboring windows within the same scan. It excludes windows
+containing another detected peak. A center must exceed the 64-count weight floor and lie within
+64 counts of the strongest eligible center. Its vote falls linearly to zero over that range.
+This is an offline candidate. No temporal averaging or previous finger positions are required.
+
+| Estimate | Left finger RMS step | Largest step | Closest pair separation |
+|---|---:|---:|---:|
+| Raw | 2.214 | 11.05 | 153.47 |
+| Quiet | 1.984 | 10.05 | 153.47 |
+| Blend | 0.943 | 2.24 | 156.46 |
+
+Units are 64 per cell. We identify the left finger by position because the fingers never cross.
+The three methods preserved all 280 pairs and agreed on Home decisions across five gesture logs.
+The smaller steps with blending do not establish which separation was right.
+
+### Known centers
+
+We simulated a light trip to the right edge, a diagonal, a pinch and a slide toward a stationary
+finger. Each went out and back once per idle log using the original sample times. We tested the
+triangular footprint from experiment 40 and a Gaussian with a standard deviation of 0.7 cells.
+Each case reused the same 777 idle grids from four recordings. All clean and noisy samples had
+the expected number of peaks. We matched pairs by the smaller total squared distance.
+
+RMS distance from the **specified center** in sensor units, including both fingers for pairs
+
+| Footprint | Path | Raw | Quiet | Blend |
+|---|---|---:|---:|---:|
+| Triangular | Edge | 4.70 | 4.55 | 4.56 |
+| Triangular | Diagonal | 5.54 | 5.53 | 5.43 |
+| Triangular | Pinch | 10.17 | 10.11 | 9.50 |
+| Triangular | One planted | 2.42 | 2.17 | 2.16 |
+| Gaussian | Edge | 4.51 | 5.07 | 5.07 |
+| Gaussian | Diagonal | 4.11 | 4.09 | 4.09 |
+| Gaussian | Pinch | 7.46 | 7.43 | 7.20 |
+| Gaussian | One planted | 2.47 | 2.39 | 2.39 |
+
+The Gaussian edge case shows why we need both measures. Quiet correction reduced RMS movement
+from the same estimator's clean output from 1.42 to 0.62, yet increased error relative to the
+specified center. For the triangular pinch, the largest noise-induced jump fell from 30.27 to
+2.24 with blending. Even then the RMS error from the specified center was 9.50.
+
+These shapes and additive noise are assumptions. Keep the firmware unchanged while checking
+edge bias, near-tied peaks and controller cost. Absolute accuracy on glass needs an independent
+position reference, such as a repeatably placed conductive tip at measured locations.

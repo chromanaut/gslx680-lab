@@ -1097,3 +1097,30 @@ After **Touch now**, hold the center lightly, then hold one finger width inside 
 Finally hold two fingers side by side near the center with a finger-width gap. Hold each for
 about eight seconds and lift between gestures. The [results](FINDINGS.md#40-can-local-correction-reduce-noise)
 use the bundled recordings and fixed time windows.
+
+### 41. Check moving touches against known positions
+
+Run the comparison without hardware. Open the replay and scrub around 30 seconds to see the
+left finger's peak switch between two adjacent columns. The markers use the original estimates.
+
+```sh
+python3 motion.py
+mkdir -p build
+python3 view.py examples/motion-touch.log.gz build/motion-touch.html
+```
+
+The first table compares estimates from the same real gestures. The simulation then adds
+recorded noise to moving contacts with known centers. The [results](FINDINGS.md#41-does-noise-reduction-improve-position-accuracy)
+explain why steadiness and accuracy can disagree.
+
+To repeat on a Lite with the counter build, keep the display clear during idle and startup.
+
+```sh
+python run.py a4lite captures/motion-idle.log --coordinates 10
+python run.py a4lite captures/motion-touch.log --coordinates 45
+```
+
+1. After **Touch now**, slide from the center to the right edge and back without lifting. Lift.
+2. Plant a finger on the left side halfway down the display. Place a second finger on the right.
+3. Keep the left finger still. Slide the right finger toward it, leaving a finger-width gap.
+   Pause, move it back to the right, then lift both. Keep both fingers on the display during the slide.
