@@ -32,13 +32,16 @@ def check_files():
 
 def check_replays(out):
     before, after = Path("view.html").read_text().split("/*data*/")
-    for name in ("sweeps", "bezel", "independent-touch", "paired", "controller"):
+    for name in ("sweeps", "bezel", "independent-touch", "paired", "controller", "two-finger-touch"):
         html = out / f"{name}.html"
         view.render(Path("examples") / f"{name}.log.gz", html)
         payload = html.read_text().removeprefix(before).removesuffix(after)
         replay = json.loads(payload)
         if not replay["data"] or not replay["peaks"] or len(replay["points"]) != len(replay["data"]):
             raise SystemExit(f"Missing sensor data in {html.name}")
+        if name == "two-finger-touch":
+            if len(replay["estimates"]) != len(replay["data"]) or len(replay["pairs"]) != 4:
+                raise SystemExit("Missing two-finger comparison data")
 
 
 def check_program(out, name, packed, pages):

@@ -13,12 +13,14 @@ Open it locally and select a peak or scrub through the recording.
 ```sh
 python3 -m unittest
 python3 view.py examples/controller.log.gz controller.html
+python3 view.py examples/two-finger-touch.log.gz two-finger.html
 python3 view.py examples/independent-touch.log.gz independent-touch.html
 python3 view.py examples/paired.log.gz paired.html
 python3 view.py examples/sweeps.log.gz sweeps.html
 python3 view.py examples/bezel.log.gz bezel.html
 ```
 
+Open `two-finger.html` to [compare the live report with two offline estimates](#38-find-two-fingers-on-the-screen).
 Open `controller.html` to see [positions calculated by the controller](#20-read-coordinates-from-the-controller).
 Open `independent-touch.html` to follow the estimate from raw scans alone.
 Open `paired.html` to [compare it with OEM reports](#19-compare-single-touch-coordinates) from a separate recording.
@@ -1012,3 +1014,29 @@ python run.py a4lite captures/lite-combined-center.log --held-start combined-cen
 Run `python3 held.py captures/lite-combined-touch.log --compare` to compare the recorded Home
 decision with an offline filter. The final score always uses the original reports.
 [The Lite results](FINDINGS.md#37-does-the-lite-recover-both-regions) include the cancelled press and the retry.
+
+### 38. Find two fingers on the screen
+
+For a hardware-free replay, open `two-finger.html` from the commands above. Under **Closest pair**
+select **57.64 s** and scrub through the pinch. The green ring follows the controller's single
+point. The cyan ring shows the additional peak calculated offline. The colors can switch fingers.
+
+To collect your own samples, use the counter build without a backup. Keep the Lite clear during
+the idle recording. Wait for **Touch now** on the second run.
+
+```sh
+python run.py a4lite captures/two-finger-idle.log --coordinates 10
+python run.py a4lite captures/two-finger-touch.log --coordinates 70
+python3 view.py captures/two-finger-touch.log build/my-two-finger.html
+```
+
+Stay inside the visible display. Hold each position for a few seconds and lift between gestures.
+
+1. Hold the left side, add a finger on the right at the same height, then lift the left finger first.
+2. Hold near the top center, add a finger near the bottom center, then lift the bottom finger first.
+3. Hold two fingers diagonally apart at upper left and lower right.
+4. Start wide across the middle. Slowly pinch until your fingertips meet, then spread them apart
+   again without lifting.
+
+The viewer prints intervals with two peaks and how often those peaks share one connected region.
+[The Lite results](FINDINGS.md#38-can-the-screen-resolve-two-fingers) explain the difference.

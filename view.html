@@ -23,18 +23,23 @@ pre{background:#132837;padding:16px;border-radius:10px;font-size:14px;line-heigh
 <input type="range" id="time" min="0" aria-label="Read time">
 <small>Jump to a signal peak</small>
 <div id="peaks"></div>
+<div id="compare" hidden>
+<small>Closest pair in each two-peak interval</small>
+<div id="pairs"></div>
+</div>
 <pre id="status"></pre>
-<small>The green ring marks the estimate. A white cross marks a single OEM screen contact when available. Both use sensor units, 64 per cell, from the top left.</small>
+<p id="legend" hidden>Green shows the controller report. Cyan rings show additional peaks estimated offline. Colors follow signal strength, so they can switch fingers.</p>
+<small id="ordinary">The green ring marks the estimate. A white cross marks a single OEM screen contact when available. Both use sensor units, 64 per cell, from the top left.</small>
 <p>Channel 140 at the lower left of the separate strip responds to the bottom-center sensor. Strip positions indicate memory order only.</p>
 <small>Controller reports include differences from one scan. Raw buffer reads span several scans. For OEM scans, matching reports are sampled just before the read.</small>
 </section>
 </main>
 <script>
-const {data,peaks,grid,pitch,points}=/*data*/;
+const {data,peaks,grid,pitch,points,estimates,pairs}=/*data*/;
 const $=id=>document.getElementById(id);
 const c=$('map').getContext('2d'), slider=$('time');
 slider.max=data.length-1;
-function marker(point,ring){
+function marker(point,ring,color='#67ffb3'){
  const [x,y]=point==='bezel'?[58,1238]:point.map(v=>18+80*v/pitch);
  c.beginPath();
  if(ring)c.arc(x,y,23,0,2*Math.PI);
@@ -43,7 +48,7 @@ function marker(point,ring){
   c.moveTo(x,y-14);c.lineTo(x,y+14);
  }
  c.lineWidth=9;c.strokeStyle='#071621';c.stroke();
- c.lineWidth=4;c.strokeStyle=ring?'#67ffb3':'#fff';c.stroke();
+ c.lineWidth=4;c.strokeStyle=ring?color:'#fff';c.stroke();
 }
 function draw(i){
  const [t,addr,span,irq,contact,peak,source,d]=data[i];
@@ -71,6 +76,19 @@ function draw(i){
  const lines=[(source==='C'?'Controller ':'Estimate   ')+result];
  if(source==='C'){
   lines.push('Scan       '+addr,'Peak       '+peak+'   channel '+d.indexOf(peak),'Verified against Python');
+  if(estimates){
+   const [regions,positions]=estimates[i];
+   lines.push('', 'Screen peaks '+positions.length+'   Regions '+regions);
+   for(const p of positions){
+    if(estimate!=='bezel'&&estimate&&p[0]===estimate[0]&&p[1]===estimate[1])continue;
+    marker(p,true,'#65edff');
+    lines.push('Additional '+xy(p));
+   }
+   if(positions.length===2){
+    const [[x,y],[u,v]]=positions;
+    lines.push('Separation '+(Math.hypot(x-u,y-v)/pitch).toFixed(2)+' cells');
+   }
+  }
   $('status').textContent=lines.join('\n');
   return;
  }
@@ -97,10 +115,19 @@ $('play').onclick=()=>{
  $('play').textContent='Pause';step();
 };
 slider.oninput=()=>{pause();draw(Number(slider.value))};
-for(const i of peaks){
- const a=document.createElement('button');a.textContent=data[i][0].toFixed(1)+' s';
- a.onclick=()=>{pause();draw(i)};$('peaks').append(a);
+function jumps(id,indices){
+ for(const i of indices){
+  const a=document.createElement('button');a.textContent=data[i][0].toFixed(2)+' s';
+  a.onclick=()=>{pause();draw(i)};$(id).append(a);
+ }
 }
-draw(peaks[0]??0);
+jumps('peaks',peaks);
+if(estimates){
+ $('ordinary').hidden=true;
+ $('legend').hidden=false;
+ $('compare').hidden=!pairs.length;
+ jumps('pairs',pairs);
+}
+draw(pairs?.[0]??peaks[0]??0);
 </script>
 </html>

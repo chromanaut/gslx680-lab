@@ -2,6 +2,7 @@
 
 import gzip
 import json
+from itertools import groupby
 from math import dist
 from pathlib import Path
 from statistics import median
@@ -9,6 +10,7 @@ import struct
 import sys
 
 from coordinates import GRID, PITCH, THRESHOLD, position, reference
+from peaks import screen
 from reports import decode
 
 
@@ -82,11 +84,31 @@ def locate(frames):
             for t, _, _, _, contact, _, _, delta in frames]
 
 
+def pair_runs(frames, estimates):
+    """Summarize uninterrupted runs of two peaks in the sampled controller reports."""
+    runs = []
+    for pair, indices in groupby(range(len(estimates)), lambda i: len(estimates[i][1]) == 2):
+        if not pair:
+            continue
+        rows = list(indices)
+        closest = min(rows, key=lambda i: dist(*estimates[i][1]))
+        separation = dist(*estimates[closest][1]) / PITCH
+        joined = sum(estimates[i][0] == 1 for i in rows)
+        print(f"{frames[rows[0]][0]:.2f}–{frames[rows[-1]][0]:.2f} s  {len(rows)} pairs, "
+              f"{joined} in one region, closest {separation:.2f} cells at {frames[closest][0]:.2f} s")
+        runs.append(closest)
+    return runs
+
+
 def render(log, out):
     rows = load(log)
     frames, peaks = analyze(rows)
     points = locate(frames)
     payload = dict(data=frames, peaks=peaks, points=points, grid=GRID, pitch=PITCH)
+    if frames and frames[0][6] == "C":
+        estimates = [screen(f[-1]) for f in frames]
+        if any(len(centers) > 1 for _, centers in estimates):
+            payload.update(estimates=estimates, pairs=pair_runs(frames, estimates))
     html = Path(__file__).with_name("view.html").read_text()
     with out.open("x") as f:
         f.write(html.replace("/*data*/", json.dumps(payload, separators=(",", ":"))))
