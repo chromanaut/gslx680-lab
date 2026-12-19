@@ -1046,9 +1046,9 @@ The viewer prints intervals with two peaks and how often those peaks share one c
 ### 39. Measure the idle cycle
 
 Play `common-idle.html` from the commands above. The dots show the screen median over four
-cycles, with the latest sample on the right. Toggle **Subtract median from screen cells** to
-see what remains. This changes only the displayed grid. Channel 140, the markers and the
-reported peak stay as recorded. The toggle needs a single scan per sample (`--coordinates`).
+cycles, with the latest sample on the right. Under **Screen cells**, choose **Subtract screen median**
+to see what remains. This changes only the displayed grid. Channel 140, the markers and the
+reported peak stay as recorded. The menu needs a single scan per sample (`--coordinates`).
 
 Compare applying the correction before detection with applying it only to the coordinate weights.
 
@@ -1069,3 +1069,31 @@ Hold the center lightly, lift, then tap it three times with pauses. Hold and rel
 Slide from the center to Home, lift, then slide from Home to the center. For your own recording,
 adjust `--hold` to cover just the first hold in seconds.
 [The results](FINDINGS.md#39-should-we-subtract-the-screen-median) include two borderline touch starts.
+
+### 40. Compare local noise correction
+
+Run the offline comparison, then open the two replays. These commands need no device or backup.
+
+```sh
+python3 local_noise.py
+mkdir -p build
+python3 view.py examples/local-idle.log.gz build/local-idle.html
+python3 view.py examples/local-touch.log.gz build/local-touch.html
+```
+
+Under **Screen cells**, switch between the original readings, screen median and local background.
+Watch the idle grid first. In the touch replay, select the last peak to see the two fingers.
+The menu changes the cell values only. The terminal comparison also measures the effect on
+coordinates and shows which detections would change if we filtered before finding peaks.
+
+To repeat on a Lite, use the counter build and keep the panel clear through startup and the idle run.
+
+```sh
+python run.py a4lite captures/local-idle.log --coordinates 12
+python run.py a4lite captures/local-touch.log --coordinates 45
+```
+
+After **Touch now**, hold the center lightly, then hold one finger width inside the left edge.
+Finally hold two fingers side by side near the center with a finger-width gap. Hold each for
+about eight seconds and lift between gestures. The [results](FINDINGS.md#40-can-local-correction-reduce-noise)
+use the bundled recordings and fixed time windows.

@@ -983,3 +983,75 @@ If no weight survives at a peak, it keeps the original centroid.
 
 The hold gives us one measure of steadiness. Absolute accuracy remains unknown. The gain is
 small enough to leave the firmware unchanged and track two fingers on the original readings next.
+
+## 40. Can local correction reduce noise?
+
+**Yes. The quiet-electrode estimate reduced typical idle variation by about 92% on both
+readers.** Its clearest benefit during touch was steadier single-finger coordinates. Keep
+detection on the original readings while testing this as a coordinate correction.
+
+### Estimating the background
+
+[Replay](local_noise.py) compares the original readings and experiment 39's screen median
+with three local methods. Each screen row has two groups of five alternating columns.
+Those are consecutive groups of five in raw channel order. All methods leave channel 140 alone.
+
+* **Positive** takes the second and third smallest readings in each group, averages them
+  and clamps the integer result to at least zero. It reduces only positive values, stopping at zero.
+  This models one operation inferred from the A4 V1.1.7 processing path at `0x25A0`.
+  The call at `0x2624` sorts the group, `0x2644–0x2678` averages selected ranks and
+  `0x26B4–0x26EC` applies the offset. The lab uses its own scans and baseline throughout.
+* **Signed** subtracts that pair's rounded mean in either direction.
+* **Quiet** averages readings within 16 counts of the rounded screen median. With fewer
+  than two qualifying electrodes in a group, it uses the screen median. We chose 16 for
+  this comparison because the largest idle residual after screen correction in experiment
+  39 was 14. A finger can raise most of a group and bias the ranked estimate.
+
+### Device recordings
+
+Median across the 140 channels of each channel's standard deviation in counts over time
+
+| Untouched recording | Samples | Raw | Screen | Positive | Signed | Quiet |
+|---|---:|---:|---:|---:|---:|---:|
+| [A4](examples/common-idle.log.gz) | 247 | 12.48 | 2.28 | 6.75 | 0.97 | 0.92 |
+| [Lite](examples/two-finger-idle.log.gz) | 167 | 11.84 | 2.96 | 6.74 | 1.02 | 0.96 |
+| [Lite repeat](examples/local-idle.log.gz) | 198 | 11.97 | 2.93 | 6.78 | 1.01 | 0.96 |
+
+The [new Lite run](examples/local-touch.log.gz) recorded 746 samples, including 161 consecutive
+pairs. We kept the original peaks and changed only the 3 × 3 centroid weights. The table gives
+RMS movement between adjacent samples in sensor units (64 per cell). For pairs, we choose the
+assignment with the smaller sum of squared movements so changes in pressure can swap peak order.
+
+| Hold | Seconds | Raw | Screen | Positive | Signed | Quiet |
+|---|---:|---:|---:|---:|---:|---:|
+| Light center | 7–11 | 1.234 | 0.813 | 0.886 | 0.754 | 0.794 |
+| Left edge | 20–24 | 1.376 | 0.936 | 1.277 | 0.953 | 0.969 |
+| Side by side | 35–41 | 0.931 | 0.882 | 0.689 | 0.666 | 0.885 |
+
+The quiet estimate reduced movement in six of seven hold windows across the recordings.
+In the earlier Lite diagonal hold it increased from 1.052 to 1.080. All four gesture logs
+retained the same Home decisions with corrected weights.
+
+**Correction before detection carries a cost.** At scan 2395 during lift, both ranked methods
+reduced the weaker peak from 205 to 166, below 180. Quiet correction kept it at 193
+but lost three single-peak samples in earlier Lite runs and added one A4 screen sample
+during a Home slide. The weights-only approach preserved all 611 sampled pairs.
+
+### Does a steadier point stay in the right place?
+
+We added each of the 612 untouched grids to four fixed synthetic signals. The reference is the
+centroid of the clean signal. This isolates the effect of additive noise and filter bias.
+It cannot establish physical accuracy. The table gives RMS error in sensor units.
+
+| Signal | Raw | Screen | Positive | Signed | Quiet |
+|---|---:|---:|---:|---:|---:|
+| Light | 1.887 | 0.912 | 1.558 | 0.701 | 0.597 |
+| Edge | 1.707 | 0.874 | 1.418 | 0.806 | 0.811 |
+| Pair | 1.203 | 0.732 | 4.749 | 4.757 | 0.495 |
+| Closer pair | 1.126 | 0.451 | 3.082 | 3.082 | 0.275 |
+
+The raw detector merged the closer pair in 3 of 612 trials. We excluded those three from
+every method's coordinate error and counted them separately. All other trials retained the
+expected count. The ranked methods can look steady while moving the two estimates away from
+their clean positions. Quiet correction merits further testing with moving pairs and a scan
+time budget before adding it to the controller.

@@ -8,7 +8,7 @@
 main{max-width:990px;margin:4vh auto;display:grid;grid-template-columns:minmax(280px,420px) 1fr;gap:5%;padding:20px}
 section{min-width:0}h1{margin:.2em 0;font-size:clamp(24px,3vw,36px);letter-spacing:-.04em}p,small{color:#abc3d1}
 b{color:#69dcc7;letter-spacing:.11em;font-size:13px}canvas{width:100%;height:auto}
-button{font:inherit;cursor:pointer;background:#1b3647;color:inherit;border:none;border-radius:7px;padding:6px 12px;margin:3px}
+button,select{font:inherit;cursor:pointer;background:#1b3647;color:inherit;border:none;border-radius:7px;padding:6px 12px;margin:3px}
 button:hover,button.on{background:#86e3c8;color:#10222b}input[type=range]{width:100%;accent-color:#74e6ca}
 pre{background:#132837;padding:16px;border-radius:10px;font-size:14px;line-height:1.7;white-space:pre-wrap}
 @media(max-width:720px){main{display:flex;flex-direction:column;margin:0 auto;gap:12px}canvas{max-width:340px;align-self:center}}
@@ -24,7 +24,11 @@ pre{background:#132837;padding:16px;border-radius:10px;font-size:14px;line-heigh
 <div id="common" hidden>
 <small>Rounded screen median · last 104 scans · <span id="offset"></span></small>
 <canvas id="trace" width="840" height="112" aria-label="Rounded screen median by scan, centered on zero"></canvas>
-<label><input type="checkbox" id="subtract"> Subtract median from screen cells</label><br>
+<label>Screen cells <select id="correction">
+<option value="raw">Original readings</option>
+<option value="screen">Subtract screen median</option>
+<option value="quiet">Subtract local background</option>
+</select></label><br>
 <small>Only the grid changes. Markers and peak values use the original readings.</small>
 </div>
 <small id="jump">Jump to a signal peak</small>
@@ -41,7 +45,7 @@ pre{background:#132837;padding:16px;border-radius:10px;font-size:14px;line-heigh
 </section>
 </main>
 <script>
-const {data,peaks,grid,pitch,points,estimates,pairs,offsets}=/*data*/;
+const {data,peaks,grid,pitch,points,estimates,pairs,offsets,localOffsets}=/*data*/;
 const $=id=>document.getElementById(id);
 const c=$('map').getContext('2d'), slider=$('time');
 slider.max=data.length-1;
@@ -72,7 +76,7 @@ function trace(i){
 function draw(i){
  const [t,addr,span,irq,contact,peak,source,d]=data[i];
  if(offsets)trace(i);
- const offset=offsets&&$('subtract').checked?offsets[i]:0;
+ const mode=offsets?$('correction').value:'raw';
  slider.value=i;
  c.clearRect(0,0,840,1300);
  c.textAlign='center';
@@ -80,7 +84,10 @@ function draw(i){
  for(let j=0;j<Math.min(150,d.length);j++){
   const x=20+80*(j%10), y=j<140?20+80*Math.floor(j/10):1200;
   const k=j<140?grid[j]:j;
-  const v=d[k]-(k<140?offset:0), f=Math.sqrt(Math.max(0,Math.min(1,(Math.abs(v)-45)/1750)));
+  let v=d[k];
+  if(k<140&&mode==='screen')v-=offsets[i];
+  if(k<140&&mode==='quiet')v-=localOffsets[i][Math.floor(k/5)];
+  const f=Math.sqrt(Math.max(0,Math.min(1,(Math.abs(v)-45)/1750)));
   const col=v>0?[255,201,80]:[60,154,252];
   c.fillStyle='rgb('+[25,46,62].map((n,m)=>Math.round(n+f*(col[m]-n))).join(',')+')';
   c.fillRect(x,y,76,76);
@@ -144,7 +151,7 @@ function jumps(id,indices){
 }
 if(offsets){
  $('common').hidden=false;
- $('subtract').onchange=()=>draw(Number(slider.value));
+ $('correction').onchange=()=>draw(Number(slider.value));
 }
 $('jump').hidden=!peaks.length;
 jumps('peaks',peaks);

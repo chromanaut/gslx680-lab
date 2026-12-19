@@ -10,7 +10,7 @@ import struct
 import sys
 
 from coordinates import GRID, PITCH, THRESHOLD, position, reference
-from peaks import screen, screen_median
+from peaks import quiet_offsets, screen, screen_median
 from reports import decode
 
 
@@ -107,6 +107,7 @@ def render(log, out):
     payload = dict(data=frames, peaks=peaks, points=points, grid=GRID, pitch=PITCH)
     if frames and frames[0][6] == "C":
         payload["offsets"] = [round(screen_median(f[-1])) for f in frames]
+        payload["localOffsets"] = [quiet_offsets(f[-1]) for f in frames]
         estimates = [screen(f[-1]) for f in frames]
         if any(len(centers) > 1 for _, centers in estimates):
             payload.update(estimates=estimates, pairs=pair_runs(frames, estimates))

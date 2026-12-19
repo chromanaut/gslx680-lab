@@ -49,6 +49,17 @@ def screen_median(delta):
     return median(delta[:140])
 
 
+def quiet_offsets(delta):
+    """Estimate background for each group of five alternating columns in a row."""
+    background = round(screen_median(delta))
+    offsets = []
+    for start in range(0, 140, 5):
+        # A wide touch can occupy most of a group. Avoid estimating it away.
+        quiet = [v for v in delta[start:start + 5] if abs(v - background) <= NOISE // 4]
+        offsets.append(round(sum(quiet) / len(quiet)) if len(quiet) >= 2 else background)
+    return offsets
+
+
 def screen(delta, *, weights=None):
     """Estimate each peak independently. The order can change as finger pressure changes."""
     points = []
