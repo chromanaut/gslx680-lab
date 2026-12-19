@@ -121,6 +121,7 @@ Start with the counter test.
 It runs a tiny program on the touch controller without a firmware backup.
 After the counter test, choose the data you want.
 
+- [Time the two-contact calculations](#42-measure-the-scan-budget)
 - [A4 Home and the bottom screen row](#33-separate-the-a4-home-sensor-from-the-bottom-row)
 - [Five-scan lift recovery](#32-test-five-scan-lift-recovery)
 - [Channels that settle one scan later](#31-test-channels-that-settle-one-scan-later)
@@ -1124,3 +1125,25 @@ python run.py a4lite captures/motion-touch.log --coordinates 45
 2. Plant a finger on the left side halfway down the display. Place a second finger on the right.
 3. Keep the left finger still. Slide the right finger toward it, leaving a finger-width gap.
    Pause, move it back to the right, then lift both. Keep both fingers on the display during the slide.
+
+### 42. Measure the scan budget
+
+Check the recorded output and compare timing without hardware.
+
+```sh
+python3 budget.py examples/budget-*.log.gz
+```
+
+For a fresh measurement, rebuild the counter test with `./build.sh` in the ESP-IDF environment.
+Use the command for your reader and leave the panel and bezel clear until the summary appears.
+The probe supplies two synthetic contacts internally.
+
+```sh
+python run.py a4lite captures/budget-lite.log --budget
+python run.py a4 captures/budget-a4.log --budget
+```
+
+Each run checks 144 intervals. A larger poll count means more time spent waiting for the
+next scan. Compare `blend` with `clear` to isolate the added calculations and with `empty`
+to estimate the remaining fraction of a scan. The [results](FINDINGS.md#42-do-the-two-contact-calculations-fit-in-one-scan)
+describe which parts of live touch handling remain unmeasured.

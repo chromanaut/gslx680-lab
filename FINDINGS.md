@@ -1116,3 +1116,46 @@ specified center. For the triangular pinch, the largest noise-induced jump fell 
 These shapes and additive noise are assumptions. Keep the firmware unchanged while checking
 edge bias, near-tied peaks and controller cost. Absolute accuracy on glass needs an independent
 position reference, such as a repeatably placed conductive tip at measured locations.
+
+## 42. Do the two-contact calculations fit in one scan?
+
+**Yes, for the fixed test case.** Both readers spent about 91% of the interval waiting for
+the next scan after local correction and blending four windows per contact. This leaves room
+to test live peak detection and tracking.
+
+We ran the [RAM probe](firmware/budget.s) twice on each reader with the panel clear.
+The [A4](examples/budget-a4.log.gz), [A4 repeat](examples/budget-a4-repeat.log.gz),
+[Lite](examples/budget-lite.log.gz) and [Lite repeat](examples/budget-lite-repeat.log.gz)
+all returned the expected values. Each run included 32 intervals per workload and 16
+near-empty intervals for calibration.
+
+| Work in the interval | Median wait polls across runs | Interval left | Estimated work |
+|---|---:|---:|---:|
+| Empty calibration | 18,644 | 100% | Reference |
+| Live clear scan with five-scan lift recovery | 17,931.5–17,933 | 96.2% | 0.71 ms |
+| Clear scan plus local correction | 17,169.5–17,170.5 | 92.1% | 1.46 ms |
+| Same plus one centroid per contact | 17,122–17,123.5 | 91.8% | 1.51 ms |
+| Local correction and four blended windows per contact on a clear scan | 16,980 | 91.1% | 1.65 ms |
+
+The [host](budget.py) subtracts the remaining counter from 65,536 to count unsuccessful polls
+before the index changed. We divide by the median empty wait. Milliseconds use the earlier
+approximation of 18.5 ms per scan. The extra arithmetic cost about **0.94 ms** over the clear
+scan, including about 0.76 ms for local correction and its verification checksum.
+
+### What the probe measures
+
+The scan engine runs normally. After baseline collection, scans 72–199 rotate the four
+workloads across all four hardware index positions. The extra work precedes the normal
+buffer read. The probe stops on an unexpected index transition or an active report during
+measurement. Scans 200–215 skip acquisition and wait for the next index with logging enabled.
+The bridge reads the frozen log only after completion.
+
+The second grid is a fixed 10 × 14 input in upright order. A histogram with tails clamped
+to ±64 finds the median. Both middle ranks are 6. The 28 groups have exact integer means.
+Python verifies the corrected grid checksum, the two centroids (376, 636) and (253, 247),
+and the blended results (380, 639) and (255, 251) against [experiment 41](motion.py).
+
+The two peaks and eligible windows are specified in advance and lie inside the grid.
+This measures the arithmetic for that case. A live implementation still needs to find peaks,
+select windows, handle edges and rounding, track contacts, and publish a pair with IRQ.
+The probe does not measure worst-case execution time or finger-to-reader latency.

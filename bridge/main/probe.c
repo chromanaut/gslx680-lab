@@ -733,6 +733,27 @@ void app_main(void) {
         ok = held_signature(tag) && held_frame(row, tag);
         if (ok) ++row;
         break;
+      case ';': {
+        // Run the fixed scan-budget probe only after the independent counter.
+        tag = 0;
+        scanning = false;
+        row = 0;
+        uint32_t marker;
+        ok = read_reg(0xb0, &marker, 4) && marker == 0x47534c31 && halt() &&
+             upload(budget, sizeof budget) && set(0xe0, 0, 1400) && status();
+        if (ok) tag = ';';
+        break;
+      }
+      case ',': {
+        uint32_t marker, words[4];
+        if (tag != ';' || row >= 144 || !read_reg(0xb0, &marker, 4) || marker != 0x47534c40 ||
+            !memory(0x3800 + 16 * row, (uint8_t*)words, sizeof words)) break;
+        char line[64];
+        snprintf(line, sizeof line, ", %lu %lu %08lx %08lx", words[0], words[1], words[2], words[3]);
+        send_line(line);
+        ++row;
+        continue;
+      }
       case '*':
         tag = 0;
         scanning = false;

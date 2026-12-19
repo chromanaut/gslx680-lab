@@ -8,6 +8,7 @@ import sys
 import time
 
 import boot
+import budget
 import drift
 import held
 import irq
@@ -72,6 +73,26 @@ def capture_held(port, log, mode):
     result = held.experiment(mode, read, lambda message: print(message, flush=True))
     print("end", file=log, flush=True)
     print(result, flush=True)
+
+
+def capture_budget(port, log):
+    print("Keep the panel and bezel clear for five seconds.", flush=True)
+    check(port, ";", "47534c3f")
+    # Let the timing loop finish before reading its frozen log.
+    time.sleep(2.7)
+    deadline = time.monotonic() + 1
+    reply = command(port, "S")
+    while reply.split()[2:3] == ["47534c3f"] and time.monotonic() < deadline:
+        time.sleep(0.05)
+        reply = command(port, "S")
+    if reply.split()[2:4] != ["47534c40", "000000d7"]:
+        raise RuntimeError(f"Scan budget probe did not finish cleanly: {reply}")
+    lines = []
+    for _ in range(144):
+        line = command(port, ",")
+        print(line, file=log)
+        lines.append(line)
+    budget.summarize(budget.parse(lines))
 
 
 def capture_boot(port, log):
@@ -607,6 +628,7 @@ def run():
     mode.add_argument("--touch", type=int, metavar="SECONDS", help="record independent scans without an OEM backup")
     mode.add_argument("--held-start", choices=tuple(held.MODES),
                       help="test held starts and lift recovery against an untouched reference")
+    mode.add_argument("--budget", action="store_true", help="measure spare scan time on a clear panel")
     mode.add_argument("--boot", action="store_true", help="time 30 controller resets per baseline length")
     mode.add_argument("--independent", choices=INDEPENDENT, help="compare scan settings without OEM code")
     mode.add_argument("--eviction", choices=EVICTION,
@@ -627,8 +649,8 @@ def run():
     mode.add_argument("--registers", action="store_true", help="compare live and restarted scan registers")
     mode.add_argument("--handoff", action="store_true", help="replace OEM processing with the SPARC monitor")
     args = parser.parse_args()
-    diagnostic = (args.held_start or args.boot or args.setup or args.live or args.registers or args.startup or args.visibility
-                  or args.freshness or args.word_map or args.counter_read or args.line_sweep or args.period_sweep
+    diagnostic = (args.held_start or args.budget or args.boot or args.setup or args.live or args.registers or args.startup
+                  or args.visibility or args.freshness or args.word_map or args.counter_read or args.line_sweep or args.period_sweep
                   or args.eviction or args.independent)
     durations = (args.touch, args.coordinates, args.compact, args.drift, args.bezel)
     streaming = args.wake is not None or any(n is not None for n in durations)
@@ -659,6 +681,9 @@ def run():
             if args.held_start:
                 with args.log.open("x") as log:
                     capture_held(port, log, args.held_start)
+            elif args.budget:
+                with args.log.open("x") as log:
+                    capture_budget(port, log)
             elif args.boot:
                 with args.log.open("x") as log:
                     capture_boot(port, log)
@@ -720,7 +745,7 @@ def run():
                         capture(port, log, args.seconds)
         finally:
             try:
-                if port.is_open and (args.held_start or args.boot or args.independent or streaming):
+                if port.is_open and (args.held_start or args.budget or args.boot or args.independent or streaming):
                     command(port, "Q")  # hold the touch controller in reset before rebooting the reader
             finally:
                 if port.is_open:
