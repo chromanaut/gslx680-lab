@@ -11,7 +11,7 @@ import sys
 
 from coordinates import GRID, PITCH, THRESHOLD, position, reference
 from peaks import quiet_offsets, screen, screen_median
-from reports import decode
+from reports import decode, decode_peaks
 
 
 def read(line):
@@ -66,11 +66,16 @@ def load(log):
         last = 0
         for line in f:
             time, reply = line.strip().split(maxsplit=1)
-            if reply.startswith("> "):
-                last, point, delta = decode(reply, last)
-                # Controller records supply a scan number and signed differences
-                # in place of a buffer address and raw readings.
-                rows.append((float(time), last, None, None, point, "C", delta))
+            if reply.startswith(("> ", '" ')):
+                # Controller records supply a scan number and signed differences.
+                # The peak probe also supplies channels and the completed wait.
+                details = None
+                if reply.startswith('"'):
+                    last, point, delta, channels, polls = decode_peaks(reply, last)
+                    details = dict(channels=channels, polls=polls)
+                else:
+                    last, point, delta = decode(reply, last)
+                rows.append((float(time), last, details, None, point, "C", delta))
             else:
                 rows.append(read(line))
         return rows
@@ -109,6 +114,15 @@ def render(log, out):
         payload["offsets"] = [round(screen_median(f[-1])) for f in frames]
         payload["localOffsets"] = [quiet_offsets(f[-1]) for f in frames]
         estimates = [screen(f[-1]) for f in frames]
+        if any(f[2] is not None for f in frames):
+            if any(f[2] is None for f in frames):
+                raise ValueError("cannot mix coordinate and peak probes")
+            waits = {}
+            for frame, (_, centers) in zip(frames, estimates):
+                waits.setdefault(len(centers), []).append(frame[2]["polls"])
+            for count, polls in sorted(waits.items()):
+                print(f"{count} screen peaks  {len(polls)} samples  {min(polls)}–{max(polls)} wait polls  "
+                      f"median {median(polls):g}")
         if any(len(centers) > 1 for _, centers in estimates):
             payload.update(estimates=estimates, pairs=pair_runs(frames, estimates))
     html = Path(__file__).with_name("view.html").read_text()

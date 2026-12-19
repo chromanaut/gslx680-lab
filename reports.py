@@ -4,6 +4,7 @@ import re
 import struct
 
 from coordinates import position
+from peaks import local_peaks
 
 
 def unpack_point(report):
@@ -31,3 +32,21 @@ def decode(reply, last):
     if point != expected:
         raise ValueError(f"scan {sequence} reported {point}, expected {expected}")
     return sequence, point, delta
+
+
+def decode_peaks(reply, last):
+    """Verify peak count and the two strongest channels on the same scan."""
+    if not re.fullmatch(r'"(?: [0-9a-f]{8}){76}', reply):
+        raise ValueError("invalid peak record")
+    record, packed, remaining = reply.rsplit(" ", 2)
+    sequence, point, delta = decode(">" + record[1:], last)
+    channels = local_peaks(delta)
+    expected = len(channels) << 16
+    for i, channel in enumerate(channels[:2]):
+        expected |= (255 - channel) << (8 - 8 * i)
+    if int(packed, 16) != expected:
+        raise ValueError(f"scan {sequence} reported {packed}, expected {expected:08x}")
+    polls = 65536 - int(remaining, 16)
+    if not 0 < polls < 65536:
+        raise ValueError("invalid peak poll count")
+    return sequence, point, delta, channels[:2], polls

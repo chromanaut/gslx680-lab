@@ -201,6 +201,11 @@ next_row:
     or %l0, %i4, %l0
 
 publish:
+.ifdef LIVE_PEAKS
+    ba peak_scan
+    nop
+peak_return:
+.endif
 .ifdef SEPARATE_BEZEL
     or %l0, %l6, %l0
 .endif
@@ -236,7 +241,11 @@ synthetic_done:
 .ifdef RECOVERY
     add %g7, LIFT_SIGNATURE, %o0
 .else
+.ifdef LIVE_PEAKS
+    add %g7, 12, %o0             ! 47534c41
+.else
     add %g7, 2, %o0              ! 47534c37
+.endif
 .endif
 .endif
     st %o0, [%g1 + 48]

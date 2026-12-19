@@ -86,6 +86,13 @@ poll:
     bne poll
     nop
 sampled:
+.ifdef LIVE_PEAKS
+    ! Complete the previous slot before selecting the next one.
+    cmp %l1, 64
+    bg,a peak_timed
+    st %l2, [%g6 + 300]
+peak_timed:
+.endif
 .ifdef SCAN_BUDGET
     ba budget_sample
     nop

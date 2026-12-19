@@ -91,6 +91,9 @@ function draw(i){
   const col=v>0?[255,201,80]:[60,154,252];
   c.fillStyle='rgb('+[25,46,62].map((n,m)=>Math.round(n+f*(col[m]-n))).join(',')+')';
   c.fillRect(x,y,76,76);
+  if(source==='C'&&span?.channels.includes(k)){
+   c.lineWidth=4;c.strokeStyle='#fff';c.strokeRect(x+2,y+2,72,72);
+  }
   c.fillStyle=f>.49?'#0c1924':'#e1f0fa';
   c.fillText(v,x+38,y+46);
  }
@@ -104,6 +107,7 @@ function draw(i){
  const lines=[(source==='C'?'Controller ':'Estimate   ')+result];
  if(source==='C'){
   lines.push('Scan       '+addr,'Peak       '+peak+'   channel '+d.indexOf(peak),'Verified against Python');
+  if(span)lines.push('Live peaks '+(span.channels.join(', ')||'none'), 'Wait polls '+span.polls);
   if(estimates){
    const [regions,positions]=estimates[i];
    lines.push('', 'Screen peaks '+positions.length+'   Regions '+regions);
@@ -158,6 +162,9 @@ jumps('peaks',peaks);
 if(estimates){
  $('ordinary').hidden=true;
  $('legend').hidden=false;
+ if(data[0][2]?.channels){
+  $('legend').textContent='White outlines mark the two strongest screen peaks found by the controller. Green is its reported point. Cyan positions are calculated offline. Strength order can switch fingers.';
+ }
  $('compare').hidden=!pairs.length;
  jumps('pairs',pairs);
 }
