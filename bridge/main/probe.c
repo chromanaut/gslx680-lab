@@ -460,7 +460,9 @@ static bool irq_sample(void) {
 // Idle waits return to USB periodically without touching the I2C bus.
 static bool coordinates(char cmd) {
   static int64_t deadline;
-  uint32_t live[2], check[2], record[74], sequence, signature;
+  const bool peaks = cmd == '"';
+  const bool snapshot = cmd == 'R' || peaks;
+  uint32_t live[2], check[2], record[76], sequence, signature;
   char line[128];
   int pos = 0;
   if (cmd == '&') {
@@ -481,11 +483,11 @@ static bool coordinates(char cmd) {
     }
     pos = snprintf(line, sizeof line, "& %" PRId64 " %" PRId64 " ", request, fired ? edge.time : 0);
   }
-  int64_t start = cmd != 'R' ? esp_timer_get_time() : 0;
+  int64_t start = !snapshot ? esp_timer_get_time() : 0;
   for (unsigned retry = 0; retry < 4; ++retry) {
     if (!read_reg(0x80, live, sizeof live) || !read_reg(0x80, check, sizeof check)) return false;
     if (!live[0] || memcmp(live, check, sizeof live)) continue;
-    if (cmd != 'R') {
+    if (!snapshot) {
       // Recheck an active contact after 30 ms of silence, even if the release edge was lost.
       int64_t end = esp_timer_get_time();
       if (cmd == '&') deadline = live[1] ? end + 30000 : 0;
@@ -494,16 +496,19 @@ static bool coordinates(char cmd) {
       send_line(line);
       return true;
     }
-    // The matching verification slot survives seven more updates.
-    unsigned base = 0x5400 + 320 * (live[0] & 7);
-    if (!memory(base, (uint8_t*)record, sizeof record) ||
+    // Peak timing becomes available one scan later. Read a completed slot.
+    if (peaks && live[0] <= 65) continue;
+    uint32_t wanted = live[0] - (peaks ? 1 : 0);
+    unsigned base = 0x5400 + 320 * (wanted & 7);
+    unsigned words = peaks ? 76 : 74;
+    if (!memory(base, (uint8_t*)record, words * sizeof(uint32_t)) ||
         !memory(base, (uint8_t*)&sequence, sizeof sequence) ||
         !read_reg(0xb0, &signature, sizeof signature)) return false;
-    if (signature != 0x47534c37) break;
-    if (sequence != live[0] || memcmp(live, record, sizeof live)) continue;
-    char line[2 + 9 * 74];
-    line[0] = '>';
-    for (unsigned i = 0; i < 74; ++i) snprintf(line + 1 + i * 9, 10, " %08lx", record[i]);
+    if (signature != (peaks ? 0x47534c41 : 0x47534c37)) break;
+    if (sequence != wanted || record[0] != wanted || (!peaks && live[1] != record[1])) continue;
+    char line[2 + 9 * 76];
+    line[0] = peaks ? '"' : '>';
+    for (unsigned i = 0; i < words; ++i) snprintf(line + 1 + i * 9, 10, " %08lx", record[i]);
     send_line(line);
     return true;
   }
@@ -780,6 +785,7 @@ void app_main(void) {
       case '+':
       case '}':
       case '>':
+      case '"':
       case '!':
       case 'U': {
         // Only replace the independent counter. Start each diagnostic once.
@@ -798,6 +804,8 @@ void app_main(void) {
           if (cmd == ']') image = irq_touch;
           if (cmd == '}') image = irq_missing;
           ok = upload(image, sizeof independent_coordinates) && set(0xe0, 0, 1400);
+        } else if (cmd == '"') {
+          ok = upload(live_peaks, sizeof live_peaks) && set(0xe0, 0, 1400);
         } else if (cmd == '+' || cmd == 'J') {
           row = 128;  // first complete block covers scans 65 through 128
           ok = cmd == 'J' ? upload(bezel, sizeof bezel) : upload(drift, sizeof drift);
@@ -893,8 +901,8 @@ void app_main(void) {
         ok = tag == '>' && coordinates(cmd);
         break;
       case 'R':
-        if (tag == '>') {
-          ok = coordinates(cmd);
+        if (tag == '>' || tag == '"') {
+          ok = coordinates(tag == '"' ? tag : cmd);
         } else {
           ok = snapshot(row, tag);
           if (ok) ++row;

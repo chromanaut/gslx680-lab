@@ -16,7 +16,7 @@ import reader
 import wake
 from compact import parse_poll, summarize
 from images import LINE_READS, PERIOD_READS
-from reports import decode
+from reports import decode, decode_peaks
 
 ROOT = Path(__file__).resolve().parent
 BUILD = ROOT / "build"
@@ -136,10 +136,12 @@ def capture(port, log, seconds, *, independent=False):
     print(f"Recorded {index} buffer reads in {log.name}")
 
 
-def capture_coordinates(port, log, seconds):
+def capture_coordinates(port, log, seconds, *, peaks=False):
     print("Keep the panel clear during baseline collection.", flush=True)
     # The first report can still be the one seen in the last status read.
-    last = check(port, ">", "47534c37") - 1
+    signature = "47534c41" if peaks else "47534c37"
+    # The peak probe reads one slot behind so its wait time is complete.
+    last = check(port, '"' if peaks else ">", signature) - (2 if peaks else 1)
     start = time.monotonic()
     count = 0
     previous = None
@@ -147,15 +149,19 @@ def capture_coordinates(port, log, seconds):
     while time.monotonic() - start < seconds:
         reply = command(port, "R")
         elapsed = time.monotonic() - start
-        sequence, point, _ = decode(reply, last)
+        if peaks:
+            sequence, _, _, point, _ = decode_peaks(reply, last)
+        else:
+            sequence, point, _ = decode(reply, last)
         print(f"{elapsed:.4f} {reply}", file=log, flush=True)
         if point != previous:
             print(f"{elapsed:6.2f} s  {sequence:6d}  {point or 'clear'}", flush=True)
         last, previous = sequence, point
         count += 1
-    if check(port, "S", "47534c37") <= last:
+    if check(port, "S", signature) <= last:
         raise RuntimeError("Controller stopped after coordinate capture")
-    print(f"Verified {count} coordinate reports in {log.name}")
+    kind = "peak" if peaks else "coordinate"
+    print(f"Verified {count} {kind} reports in {log.name}")
 
 
 def reconnect(port, device, devices):
@@ -624,6 +630,7 @@ def run():
     mode.add_argument("--bezel", type=int, metavar="SECONDS", help="log independent bezel and screen signals")
     mode.add_argument("--drift", type=int, metavar="SECONDS", help="track every scan against a fixed baseline")
     mode.add_argument("--compact", type=int, metavar="SECONDS", help="time the eight-byte coordinate report")
+    mode.add_argument("--peaks", type=int, metavar="SECONDS", help="verify live screen peak detection")
     mode.add_argument("--coordinates", type=int, metavar="SECONDS", help="verify on-controller coordinates")
     mode.add_argument("--touch", type=int, metavar="SECONDS", help="record independent scans without an OEM backup")
     mode.add_argument("--held-start", choices=tuple(held.MODES),
@@ -652,7 +659,7 @@ def run():
     diagnostic = (args.held_start or args.budget or args.boot or args.setup or args.live or args.registers or args.startup
                   or args.visibility or args.freshness or args.word_map or args.counter_read or args.line_sweep or args.period_sweep
                   or args.eviction or args.independent)
-    durations = (args.touch, args.coordinates, args.compact, args.drift, args.bezel)
+    durations = (args.touch, args.coordinates, args.peaks, args.compact, args.drift, args.bezel)
     streaming = args.wake is not None or any(n is not None for n in durations)
     if args.seconds is not None and (diagnostic or args.handoff or streaming):
         parser.error("--seconds only applies to OEM scans, --irq and --reader")
@@ -703,9 +710,9 @@ def run():
             elif args.compact is not None:
                 with args.log.open("x") as log:
                     capture_compact(port, log, args.compact)
-            elif args.coordinates is not None:
+            elif args.coordinates is not None or args.peaks is not None:
                 with args.log.open("x") as log:
-                    capture_coordinates(port, log, args.coordinates)
+                    capture_coordinates(port, log, args.coordinates or args.peaks, peaks=args.peaks is not None)
             elif args.touch is not None:
                 check(port, "!", "47534c36")
                 with args.log.open("x") as log:

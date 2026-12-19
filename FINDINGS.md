@@ -1159,3 +1159,50 @@ The two peaks and eligible windows are specified in advance and lie inside the g
 This measures the arithmetic for that case. A live implementation still needs to find peaks,
 select windows, handle edges and rounding, track contacts, and publish a pair with IRQ.
 The probe does not measure worst-case execution time or finger-to-reader latency.
+
+## 43. Can the controller find two peaks in a live scan?
+
+**Yes. On the Lite the controller kept both peaks for 366 consecutive sampled reports.**
+In 119 of those reports the peaks shared one connected patch. All 192 [idle samples](examples/peaks-idle.log.gz)
+were clear. The peak count and strongest channels agreed with [Python](peaks.py) on all 815
+[gesture samples](examples/peaks-touch.log.gz), including every clear sample.
+
+| Gesture | Seconds | Screen peaks | Samples |
+|---|---:|---:|---:|
+| Left-to-right swipe | 7.68–10.52 | 1 | 47 |
+| Left finger before the second landed | 16.77–17.39 | 1 | 11 |
+| Hold, pinch and spread | 17.45–39.88 | 2 | 366 |
+| Left finger after the right lifted | 39.94–47.25 | 1 | 120 |
+
+At 24.08 seconds (scan 1383), the controller selected channels 63 and 62. The estimated
+centers were 2.03 cells apart, the closest sampled pair. This is one gesture and does not
+establish the resolution limit. At scan 1739 channels 63 and 66 both read 650. The lower
+channel won the tie. The stronger peak switched sides 12 times. Strength order alone cannot
+provide stable finger IDs.
+
+### What ran on the chip?
+
+The [SPARC probe](firmware/live_peaks.s) adds local maxima to the original single-point
+diagnostic. It rearranges channels 0–139 into physical order and excludes the bezel. It visits
+equal readings at or above 180 connected by sides or corners. A stronger neighbor disqualifies
+the whole group. A flat peak counts once, using the lowest raw channel number. The probe
+counts every peak and keeps the two strongest channels. The second coordinate in the replay
+still comes from Python. The ordinary reader report remains single-touch.
+
+The bridge reads one completed slot behind the latest report. Two extra words at byte offsets
+296 and 300 hold the peak count and channel keys, then the remaining poll counter. The upper
+halfword of the first word holds the count. The next two bytes encode the first and second
+channels as 255 minus the raw index, with zero for an empty slot. [Decoding](reports.py)
+checks sequence, checksum, original point, peak result and poll range against the same scan.
+
+### How much time remains?
+
+The median wait was 18,203 polls with no contact, 17,745 with one peak and 17,680 with two.
+Against the [empty wait](#42-do-the-two-contact-calculations-fit-in-one-scan) of 18,644 polls,
+the two-peak path left about 94.8% of the scan interval. The controller advanced about 54 scans
+per second while the host sampled about 16. Checks cover the sampled reports only.
+
+This probe measures detection and the original single coordinate. It excludes lift recovery,
+noise correction, blending, a second coordinate, tracking and IRQ delivery. A combined timing
+test is still needed. The next experiment should keep the fingers identifiable through changes
+in pressure and independent lifts.

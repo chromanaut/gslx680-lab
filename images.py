@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 INDEPENDENT_PAGES = {
-    "budget": 29,
+    "budget": 29, "live_peaks": 11,
     "independent_idle": 3, "independent_basic": 3, "independent_mask": 3, "independent": 3,
     "independent_touch": 3, "independent_coordinates": 8,
     "irq_periodic": 8, "irq_touch": 8, "irq_missing": 8, "drift": 10, "bezel": 11,

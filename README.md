@@ -121,6 +121,7 @@ Start with the counter test.
 It runs a tiny program on the touch controller without a firmware backup.
 After the counter test, choose the data you want.
 
+- [Find screen peaks on the controller](#43-find-screen-peaks-on-the-controller)
 - [Time the two-contact calculations](#42-measure-the-scan-budget)
 - [A4 Home and the bottom screen row](#33-separate-the-a4-home-sensor-from-the-bottom-row)
 - [Five-scan lift recovery](#32-test-five-scan-lift-recovery)
@@ -1049,7 +1050,7 @@ The viewer prints intervals with two peaks and how often those peaks share one c
 Play `common-idle.html` from the commands above. The dots show the screen median over four
 cycles, with the latest sample on the right. Under **Screen cells**, choose **Subtract screen median**
 to see what remains. This changes only the displayed grid. Channel 140, the markers and the
-reported peak stay as recorded. The menu needs a single scan per sample (`--coordinates`).
+reported peak stay as recorded. The menu needs a single scan per sample (`--coordinates` or `--peaks`).
 
 Compare applying the correction before detection with applying it only to the coordinate weights.
 
@@ -1147,3 +1148,34 @@ Each run checks 144 intervals. A larger poll count means more time spent waiting
 next scan. Compare `blend` with `clear` to isolate the added calculations and with `empty`
 to estimate the remaining fraction of a scan. The [results](FINDINGS.md#42-do-the-two-contact-calculations-fit-in-one-scan)
 describe which parts of live touch handling remain unmeasured.
+
+### 43. Find screen peaks on the controller
+
+Replay the Lite recordings with Python alone. Each command verifies the peak counts and channel
+numbers against the saved readings before creating a new HTML file.
+
+```sh
+mkdir -p build
+python3 view.py examples/peaks-idle.log.gz build/peaks-idle.html
+python3 view.py examples/peaks-touch.log.gz build/peaks-touch.html
+```
+
+Open the touch replay at **24.08 s**. The white outlines show the two channels selected by the
+controller inside one connected patch. Green is the controller's reported point. Python calculates
+the cyan point. Scrub toward **30.69 s** to see the peaks tie and their ordering change.
+
+To repeat with the counter build, run `./build.sh` first. Keep the panel and bezel clear throughout
+the idle test and until **Touch now** in the second test.
+
+```sh
+python run.py a4lite captures/peaks-idle.log --peaks 12
+python run.py a4lite captures/peaks-touch.log --peaks 50
+```
+
+1. Swipe slowly across the center from left to right and lift.
+2. Place a finger on the left, add a second on the right and hold both.
+3. Slowly pinch until the fingertips meet, then spread them apart without lifting.
+4. Lift just the right finger. Wait a few seconds before lifting the left.
+
+The [results](FINDINGS.md#43-can-the-controller-find-two-peaks-in-a-live-scan) include the
+pinch, release sequence and time left for more work.
