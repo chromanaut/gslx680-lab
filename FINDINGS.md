@@ -1206,3 +1206,40 @@ This probe measures detection and the original single coordinate. It excludes li
 noise correction, blending, a second coordinate, tracking and IRQ delivery. A combined timing
 test is still needed. The next experiment should keep the fingers identifiable through changes
 in pressure and independent lifts.
+
+## 44. Can one heartbeat read combine two scans?
+
+Yes. Both USB recordings on December 18 stopped at a byte carry. The last block on
+each reader had the expected scan number and passed its checksum. The reader timestamps
+were 1.156 and 1.177 seconds after the previous block, consistent with 64 new scans.
+
+| Reader | Last accepted idle blocks | Expected B4 at block end | Observed B4 |
+|---|---|---|---|
+| A4 | 128–2222 (41 min) | `0x22C00` | `0x22CFF` |
+| Lite | 229–654 (8 min 24 s) | `0xA400` | `0xA4FF` |
+
+Neither segment contained a screen or bezel report after the evening gestures. Neither
+recording has a final heartbeat. The eight-hour test remains open.
+
+The controller publishes B4 with one word store. I²C transfers the low byte first.
+At the Lite transition from `0xA3FF` to `0xA400`, combining the old low byte `FF`
+with the new high byte `A4` explains the exact reading. To test that explanation,
+[the probe](firmware/rollover.s) writes only those two words, alternating in both
+directions with the scan engine off. Each row records the first read and the value
+accepted after two consecutive matching reads.
+
+| Reader | Samples | First read A4FF | First read A300 | Invalid confirmed reads |
+|---|---:|---:|---:|---:|
+| [A4](examples/rollover-a4.log.gz) | 4,096 | 7 | 8 | 0 |
+| [Lite](examples/rollover-a4lite.log.gz) | 4,096 | 5 | 7 | 0 |
+
+This deliberately forces a carry on every transition. The counts do not estimate the
+frequency during normal scanning. The fix belongs in the ESP32-S3 lab bridge. Both
+fixed-baseline modes now confirm B4, including the initial and final status checks.
+Existing replay checks still reject both failed heartbeat values.
+
+With scanning restored, the [A4](examples/checked-a4.log.gz) completed 104 blocks
+in 120.746 seconds between observations and the [Lite](examples/checked-a4lite.log.gz)
+completed 103 in 120.663 seconds. Each crossed 26 low-byte carries, including the
+last scan on the Lite. Both passed replay and the final heartbeat check with zero
+screen or bezel reports. The released single-finger program is unchanged.
