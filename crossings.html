@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A4 touch · Crossing replay</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c1924;color:#e4edf2;font:16px/1.5 system-ui}
+main{max-width:960px;margin:5vh auto;padding:0 22px}
+b{color:#87e6c9;letter-spacing:.12em;font-size:13px}
+h1{margin:.2em 0;font-size:clamp(24px,4vw,36px);letter-spacing:-.035em}
+p,label,small{color:#aec7d5}p{max-width:72ch}
+.controls,.row,.timeline{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+label{font-size:14px;flex:1}select,button{font:inherit;background:#1c384a;color:inherit;border:0;border-radius:7px;padding:9px;cursor:pointer}
+select{display:block;width:100%;font-size:16px;color:white;margin-top:4px}
+button:hover,button:focus-visible{outline:2px solid #a5d4e6}
+.plots{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+h2{font-size:16px;font-weight:550;margin:22px 0 8px}canvas{width:100%;display:block}
+.timeline{gap:5px;flex-wrap:nowrap;margin:22px 0 12px}
+.timeline button{flex:1;padding:8px 0;border-top:4px solid #73dcbe;border-radius:4px;font-variant-numeric:tabular-nums}
+.timeline .miss{border-color:#ffac71}button[aria-current=true]{color:#081522;background:#dfedf3}
+#play{width:75px}#note{font-weight:550}#score{margin-left:auto}
+@media(max-width:640px){.controls label:first-child{flex-basis:100%}.row{gap:8px}#score{margin:0}.timeline{gap:3px}main{padding:0 12px}}
+</style>
+<main>
+<b>GSLX680 LAB &nbsp; / &nbsp; 46</b>
+<h1>Which finger is which?</h1>
+<p>Compare the simulated fingertips with the IDs assigned from their sensor peaks. Try switching between Pass through and Reverse at the last sample.</p>
+<div class="controls">
+<label>Gesture<select id="gesture"></select></label>
+<label>Footprint<select id="shape"><option>Triangular</option><option>Gaussian</option></select></label>
+<label>Background<select id="noise"><option>Clean</option><option>Lite idle sample</option></select></label>
+</div>
+<div class="plots">
+<section><h2>Simulated fingers</h2><canvas id="truth" width="800" height="560"></canvas></section>
+<section><h2>Tracked peaks</h2><canvas id="result" width="800" height="560"></canvas></section>
+</div>
+<div class="timeline" id="steps" aria-label="Samples"></div>
+<div class="row"><button id="play">Play</button><span id="note" aria-live="polite"></span><small id="score"></small></div>
+<p>Each square is one sensor cell. The diagrams show the middle seven rows. Green ticks mark matching IDs, orange ticks mark a mismatch or missing ID. A question mark means the tracker declined to assign an ID.</p>
+</main>
+<script>
+const cases=/*data*/;
+const $=id=>document.getElementById(id);
+let frames,index,timer;
+function plot(name,points){
+ const ctx=$(name).getContext('2d');
+ ctx.fillStyle='#0c1924';ctx.fillRect(0,0,800,560);
+ ctx.fillStyle='#192f40';
+ for(let i=0;i<70;i++)ctx.fillRect(i%10*80,Math.floor(i/10)*80,77,77);
+ if(points.length===2&&points[0][0]===points[1][0]&&points[0][1]===points[1][1])
+  points=[[points[0][0],points[0][1],'1+2']];
+ for(const [x,y,id] of points){
+  ctx.fillStyle=id===1?'#ff9aea':id===2?'#65edff':'#f6ebd3';
+  ctx.beginPath();ctx.arc(x*80,(y-3)*80,id==='1+2'?46:34,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#0c1924';ctx.font='bold 34px system-ui';ctx.textAlign='center';
+  ctx.fillText(id,x*80,(y-3)*80+12);
+ }
+}
+function draw(i){
+ index=i;
+ const f=frames[i];
+ plot('truth',f.truth);plot('result',f.result);
+ $('note').textContent=f.status;
+ Array.from($('steps').children).forEach((b,k)=>b.setAttribute('aria-current',k===i));
+}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Play'}
+function load(){
+ stop();
+ frames=cases[$('gesture').value][$('shape').selectedIndex][$('noise').selectedIndex];
+ $('steps').replaceChildren();
+ for(const [i,f] of frames.entries()){
+  const b=document.createElement('button');
+  b.textContent=f.sample;
+  b.title=f.status;
+  if(!f.ok)b.className='miss';
+  b.onclick=()=>{stop();draw(i)};
+  $('steps').append(b);
+ }
+ $('score').textContent=frames.filter(f=>f.ok).length+' of '+frames.length+' samples match';
+ draw(Math.min(index??frames.length-1,frames.length-1));
+}
+for(const name of Object.keys(cases))$('gesture').add(new Option(name[0].toUpperCase()+name.slice(1),name));
+$('gesture').value='pass through';
+for(const select of document.querySelectorAll('select'))select.onchange=load;
+$('play').onclick=()=>{
+ if(timer){stop();return}
+ if(index===frames.length-1)draw(0);
+ $('play').textContent='Pause';
+ timer=setInterval(()=>{draw(index+1);if(index===frames.length-1)stop()},500);
+};
+load();
+</script>
+</html>

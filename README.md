@@ -1221,3 +1221,21 @@ lifts and the left keeps ID 1. Select **Grid only** to read the numbers under th
 
 [Results](FINDINGS.md#45-can-we-keep-finger-ids-when-the-stronger-contact-changes)
 cover seven intervals in four recordings. The IDs are calculated offline.
+
+### 46. Test crossings, merges and ambiguous lifts
+
+Run the simulation from the lab root with Python 3.10 or newer. No reader is required.
+
+```sh
+python3 crossings.py --html crossing-replay.html
+python3 -m unittest test_crossings
+```
+
+Open `crossing-replay.html` locally. Switch between **Pass through** and **Reverse**
+at sample 13. The simulated fingers end on opposite sides in the two cases, yet the
+tracker saw exactly the same input. Compare **Two rows** with **Half-row shift**
+to see how grid alignment changes the result.
+
+The terminal summarizes 144 trials per gesture. The replay offers a clean signal and
+one illustrative Lite background. [Results and assumptions](FINDINGS.md#46-when-do-finger-ids-become-ambiguous)
+explain the difference between a match at the end and continuous tracking.
