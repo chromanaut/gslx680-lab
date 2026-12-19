@@ -1239,3 +1239,27 @@ to see how grid alignment changes the result.
 The terminal summarizes 144 trials per gesture. The replay offers a clean signal and
 one illustrative Lite background. [Results and assumptions](FINDINGS.md#46-when-do-finger-ids-become-ambiguous)
 explain the difference between a match at the end and continuous tracking.
+
+### 47. Verify both coordinates on the controller
+
+Check a saved A4 or Lite run with Python alone. Each command verifies the ordinary
+report, peak order and both screen coordinates against the signed channel readings.
+
+```sh
+python3 dual.py examples/dual-fixed-a4.log.gz
+python3 dual.py examples/dual-idle-a4lite.log.gz
+python3 -m unittest test_dual
+```
+
+To repeat on a reader, run `./build.sh` from the lab root. Keep the panel and bezel
+clear and let the reader reboot between commands. Substitute `a4` for `a4lite` on the A4.
+
+```sh
+python run.py a4lite captures/dual-fixed-a4lite.log --dual-replay 15
+python run.py a4lite captures/dual-idle-a4lite.log --dual 12
+```
+
+The first run cycles through 16 fixed grids on the chip. All 16 must appear in
+the log. The second uses live readings. Expect only **0 points** for an untouched
+screen. [Results](FINDINGS.md#47-can-the-controller-calculate-both-screen-coordinates)
+include the saved runs from both readers.

@@ -1328,3 +1328,36 @@ For scoring only, each sample is matched to its known centers by minimum total
 squared distance. A count mismatch, equal-cost match or unresolved ID fails that
 sample. A merge means two simulated fingers produced only one peak. The near-tie
 column counts runs with at least one flagged pair-to-single transition.
+
+## 47. Can the controller calculate both screen coordinates?
+
+**Yes. Both controllers matched Python on all 486 sampled replay reports, including
+267 with two screen coordinates.** The [A4](examples/dual-idle-a4.log.gz) and
+[Lite](examples/dual-idle-a4lite.log.gz) also returned 194 clear samples each in
+12 seconds of live idle testing. The two-finger inputs came from recordings and
+synthetic grids. We have yet to test live gestures with this probe.
+
+| 15-second replay | No screen points | One | Two | Median wait polls with two |
+|---|---:|---:|---:|---:|
+| [A4](examples/dual-fixed-a4.log.gz) | 46 | 66 | 131 | 17,694 |
+| [A4 Lite](examples/dual-fixed-a4lite.log.gz) | 46 | 61 | 136 | 17,695 |
+
+Each reader saw the same [16 inputs](dual.py) repeatedly. Eight came from
+[experiment 43](examples/peaks-touch.log.gz). At the closest sampled pinch the
+chip returned (404, 486) and (274, 491) inside one connected patch. The other
+eight exercise the bezel, ties, corners, a flat peak, three peaks, and the
+detection and weighting thresholds. A stronger bezel still wins the ordinary
+single-point report while both screen positions remain available separately.
+
+The [live probe](firmware/dual.s) reuses the same 3×3 weighted centroid for both
+peaks. It adds 104 bytes to experiment 43, reaching 1,452 bytes of code or 12
+packed pages (1,548 bytes). The [replay probe](firmware/dual_replay.s) loads
+36 extra data pages at 0x0c00 and substitutes signed differences after baseline
+collection. The two-point median left about 95% of the experiment 42 empty wait.
+This measures spare scan time for these inputs. It excludes recovery, tracking
+and interrupt delivery.
+
+In each diagnostic slot, offsets 304 and 308 hold the strongest and second
+strongest screen points, with x in the high half and y in the low half. Zero
+means unused. The order can change with pressure. Stable finger IDs and a
+multi-touch reader report remain separate steps.

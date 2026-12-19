@@ -1,5 +1,8 @@
 ! Find independent maxima on real scans, keeping the single-point report intact.
 .set LIVE_PEAKS, 1
+.ifndef PEAK_SIGNATURE
+.set PEAK_SIGNATURE, 12           ! 47534c41
+.endif
 .include "independent_coordinates.s"
 
 ! Preserve %l0 (report), %l1, %l3..%l5, %l7 (sum) and the global registers.
@@ -125,5 +128,31 @@ peak_done:
     and %i1, 255, %i1
     or %i2, %i1, %i2
     st %i2, [%g6 + 296]
+.ifdef DUAL
+    ! %l0 normally already holds the first centroid. A winning bezel
+    ! suppresses it in the single-point report, but not in the two slots.
+    mov %l0, %l6
+    st %g0, [%g6 + 304]
+    st %g0, [%g6 + 308]
+    cmp %i0, 0
+    be dual_done
+    cmp %l6, -1
+    bne dual_first
+    add %g6, 12, %o2
+    srl %i0, 8, %i1
+    call centroid
+    xor %i1, 255, %i1
+dual_first:
+    st %l0, [%g6 + 304]
+    ld [%g6 + 296], %i1
+    andcc %i1, 255, %i1
+    be dual_done
+    nop
+    call centroid
+    xor %i1, 255, %i1
+    st %l0, [%g6 + 308]
+dual_done:
+    mov %l6, %l0
+.endif
     ba peak_return
     st %g0, [%g6 + 300]          ! next index change fills the poll counter

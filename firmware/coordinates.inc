@@ -34,6 +34,13 @@ selected:
     add %g6, %o2, %g6
     st %g0, [%g6]                ! invalidate before reuse
     add %g6, 12, %o2
+.ifdef DUAL_REPLAY
+    ! Sixteen 284-byte grids at 0xc00. Scan 65 selects grid zero.
+    sub %l1, 65, %l2
+    and %l2, 15, %l2
+    umul %l2, 284, %l2
+    add %l2, 0xc00, %l2
+.endif
     mov 0, %l6                   ! channel
     mov 0, %l7                   ! signed sum
     mov 0, %i0                   ! strongest delta
@@ -57,6 +64,9 @@ difference:
     add %o5, (1 << (BASELINE_SHIFT - 1)), %o5
     srl %o5, BASELINE_SHIFT, %o5
     sub %o4, %o5, %o4
+.ifdef DUAL_REPLAY
+    ldsh [%l2 + %o3], %o4
+.endif
     ! Publish whole words. Halfword stores duplicated the last value on I2C.
     andcc %l6, 1, %g0
     be even
@@ -121,6 +131,13 @@ bezel_ready:
     mov -1, %l0                  ! bezel
 .endif
 
+.ifdef DUAL
+    call centroid
+    nop
+    ba publish
+    nop
+centroid:
+.endif
     ! Convert the peak index to a bottom-up row and an interleaved column.
     wr %g0, %g0, %y
     mov 0, %i2                   ! weight
@@ -199,6 +216,10 @@ next_row:
     add %i4, 32, %i4
     sll %i3, 16, %l0
     or %l0, %i4, %l0
+.ifdef DUAL
+    retl
+    nop
+.endif
 
 publish:
 .ifdef LIVE_PEAKS
@@ -242,7 +263,7 @@ synthetic_done:
     add %g7, LIFT_SIGNATURE, %o0
 .else
 .ifdef LIVE_PEAKS
-    add %g7, 12, %o0             ! 47534c41
+    add %g7, PEAK_SIGNATURE, %o0
 .else
     add %g7, 2, %o0              ! 47534c37
 .endif

@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 INDEPENDENT_PAGES = {
-    "budget": 29, "live_peaks": 11, "rollover": 1,
+    "budget": 29, "live_peaks": 11, "rollover": 1, "dual": 12, "dual_replay": 12,
     "independent_idle": 3, "independent_basic": 3, "independent_mask": 3, "independent": 3,
     "independent_touch": 3, "independent_coordinates": 8,
     "irq_periodic": 8, "irq_touch": 8, "irq_missing": 8, "drift": 10, "bezel": 11,
@@ -100,9 +100,12 @@ def startup_pages(scan, probe, *, entry=0x4d80):
 
 
 def build(out, image):
+    from dual import fixture_pages
+
     programs = {name: assemble(out, name) for name in ("counter", "setup", *INDEPENDENT_PAGES)}
     for name, data in programs.items():
         (out / f"{name}.bin").write_bytes(data)
+    programs["dual_inputs"] = fixture_pages()
     if image:
         programs["monitor"] = assemble(out, "monitor")
         programs["scan"] = pages(image.read_bytes())

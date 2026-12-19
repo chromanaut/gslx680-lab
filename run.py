@@ -10,6 +10,7 @@ import time
 import boot
 import budget
 import drift
+import dual
 import held
 import irq
 import reader
@@ -163,6 +164,22 @@ def capture_coordinates(port, log, seconds, *, peaks=False):
         raise RuntimeError("Controller stopped after coordinate capture")
     kind = "peak" if peaks else "coordinate"
     print(f"Verified {count} {kind} reports in {log.name}")
+
+
+def capture_dual(port, log, seconds, *, fixed=False):
+    inputs = dual.fixtures() if fixed else None
+    signature = "47534c44" if fixed else "47534c43"
+    print("Replaying fixed inputs." if fixed else "Keep clear during baseline collection.", flush=True)
+    # Like the peak probe, read one completed slot behind the live report.
+    last = check(port, chr(0x5c if fixed else 0x60), signature) - 2
+    start = time.monotonic()
+    print("Recording.", flush=True)
+    while time.monotonic() - start < seconds:
+        reply = command(port, "R")
+        print(reply, file=log, flush=True)
+        last, _, _, _ = dual.decode(reply, last, inputs)
+    if check(port, "S", signature) <= last:
+        raise RuntimeError("controller stopped after dual capture")
 
 
 def reconnect(port, device, devices):
@@ -642,6 +659,8 @@ def run():
     mode.add_argument("--bezel", type=int, metavar="SECONDS", help="log independent bezel and screen signals")
     mode.add_argument("--drift", type=int, metavar="SECONDS", help="track every scan against a fixed baseline")
     mode.add_argument("--compact", type=int, metavar="SECONDS", help="time the eight-byte coordinate report")
+    mode.add_argument("--dual", type=int, metavar="SECONDS", help="verify two live screen coordinates")
+    mode.add_argument("--dual-replay", type=int, metavar="SECONDS", help="verify two coordinates on fixed inputs")
     mode.add_argument("--peaks", type=int, metavar="SECONDS", help="verify live screen peak detection")
     mode.add_argument("--coordinates", type=int, metavar="SECONDS", help="verify on-controller coordinates")
     mode.add_argument("--touch", type=int, metavar="SECONDS", help="record independent scans without an OEM backup")
@@ -671,7 +690,7 @@ def run():
     diagnostic = (args.held_start or args.budget or args.boot or args.setup or args.live or args.registers or args.startup
                   or args.visibility or args.freshness or args.word_map or args.counter_read or args.line_sweep or args.period_sweep
                   or args.eviction or args.independent)
-    durations = (args.touch, args.coordinates, args.peaks, args.compact, args.drift, args.bezel)
+    durations = (args.touch, args.coordinates, args.peaks, args.dual, args.dual_replay, args.compact, args.drift, args.bezel)
     streaming = args.rollover or args.wake is not None or any(n is not None for n in durations)
     if args.seconds is not None and (diagnostic or args.handoff or streaming):
         parser.error("--seconds only applies to OEM scans, --irq and --reader")
@@ -726,6 +745,10 @@ def run():
             elif args.compact is not None:
                 with args.log.open("x") as log:
                     capture_compact(port, log, args.compact)
+            elif args.dual is not None or args.dual_replay is not None:
+                with args.log.open("x") as log:
+                    capture_dual(port, log, args.dual or args.dual_replay, fixed=args.dual_replay is not None)
+                print(dual.summary(dual.replay(args.log)))
             elif args.coordinates is not None or args.peaks is not None:
                 with args.log.open("x") as log:
                     capture_coordinates(port, log, args.coordinates or args.peaks, peaks=args.peaks is not None)
