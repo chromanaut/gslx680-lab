@@ -1,6 +1,8 @@
 """Compare separate active regions with local peaks on the upright screen grid."""
 
-from coordinates import GRID, THRESHOLD, centroid
+from statistics import median
+
+from coordinates import GRID, NOISE, THRESHOLD, centroid
 
 
 def neighbors(index):
@@ -42,6 +44,16 @@ def region_count(delta):
     return sum(1 for _ in groups(delta))
 
 
-def screen(delta):
+def screen_median(delta):
+    """Estimate the shared offset of a single scan, excluding the bezel."""
+    return median(delta[:140])
+
+
+def screen(delta, *, weights=None):
     """Estimate each peak independently. The order can change as finger pressure changes."""
-    return region_count(delta), [centroid(delta, i) for i in local_peaks(delta)]
+    points = []
+    for i in local_peaks(delta):
+        # A broad signal can leave no positive weights after subtraction.
+        values = weights if weights is not None and weights[i] > NOISE else delta
+        points.append(centroid(values, i))
+    return region_count(delta), points

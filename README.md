@@ -13,6 +13,7 @@ Open it locally and select a peak or scrub through the recording.
 ```sh
 python3 -m unittest
 python3 view.py examples/controller.log.gz controller.html
+python3 view.py examples/common-idle.log.gz common-idle.html
 python3 view.py examples/two-finger-touch.log.gz two-finger.html
 python3 view.py examples/independent-touch.log.gz independent-touch.html
 python3 view.py examples/paired.log.gz paired.html
@@ -20,6 +21,7 @@ python3 view.py examples/sweeps.log.gz sweeps.html
 python3 view.py examples/bezel.log.gz bezel.html
 ```
 
+Open `common-idle.html` to [watch the idle cycle](#39-measure-the-idle-cycle).
 Open `two-finger.html` to [compare the live report with two offline estimates](#38-find-two-fingers-on-the-screen).
 Open `controller.html` to see [positions calculated by the controller](#20-read-coordinates-from-the-controller).
 Open `independent-touch.html` to follow the estimate from raw scans alone.
@@ -1040,3 +1042,30 @@ Stay inside the visible display. Hold each position for a few seconds and lift b
 
 The viewer prints intervals with two peaks and how often those peaks share one connected region.
 [The Lite results](FINDINGS.md#38-can-the-screen-resolve-two-fingers) explain the difference.
+
+### 39. Measure the idle cycle
+
+Play `common-idle.html` from the commands above. The dots show the screen median over four
+cycles, with the latest sample on the right. Toggle **Subtract median from screen cells** to
+see what remains. This changes only the displayed grid. Channel 140, the markers and the
+reported peak stay as recorded. The toggle needs a single scan per sample (`--coordinates`).
+
+Compare applying the correction before detection with applying it only to the coordinate weights.
+
+```sh
+python3 common_mode.py --idle examples/common-idle.log.gz examples/two-finger-idle.log.gz
+python3 common_mode.py --hold 6 12 examples/common-touch.log.gz
+python3 common_mode.py examples/two-finger-touch.log.gz examples/controller.log.gz
+```
+
+To repeat on the A4, leave the reader clear for the first run. On the second, wait for **Touch now**.
+
+```sh
+python run.py a4 captures/common-idle.log --coordinates 15
+python run.py a4 captures/common-touch.log --coordinates 52
+```
+
+Hold the center lightly, lift, then tap it three times with pauses. Hold and release Home.
+Slide from the center to Home, lift, then slide from Home to the center. For your own recording,
+adjust `--hold` to cover just the first hold in seconds.
+[The results](FINDINGS.md#39-should-we-subtract-the-screen-median) include two borderline touch starts.

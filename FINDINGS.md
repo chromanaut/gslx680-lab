@@ -940,3 +940,46 @@ controller, independent touch, paired, sweeps and bezel recordings, excluding ra
 collection. A broad single contact could still produce multiple maxima. Ordering peaks by
 strength can swap fingers. The next question is how to keep identities stable as strength
 changes and when one finger lifts.
+
+## 39. Should we subtract the screen median?
+
+**Keep the current detection threshold on the original readings.** Both readers show a shared
+idle cycle. Removing it before detection dropped the first recorded sample of two touches.
+Correcting only the coordinate weights kept those samples, with little change in position.
+
+### Untouched panels
+
+The screen median reversed sign after 13 scans and repeated after 26 (about 0.48 seconds).
+We paired samples by controller scan number because the host reads only every third or fourth
+scan. The correlations use the unrounded median of channels 0–139. Noise is the median across
+those channels of each channel's standard deviation over time.
+
+| Recording | Samples | Correlation at 13 scans | At 26 scans | Noise before → after |
+|---|---:|---:|---:|---:|
+| [A4](examples/common-idle.log.gz) | 247 | −0.9957 | +0.9968 | 12.48 → 2.28 |
+| [Lite](examples/two-finger-idle.log.gz) | 167 | −0.9916 | +0.9935 | 11.84 → 2.96 |
+
+Neither run reported a touch. The largest original idle reading was 23 against a threshold
+of 180. These recordings establish the pattern but leave its physical cause open.
+
+### Does the correction help during touch?
+
+[Replay](common_mode.py) subtracts the nearest integer median from the screen, leaving bezel
+channel 140 alone. **Full** uses the corrected grid for detection and centering. **Weights only**
+keeps the original peaks and regions and uses corrected values just for the 3 × 3 centroid.
+If no weight survives at a peak, it keeps the original centroid.
+
+* On the [A4](examples/common-touch.log.gz), all three methods found the same 189 active screen
+  samples, including the light hold and three taps. Across 84 consecutive steps of that hold,
+  RMS movement fell from 0.957 to 0.779 sensor units per sample with either correction. A cell
+  spans 64 units. The median shift across all active samples was one unit, with a maximum of three.
+  The offline Home rule accepted the hold and cancelled both slides in all three replays.
+* On the [Lite pinch run](examples/two-finger-touch.log.gz), all 450 two-peak samples survived.
+  Full correction lowered the first single touch at scan 602 from 180 to 166. The next sampled
+  scan, 605, reached 589 before correction.
+* In the [earlier Lite run](examples/controller.log.gz), full correction lowered scan 2744 from
+  183 to 171. Scan 2748 reached 721. Both gestures remained visible in the sampled logs.
+  We cannot infer a controller delay from the gaps between host reads.
+
+The hold gives us one measure of steadiness. Absolute accuracy remains unknown. The gain is
+small enough to leave the firmware unchanged and track two fingers on the original readings next.
