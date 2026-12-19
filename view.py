@@ -12,6 +12,7 @@ import sys
 from coordinates import GRID, PITCH, THRESHOLD, position, reference
 from peaks import quiet_offsets, screen, screen_median
 from reports import decode, decode_peaks
+from tracking import track
 
 
 def read(line):
@@ -124,7 +125,8 @@ def render(log, out):
                 print(f"{count} screen peaks  {len(polls)} samples  {min(polls)}–{max(polls)} wait polls  "
                       f"median {median(polls):g}")
         if any(len(centers) > 1 for _, centers in estimates):
-            payload.update(estimates=estimates, pairs=pair_runs(frames, estimates))
+            ids = list(track(centers for _, centers in estimates))
+            payload.update(estimates=estimates, pairs=pair_runs(frames, estimates), ids=ids)
     html = Path(__file__).with_name("view.html").read_text()
     with out.open("x") as f:
         f.write(html.replace("/*data*/", json.dumps(payload, separators=(",", ":"))))
