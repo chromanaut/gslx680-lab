@@ -15,7 +15,12 @@ def position(delta):
     if delta[140] == peak:
         return "bezel"
 
-    row, column = divmod(GRID.index(delta.index(peak)), 10)
+    return centroid(delta, delta.index(peak))
+
+
+def centroid(delta, channel):
+    """Use the 3 × 3 neighborhood of an above-threshold screen peak."""
+    row, column = divmod(GRID.index(channel), 10)
     across = down = total = 0
     for y in range(max(0, row - 1), min(14, row + 2)):
         for x in range(max(0, column - 1), min(10, column + 2)):

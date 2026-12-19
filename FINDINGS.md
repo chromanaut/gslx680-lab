@@ -902,3 +902,41 @@ every Home decision and release scan, including cancellation of all six slides.
 The candidate uses a peak available in the diagnostic log. The compact report lacks that value.
 A light touch near the boundary could be lost, so this remains a replay experiment. Neither the
 controller firmware nor the reader was changed.
+
+## 38. Can the screen resolve two fingers?
+
+**Yes, on the Lite we found two simultaneous peaks in 450 sampled reports.** The existing
+single-point probe stores the 140 screen differences from the same scan as its report.
+[Replay](peaks.py) uses those readings to estimate another point. The controller still reports
+one point. No firmware change or OEM image was needed.
+
+The [idle run](examples/two-finger-idle.log.gz) had 167 readings and a peak of 23 against a
+threshold of 180. The [gesture run](examples/two-finger-touch.log.gz) captured 1,164 readings,
+one every three or four controller scans. The table counts consecutive **samples** with two peaks.
+The controller point agreed with the strongest peak's estimate throughout.
+
+| Gesture | Time in recording | Two peaks | Of those, one connected region | Closest estimates in cells |
+|---|---|---:|---:|---:|
+| Left and right | 12.57–16.05 s | 59 | 0 | 7.36 |
+| Top and bottom | 27.92–32.69 s | 80 | 0 | 10.72 |
+| Diagonal | 43.34–46.35 s | 51 | 0 | 12.18 |
+| Pinch and spread | 52.46–68.08 s | 260 | 75 | 2.04 |
+
+### Why count peaks?
+
+The [upright grid](coordinates.py) connects cells sharing a side or corner. One method groups
+connected cells at or above 180. The other finds local maxima at or above 180, counting a flat
+top once and resolving ties by lowest raw channel number. It applies the existing 3 × 3 weighted
+centroid to each peak separately. Both methods exclude bezel channel 140.
+
+From 56.85 to 61.30 seconds, counting regions alone would have lost the second contact. At the
+closest sample, scan 3,188 at 57.64 seconds, three consecutive cells read **749, 349, 647**.
+The middle cell joined the regions while leaving two peaks. The estimated points were
+(277, 477) and (406, 455) in sensor units, with 64 units per cell. The neighborhoods share
+samples here, so the separation is an estimate. This run did not establish a minimum distance.
+
+The [regression tests](test_peaks.py) found no second peak in 6,886 earlier readings from the
+controller, independent touch, paired, sweeps and bezel recordings, excluding raw baseline
+collection. A broad single contact could still produce multiple maxima. Ordering peaks by
+strength can swap fingers. The next question is how to keep identities stable as strength
+changes and when one finger lifts.
