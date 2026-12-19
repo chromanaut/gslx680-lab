@@ -107,7 +107,21 @@ recovery_next:
 
 .ifdef LIFT_JOIN
     cmp %i2, 2
+.ifdef SEPARATE_BEZEL
+    bge group_ready
+    nop
+    cmp %i2, 1
+    bne recovery_end
+    nop
+    ld [%i4 + 8], %o0
+    srl %o0, 16, %o0
+    cmp %o0, 140                 ! the bezel has only one electrode
+    bne recovery_end
+    nop
+group_ready:
+.else
     bl recovery_end              ! keep waiting on an isolated drop
+.endif
     cmp %i2, %i5
     be recovery_end              ! no additions
     cmp %i5, 0

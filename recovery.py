@@ -9,7 +9,8 @@ CLOSED = 0xffff
 
 
 class Recovery:
-    def __init__(self, channels, *, stable=8, window=512, join=False):
+    def __init__(self, channels, *, stable=8, window=512, join=False, bezel=None):
+        self.bezel = bezel  # index within the recorded channels, if independently recoverable
         self.join = join
         self.history = deque(maxlen=stable)
         self.last_scan = 64 + window
@@ -41,7 +42,8 @@ class Recovery:
                 count = sum(bool(c) for c in changes)
                 if count > 12 or (status is not None and state == CLOSED):
                     self.state = CLOSED
-                elif count >= 2 or (status is not None and state == scan):
+                elif (count >= 2 or (self.bezel is not None and changes[self.bezel])
+                      or (status is not None and state == scan)):
                     self.state = scan
                     self.shift = changes
         elif (self.join and scan == self.state + 1 and scan <= self.last_scan

@@ -721,6 +721,21 @@ limit and scan 1,088 deadline. The frame format is the same as for command `#`.
 [CI](ci.py) checks that only the first eligible scan, loop count and signature change in the assembled
 program. Both versions occupy 1,440 bytes before padding to 12 pages.
 
+## Independent bezel with five-scan recovery
+
+Command `P` selects the [1,496-byte program](firmware/bezel5.s) with signature `47534C3F`.
+It uses the [independent bezel flag](#independent-bezel-report) with the five-scan stability,
+deadline and follow-up rules. A single stable drop can start recovery only on channel 140.
+A lone screen channel still needs a second qualifying channel. The first contact in either
+region closes the search. There is still only one correction group and one follow-up per start.
+
+The startup reply adds the sum for channel 140 after channels 60–79 in each bank. Each `)`
+reply appends its signed difference in the low half of an extra word, with zero padding above.
+The low half of the status word now holds the corrected screen peak. [Replay](held.py) checks
+the flag against the corrected bezel difference, then uses the larger of the two peaks to check
+the recovery state. A one-entry initial trace must name channel 140. The host uses the untouched
+reference to time the gestures independently of the controller's decision.
+
 ## Sources
 
 - Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.

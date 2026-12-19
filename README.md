@@ -59,6 +59,8 @@ python3 held.py examples/join-idle.log.gz
 python3 held.py examples/join-window.log.gz --compare
 python3 held.py examples/five-idle.log.gz
 python3 held.py examples/five-window.log.gz --compare
+python3 held.py examples/combined-idle.log.gz
+python3 held.py examples/combined-touch.log.gz
 ```
 
 ## Continuous integration
@@ -949,3 +951,25 @@ Wait for **Recording** on the second run. Lift fully between gestures.
 (two taps and two combined holds), four cancelled slides and no actions from the screen taps.
 The [recorded results](FINDINGS.md#35-can-a-reader-distinguish-home-presses-from-slides) also cover
 the A4 and simulated missed reports. Run `python3 -m unittest test_home` to repeat those checks.
+
+### 36. Recover the bezel and screen after a held start
+
+Use the counter build without a backup. Leave the A4 clear throughout the idle test and until
+the first hold prompt in the second test. The idle check takes about two minutes.
+
+```sh
+python run.py a4 captures/combined-idle.log --held-start combined-idle
+python run.py a4 captures/combined-touch.log --held-start combined-touch
+python3 held.py captures/combined-touch.log
+```
+
+Follow the terminal prompts. Hold Home through the first restart and lift when prompted.
+Hold the center with one finger. Add a finger on Home, release Home first, then lift both.
+The second trial reverses the roles. Keep each position until the next prompt.
+
+Look for 30 clean idle starts and two clean gesture trials. Each needs a correction in the
+held region, no reports before the new press and one continuous report from the other finger
+as the recovered contact appears and disappears.
+
+[The A4 results](FINDINGS.md#36-does-lift-recovery-work-with-independent-home-reports)
+show the signals before and after correction.

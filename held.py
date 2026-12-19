@@ -9,6 +9,7 @@ import re
 import struct
 
 from coordinates import THRESHOLD
+from drift import HOME_FLAG
 from recovery import CLOSED, Recovery
 from reports import unpack_point
 
@@ -16,15 +17,17 @@ from reports import unpack_point
 MODES = {
     "idle": "(", "touch": "(",
     "recover-idle": "{", "recover-touch": "{", "recover-window": "{",
+    "combined-idle": "P", "combined-touch": "P",
     "five-idle": ".", "five-window": ".",
     "join-idle": "#", "join-window": "#",
     "six-idle": "|", "six-touch": "|", "six-window": "|",
 }
 LABELS = {
     "(": "", "{": "recovery ", "|": "six-scan recovery ",
+    "P": "combined recovery ",
     "#": "join recovery ", ".": "five-scan recovery ",
 }
-STABLE_SCANS = {"|": 6, "#": 6, ".": 5}
+STABLE_SCANS = {"|": 6, "#": 6, ".": 5, "P": 5}
 
 
 @dataclass(frozen=True)
@@ -32,25 +35,28 @@ class Frame:
     scan: int
     point: tuple[int, int] | str | None
     peak: int   # strongest center channel relative to the untouched reference
-    delta: int  # strongest center channel relative to the running baseline
-    low: int    # most negative difference in the same rows
+    delta: int  # strongest recorded channel after correction
+    low: int    # most negative original difference in the recorded channels
     raw: int    # peak before correction
     samples: tuple[int, ...]  # original differences for timing projections
     full: int | None          # controller peak over the entire array, when recorded
+    bezel: int = 0            # channel 140 relative to the untouched reference
+    home: bool = False        # reported flag in the combined format
 
     @property
     def down(self):
         return self.peak >= THRESHOLD
 
 
-def lift_groups(trace):
-    if not re.fullmatch(r"\d+ \d+( [0-9a-f]{8}){2,12}", trace):
+def lift_groups(trace, *, separate=False):
+    if not re.fullmatch(r"\d+ \d+( [0-9a-f]{8}){1,12}", trace):
         raise ValueError("invalid correction trace")
     first, total, *words = trace.split()
     first, total = int(first), int(total)
     overflow = total == 13
     pairs = [divmod(int(word, 16), 65536) for word in words]
-    if (not 2 <= first <= len(pairs) or len(pairs) != (first if overflow else total)
+    minimum = 1 if separate and pairs[0][0] == 140 else 2
+    if (not minimum <= first <= len(pairs) or len(pairs) != (first if overflow else total)
             or len(dict(pairs)) != len(pairs)
             or any(channel > 140 or not 116 <= amount <= 1472 for channel, amount in pairs)
             or sorted(pairs[:first]) != pairs[:first] or sorted(pairs[first:]) != pairs[first:]):
@@ -61,15 +67,19 @@ def lift_groups(trace):
 class Start:
     def __init__(self, reply, reference=None, *, tag="(", model=False):
         self.tag = tag
+        self.separate = tag == "P"
+        self.channels = tuple(range(60, 80)) + ((140,) if self.separate else ())
+        count = len(self.channels)
         self.recover = tag != "("
         self.model = model
         self.rule = None
         self.groups = None
         if tag in STABLE_SCANS:
-            self.rule = Recovery(20, stable=STABLE_SCANS[tag], window=1024, join=tag in ("#", "."))
+            self.rule = Recovery(count, stable=STABLE_SCANS[tag], window=1024, join=tag in ("#", ".", "P"),
+                                 bezel=20 if self.separate else None)
         elif self.recover or model:
             self.rule = Recovery(20)
-        if not reply.startswith(tag) or not re.fullmatch(r" [0-3]( [0-9a-f]{8}){40}", reply[1:]):
+        if not reply.startswith(tag) or not re.fullmatch(rf" [0-3]( [0-9a-f]{{8}}){{{2 * count}}}", reply[1:]):
             raise ValueError("invalid startup sums")
         _, index, *words = reply.split()
         self.index = int(index)
@@ -77,7 +87,7 @@ class Start:
         if max(sums) > 32 * 65535:
             raise ValueError("invalid baseline sum")
         means = [(value + 16) >> 5 for value in sums]
-        self.means = (means[:20], means[20:])
+        self.means = (means[:count], means[count:])
         self.offsets = [[a - b for a, b in zip(current, clean)]
                         for current, clean in zip(self.means, reference or self.means)]
         self.scan = self.heartbeat = 64
@@ -85,7 +95,7 @@ class Start:
 
     def frame(self, reply):
         reply, marker, trace = reply.partition(" + ")
-        size = 12 if self.recover else 11
+        size = 11 + self.recover + self.separate  # point and rows, optional status and bezel
         if not re.fullmatch(rf"\) \d+ \d+( [0-9a-f]{{8}}){{{size}}}", reply):
             raise ValueError("invalid held frame")
         _, scan, live, point, *words = reply.split()
@@ -96,9 +106,30 @@ class Start:
         # B8 is the index before two warm-up changes. Odd indices select A.
         bank = 0 if (self.index + scan) & 1 else 1
         status = int(words.pop(0), 16) if self.recover else None
-        delta = struct.unpack("<20h", struct.pack("<10I", *(int(w, 16) for w in words)))
-        peak = max(d + offset for d, offset in zip(delta, self.offsets[bank]))
-        report = unpack_point(int(point, 16))
+        data = struct.pack(f"<{len(words)}I", *(int(w, 16) for w in words))
+        delta = struct.unpack(f"<{len(words) * 2}h", data)
+        peak = max(d + offset for d, offset in zip(delta[:20], self.offsets[bank]))
+        bezel = 0
+        home = False
+        point = int(point, 16)
+        if self.separate:
+            if delta[-1]:
+                raise ValueError("invalid bezel padding")
+            delta = delta[:-1]
+            bezel = delta[-1] + self.offsets[bank][-1]
+            corrected = delta[-1] + self.rule.shift[-1]
+            home = bool(point & HOME_FLAG)
+            point &= ~HOME_FLAG
+            screen = status & 0xffff
+            if home != (corrected >= THRESHOLD) or bool(point) != (screen >= THRESHOLD):
+                raise ValueError("independent report disagrees with corrected peaks")
+            if screen < max(d + s for d, s in zip(delta[:20], self.rule.shift)):
+                raise ValueError("screen peak below recorded channels")
+            # Recovery closes on either region. The slot stores the screen peak only.
+            status = (status & 0xffff0000) | max(screen, corrected)
+        report = unpack_point(point)
+        if home and report is None:
+            report = "bezel"
         if max(delta) >= THRESHOLD and report is None:
             raise ValueError("missing report above running threshold")
         follow = self.rule is not None and self.rule.join and scan == self.rule.state + 1
@@ -106,16 +137,16 @@ class Start:
             raise ValueError("missing or unexpected correction trace")
         overflow = False
         if follow:
-            initial, late, overflow = lift_groups(trace)
+            initial, late, overflow = lift_groups(trace, separate=self.separate)
             if (late or overflow) and (report is not None or scan > self.rule.last_scan):
                 raise ValueError("late correction after contact or expiry")
-            if self.rule.shift != [initial.get(c, 0) for c in range(60, 80)]:
+            if self.rule.shift != [initial.get(c, 0) for c in self.channels]:
                 raise ValueError("initial corrections disagree with recorded channels")
             self.groups = initial, late, overflow
         effective = self.rule.step(scan, delta, status, overflow=overflow) if self.rule else max(delta)
         if follow:
             combined = initial | late
-            if self.rule.shift != [combined.get(c, 0) for c in range(60, 80)]:
+            if self.rule.shift != [combined.get(c, 0) for c in self.channels]:
                 raise ValueError("late corrections disagree with recorded channels")
         if self.rule and self.rule.state and self.decision is None:
             self.decision = scan
@@ -125,7 +156,7 @@ class Start:
             # Project detection only. The unrecorded rows preclude a full centroid.
             report = "screen" if effective >= THRESHOLD else None
         return Frame(scan, report, peak, effective, min(delta), max(delta), delta,
-                     status & 0xffff if self.recover else None)
+                     status & 0xffff if self.recover else None, bezel, home)
 
 
 def wait_for(start, read, down, count):
@@ -171,6 +202,59 @@ def score_tap(before, tap):
     clean = (not early and len(contacts) == 1
              and all(x.down and x.point != "bezel" for x in contacts[0]))
     return clean, early, len(contacts)
+
+
+def combined_trials(start, read, cue):
+    """Drive the cues from the untouched reference, even when a report is missing."""
+    reference = start.means
+
+    def wait(message, center, home):
+        cue("Action: " + message)
+        frames = []
+        streak = 0
+        for _ in range(1600):
+            f = start.frame(read(")"))
+            frames.append(f)
+            observed = f.down, f.bezel >= THRESHOLD
+            streak = streak + 1 if observed == (center, home) else 0
+            if streak == 24:
+                return frames
+        raise ValueError(f"timed out waiting for {message}")
+
+    passed = 0
+    for on_home in (True, False):
+        held, other = ("Home", "the center") if on_home else ("the center", "Home")
+        wait(f"Hold {held} through startup", not on_home, on_home)
+        start = Start(read("P"), reference, tag="P")
+        initial = [start.frame(read(")")) for _ in range(24)]
+        if not all((f.down, f.bezel >= THRESHOLD) == (not on_home, on_home) for f in initial):
+            raise ValueError("hold did not span startup")
+        before = initial + wait("Lift", False, False)
+        phases = [
+            wait(f"Hold {other}", on_home, not on_home),
+            wait(f"Keep holding. Add a finger on {held}", True, True),
+            wait(f"Lift only the finger on {held}", on_home, not on_home),
+            wait("Lift both", False, False),
+        ]
+        frames = [f for phase in phases for f in phase]
+
+        # Each phase must appear once, with no loss of the first contact.
+        def regions(f):
+            return isinstance(f.point, tuple), f.home
+
+        sequence = [state for state, _ in groupby(before + frames, regions)]
+        clear, single = (False, False), (on_home, not on_home)
+        expected = [clear, single, (True, True), single, clear]
+        shifts = start.rule.shift
+        recovered = bool(shifts[-1]) if on_home else any(shifts[:-1])
+        settled = all(regions(phase[-1]) == target for phase, target in zip(phases, expected[1:]))
+        clean = recovered and settled and all(f.point is None for f in before) and sequence == expected
+        passed += clean
+        cue(f"Startup on {held}, correction {start.rule.state}, "
+            f"shifts {start.groups[0] | start.groups[1] if start.groups else {}}, "
+            f"both {sum(regions(f) == (True, True) for f in frames)} scans, "
+            f"{'clean' if clean else 'failed'}")
+    return f"combined recovery touch  {passed}/2 clean trials"
 
 
 def window_trial(start, read, cue, long_hold):
@@ -300,6 +384,8 @@ def experiment(mode, read, cue, *, model=False, compare=False):
         if start.decision != 1089 or start.rule.state != CLOSED:
             raise ValueError("unexpected recovery during idle search")
         cue("Idle reference stayed clear through scan 1089")
+    if op == "P" and mode == "touch":
+        return combined_trials(start, read, cue)
     if mode == "window":
         return window_trials(start, read, cue, compare)
     results = []
@@ -314,6 +400,8 @@ def experiment(mode, read, cue, *, model=False, compare=False):
         else:
             frames = [start.frame(read(")")) for _ in range(96)]
             peak = max(f.peak for f in frames)
+            if start.separate:
+                peak = max(peak, max(f.bezel for f in frames))
             reports = sum(f.point is not None for f in frames)
             results.append(peak < THRESHOLD and not reports and (not start.rule or not start.rule.state))
             cue(f"{trial}/{count} idle peak {peak}, {reports} reports")

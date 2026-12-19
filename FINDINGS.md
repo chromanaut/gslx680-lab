@@ -827,3 +827,30 @@ gaps produced Home. All kept the clear reports before and after the gesture.
 This conservative rule can cancel a deliberate press made with another finger on the bottom row.
 A clear gap within a slide could still split it into two gestures. This was offline replay of
 fixed-baseline reports. The released controller and reader behavior are unchanged.
+
+## 36. Does lift recovery work with independent Home reports?
+
+**Both held starts passed on the non-Lite A4.** The [combined program](firmware/bezel5.s)
+uses 1,496 bytes and still fits in 12 pages. The released five-scan image is unchanged.
+
+An isolated Home press reaches threshold on just one channel. The old rule required two channels
+to fall together. The [new rule](REVERSE_ENGINEERING.md#independent-bezel-with-five-scan-recovery)
+accepts a single stable drop on channel 140. A lone screen channel still cannot trigger recovery.
+
+The [idle run](examples/combined-idle.log.gz) covered the full search through scan 1,089 and 30 more
+starts of 96 scans each. Across 3,905 scans the screen peaked at 24 and the bezel at 20 against a
+threshold of 180. No corrections or contacts occurred.
+
+In each [gesture trial](examples/combined-touch.log.gz) we lifted the startup finger, held the other
+region, then pressed and released the original spot while keeping the other finger down. The first
+contact stayed present through both transitions. No contact appeared before the new press.
+
+| Held at startup | Correction scan | Corrected channels | Return peak before → after correction | Consecutive scans with both |
+|---|---:|---|---:|---:|
+| Home | 186 | 140 | 38 → 742 | 183 |
+| Screen center | 190 | 62, 67, 72, 77 | 70 → 545 | 184 |
+
+Peaks cover the returning finger during overlap, using channel 140 for Home and channels 60–79
+for center. Only one region was held through each startup. Recovery still closes on the first
+reported contact. A stable disturbance on channel 140 could resemble a lift. These two trials
+do not establish long-term stability or recovery with two fingers already down at startup.
