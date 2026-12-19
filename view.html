@@ -34,22 +34,28 @@ pre{background:#132837;padding:16px;border-radius:10px;font-size:14px;line-heigh
 <small id="jump">Jump to a signal peak</small>
 <div id="peaks"></div>
 <div id="compare" hidden>
+<label>Markers <select id="markers">
+<option value="track">Finger IDs · offline</option>
+<option value="strength">Signal strength</option>
+<option value="none">Grid only</option>
+</select></label><br>
 <small>Closest pair in each two-peak interval</small>
 <div id="pairs"></div>
 </div>
 <pre id="status"></pre>
-<p id="legend" hidden>Green shows the controller report. Cyan rings show additional peaks estimated offline. Colors follow signal strength, so they can switch fingers.</p>
+<p id="legend" hidden></p>
 <small id="ordinary">The green ring marks the estimate. A white cross marks a single OEM screen contact when available. Both use sensor units, 64 per cell, from the top left.</small>
 <p>Channel 140 at the lower left of the separate strip responds to the bottom-center sensor. Strip positions indicate memory order only.</p>
 <small>Controller reports include differences from one scan. Raw buffer reads span several scans. For OEM scans, matching reports are sampled just before the read.</small>
 </section>
 </main>
 <script>
-const {data,peaks,grid,pitch,points,estimates,pairs,offsets,localOffsets}=/*data*/;
+const {data,peaks,grid,pitch,points,estimates,pairs,ids,offsets,localOffsets}=/*data*/;
 const $=id=>document.getElementById(id);
 const c=$('map').getContext('2d'), slider=$('time');
 slider.max=data.length-1;
-function marker(point,ring,color='#67ffb3'){
+function marker(point,ring,color='#67ffb3',id){
+ if(estimates&&$('markers').value==='none')return;
  const [x,y]=point==='bezel'?[58,1238]:point.map(v=>18+80*v/pitch);
  c.beginPath();
  if(ring)c.arc(x,y,23,0,2*Math.PI);
@@ -59,6 +65,10 @@ function marker(point,ring,color='#67ffb3'){
  }
  c.lineWidth=9;c.strokeStyle='#071621';c.stroke();
  c.lineWidth=4;c.strokeStyle=ring?color:'#fff';c.stroke();
+ if(id){
+  c.fillStyle='#071621';c.beginPath();c.arc(x,y,18,0,2*Math.PI);c.fill();
+  c.fillStyle=color;c.fillText(id,x,y+8);
+ }
 }
 const traceScale=48/(offsets?.reduce((m,v)=>Math.max(m,Math.abs(v)),1)??1);
 function trace(i){
@@ -99,7 +109,8 @@ function draw(i){
  }
  c.fillStyle='#abc3d1';c.fillText(source==='C'?'BOTTOM SENSOR 140':'AUXILIARY CHANNELS 140–149',420,1175);
  const [estimate,ref]=points[i];
- if(estimate)marker(estimate,true);
+ const tracking=ids&&$('markers').value!=='strength';
+ if(estimate&&(!tracking||estimate==='bezel'))marker(estimate,true);
  if(ref)marker(ref,false);
  $('stamp').textContent=t.toFixed(2)+' s / '+data.at(-1)[0].toFixed(1)+' s';
  const xy=p=>'across '+p[0]+'  down '+p[1];
@@ -111,10 +122,25 @@ function draw(i){
   if(estimates){
    const [regions,positions]=estimates[i];
    lines.push('', 'Screen peaks '+positions.length+'   Regions '+regions);
-   for(const p of positions){
-    if(estimate!=='bezel'&&estimate&&p[0]===estimate[0]&&p[1]===estimate[1])continue;
-    marker(p,true,'#65edff');
-    lines.push('Additional '+xy(p));
+   if(tracking){
+    if(ids[i]===null){
+     lines.push('IDs unresolved');
+     for(const p of positions)marker(p,true,'#ddd');
+    }else{
+     for(const id of [1,2]){
+      const j=ids[i].indexOf(id);
+      if(j<0)continue;
+      const p=positions[j],color=id===1?'#ff9aea':'#65edff';
+      marker(p,true,color,id);
+      lines.push('Finger '+id+'   '+xy(p)+(j===0?'  · strongest':''));
+     }
+    }
+   }else{
+    for(const p of positions){
+     if(estimate!=='bezel'&&estimate&&p[0]===estimate[0]&&p[1]===estimate[1])continue;
+     marker(p,true,'#65edff');
+     lines.push('Additional '+xy(p));
+    }
    }
    if(positions.length===2){
     const [[x,y],[u,v]]=positions;
@@ -162,10 +188,16 @@ jumps('peaks',peaks);
 if(estimates){
  $('ordinary').hidden=true;
  $('legend').hidden=false;
- if(data[0][2]?.channels){
-  $('legend').textContent='White outlines mark the two strongest screen peaks found by the controller. Green is its reported point. Cyan positions are calculated offline. Strength order can switch fingers.';
- }
- $('compare').hidden=!pairs.length;
+ const outline=data[0][2]?.channels?'White outlines mark the strongest screen peaks found by the controller. ':'';
+ $('markers').onchange=()=>{
+  $('legend').hidden=$('markers').value==='none';
+  $('legend').textContent=outline+($('markers').value==='track'?
+   'Numbered rings follow estimated fingers offline. Gray rings have no assigned ID. The controller still reports one point.':
+   'Green shows the controller report. Cyan rings show additional peaks estimated offline. Colors can switch fingers.');
+  draw(Number(slider.value));
+ };
+ $('markers').onchange();
+ $('compare').hidden=false;
  jumps('pairs',pairs);
 }
 draw(pairs?.[0]??peaks[0]??0);

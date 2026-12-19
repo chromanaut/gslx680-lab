@@ -1204,3 +1204,20 @@ python3 drift.py captures/checked-a4lite.log
 The number of mixed first reads depends on timing. Both programmed values must appear and
 every confirmed read must match one of them. Check for zero screen and bezel reports in the
 second run. Allow the reader to reboot between commands.
+
+### 45. Follow two fingers through a change of strength
+
+Use the saved Lite gestures. This experiment needs only Python and a browser.
+
+```sh
+python3 view.py examples/peaks-touch.log.gz fingers.html
+python3 -m unittest test_tracking
+```
+
+Open `fingers.html` and press **Play**. Under **Markers**, switch between **Finger IDs**
+and **Signal strength**. The controller's reported point can jump to the stronger finger
+while the numbered rings follow their previous positions. At 39.94 seconds the right finger
+lifts and the left keeps ID 1. Select **Grid only** to read the numbers under the markers.
+
+[Results](FINDINGS.md#45-can-we-keep-finger-ids-when-the-stronger-contact-changes)
+cover seven intervals in four recordings. The IDs are calculated offline.

@@ -1243,3 +1243,32 @@ in 120.746 seconds between observations and the [Lite](examples/checked-a4lite.l
 completed 103 in 120.663 seconds. Each crossed 26 low-byte carries, including the
 last scan on the Lite. Both passed replay and the final heartbeat check with zero
 screen or bezel reports. The released single-finger program is unchanged.
+
+## 45. Can we keep finger IDs when the stronger contact changes?
+
+**Yes, for the recorded gestures where two fingers stayed apart.** The stronger peak switched
+sides 42 times across 1,257 sampled pairs. The [offline tracker](tracking.py) kept each ID on
+the same side throughout all seven intervals. The comparison uses raw peak centroids and
+checks left versus right, or top versus bottom for the vertical and diagonal holds.
+The tracker itself uses both coordinates and has no gesture labels.
+
+| Lite recording | Consecutive pairs per interval | Changes of strongest side | Changes of tracked side |
+|---|---:|---:|---:|
+| [Two fingers](examples/two-finger-touch.log.gz) | 59, 80, 51, 260 | 0, 0, 3, 3 | 0 |
+| [Close hold](examples/local-touch.log.gz) | 161 | 0 | 0 |
+| [One finger moving](examples/motion-touch.log.gz) | 280 | 24 | 0 |
+| [Live peaks](examples/peaks-touch.log.gz) | 366 | 12 | 0 |
+
+The first contact takes ID 1. If both arrive together, the leftmost starts as 1, breaking
+an X tie by Y. With two active contacts we compare both assignments and choose the smaller
+sum of squared distances to their last positions. When a finger joins or lifts, the nearer
+point keeps its ID. In the first side-by-side hold the right finger kept ID 2 for 53 samples
+after the left lifted. In the live peak recording the left kept ID 1 for 120 samples after
+the right lifted.
+
+A clear sample frees both IDs. An exact cost tie, coincident points or more than two peaks
+leaves the sample unassigned and resets tracking. Slots can be reused immediately. A pair
+that merges into a single peak looks like a lift, and a fast crossing between samples can
+swap physical fingers. These recordings have no independent fingertip positions. We still
+need crossing and merge tests before relying on the IDs for gestures. The controller and
+reader report are unchanged.
