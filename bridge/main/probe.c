@@ -488,13 +488,17 @@ static bool irq_sample(void) {
   return true;
 }
 
+// Two fixed programs. The replay variant also loads read-only grids at 0x0c00.
+enum { DUAL_LIVE = 0x60, DUAL_REPLAY = 0x5c };
+
 // With '&', a nonzero deadline means the last report was a contact.
 // Idle waits return to USB periodically without touching the I2C bus.
 static bool coordinates(char cmd) {
   static int64_t deadline;
-  const bool peaks = cmd == '"';
+  const bool is_dual = cmd == DUAL_LIVE || cmd == DUAL_REPLAY;
+  const bool peaks = cmd == '"' || is_dual;
   const bool snapshot = cmd == 'R' || peaks;
-  uint32_t live[2], check[2], record[76], sequence, signature;
+  uint32_t live[2], check[2], record[78], sequence, signature;
   char line[128];
   int pos = 0;
   if (cmd == '&') {
@@ -532,14 +536,17 @@ static bool coordinates(char cmd) {
     if (peaks && live[0] <= 65) continue;
     uint32_t wanted = live[0] - (peaks ? 1 : 0);
     unsigned base = 0x5400 + 320 * (wanted & 7);
-    unsigned words = peaks ? 76 : 74;
+    unsigned words = is_dual ? 78 : peaks ? 76 : 74;
     if (!memory(base, (uint8_t*)record, words * sizeof(uint32_t)) ||
         !memory(base, (uint8_t*)&sequence, sizeof sequence) ||
         !read_reg(0xb0, &signature, sizeof signature)) return false;
-    if (signature != (peaks ? 0x47534c41 : 0x47534c37)) break;
+    uint32_t expected = peaks ? 0x47534c41 : 0x47534c37;
+    if (is_dual) expected = cmd == DUAL_LIVE ? 0x47534c43 : 0x47534c44;
+    if (signature != expected) break;
     if (sequence != wanted || record[0] != wanted || (!peaks && live[1] != record[1])) continue;
-    char line[2 + 9 * 76];
+    char line[2 + 9 * 78];
     line[0] = peaks ? '"' : '>';
+    if (is_dual) line[0] = cmd == DUAL_LIVE ? 'D' : 'T';
     for (unsigned i = 0; i < words; ++i) snprintf(line + 1 + i * 9, 10, " %08lx", record[i]);
     send_line(line);
     return true;
@@ -818,6 +825,8 @@ void app_main(void) {
       case '+':
       case '}':
       case '>':
+      case DUAL_LIVE:
+      case DUAL_REPLAY:
       case '"':
       case '!':
       case 'U': {
@@ -837,6 +846,12 @@ void app_main(void) {
           if (cmd == ']') image = irq_touch;
           if (cmd == '}') image = irq_missing;
           ok = upload(image, sizeof independent_coordinates) && set(0xe0, 0, 1400);
+        } else if (cmd == DUAL_LIVE || cmd == DUAL_REPLAY) {
+          _Static_assert(sizeof dual == sizeof dual_replay && sizeof dual_inputs == 36 * 129,
+                         "unexpected dual program or input size");
+          ok = cmd == DUAL_LIVE ? upload(dual, sizeof dual) :
+               upload(dual_replay, sizeof dual_replay) && upload(dual_inputs, sizeof dual_inputs);
+          ok = ok && set(0xe0, 0, 1400);
         } else if (cmd == '"') {
           ok = upload(live_peaks, sizeof live_peaks) && set(0xe0, 0, 1400);
         } else if (cmd == '\'') {
@@ -940,8 +955,8 @@ void app_main(void) {
         ok = tag == '>' && coordinates(cmd);
         break;
       case 'R':
-        if (tag == '>' || tag == '"') {
-          ok = coordinates(tag == '"' ? tag : cmd);
+        if (tag == '>' || tag == '"' || tag == DUAL_LIVE || tag == DUAL_REPLAY) {
+          ok = coordinates(tag == '>' ? cmd : tag);
         } else {
           ok = snapshot(row, tag);
           if (ok) ++row;
