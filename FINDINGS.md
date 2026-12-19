@@ -854,3 +854,51 @@ Peaks cover the returning finger during overlap, using channel 140 for Home and 
 for center. Only one region was held through each startup. Recovery still closes on the first
 reported contact. A stable disturbance on channel 140 could resemble a lift. These two trials
 do not establish long-term stability or recovery with two fingers already down at startup.
+
+## 37. Does the Lite recover both regions?
+
+**Yes, with a placement caveat.** The Lite ran the same 12-page program as the A4 in experiment 36.
+The [idle recording](examples/lite-combined-idle.log.gz) had no corrections or contacts in 3,905
+scans, including 30 restarts. Screen and bezel peaks were 25 and 22 against a threshold of 180.
+
+The [first run](examples/lite-combined-touch.log.gz) passed one of two trials. After a Home-held
+start, channel 140 recovered at scan 190. Its return peak rose from 32 to 855, with 257 consecutive
+reports of both contacts. Replay produced one Home action on release.
+
+After a center-held start the bezel stayed active from scan 373 through 922. The screen reported
+192 consecutive center points, plus 53 bottom-row points before and 101 after the center touch.
+All 154 extra points were at down 864, with peaks of 180–212. The [Home rule](home.py) cancelled the
+press on release because of the bottom-row overlap. The recording cannot establish exactly
+where the bezel finger landed.
+
+### Checking placement
+
+We repeated three [stationary holds](examples/lite-combined-boundary.log.gz) twice, following the
+[placement diagram](README.md#37-check-the-same-recovery-program-on-the-lite). The Lite has no
+Home mark. We used the center of the bottom bezel where the A4 has its symbol.
+
+| Target | First hold | Second hold |
+|---|---|---|
+| Home button | 257 bezel-only scans | 253 bezel-only scans |
+| Boundary | 277 simultaneous scans, screen peak range 486–645 | 198 simultaneous scans, screen peak range 368–704 |
+| Just inside display | 247 screen-only scans | 250 screen-only scans |
+
+Only the two Home holds produced Home actions. The two boundary holds produced nine cancelled
+bezel releases in total because the flag dropped and returned during the second hold.
+
+The [center-held retry](examples/lite-combined-center.log.gz) used the clarified Home position.
+Both contacts appeared for 236 consecutive scans with no extra bottom-row points. The recorded
+center peak rose from 559 to 740 after correction. Home fired once in replay at scan 983.
+Placement is a plausible explanation for the earlier cancellation. The retry alone cannot prove it.
+
+### Offline comparison
+
+When the bezel is active, the model suppresses bottom-row points below 244, the detection threshold
+of 180 plus the estimator's existing 64-count noise margin. It suppressed all 154 extra points in
+the first Lite run and restored one Home action there. It preserved every point in the six stationary
+holds. In the earlier A4 and Lite recordings it removed six points during slides, preserving
+every Home decision and release scan, including cancellation of all six slides.
+
+The candidate uses a peak available in the diagnostic log. The compact report lacks that value.
+A light touch near the boundary could be lost, so this remains a replay experiment. Neither the
+controller firmware nor the reader was changed.

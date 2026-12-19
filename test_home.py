@@ -1,9 +1,10 @@
+import gzip
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
 import drift
-from home import HomeButton, Release, replay
+from home import HomeButton, Release, replay, weak_edge
 from test_drift import block
 
 
@@ -55,6 +56,33 @@ class HomeTests(unittest.TestCase):
             Release(1869, 1872, True), Release(2114, 2120, True),
             Release(2438, 2969, False), Release(3432, 3666, False),
         ])
+
+    def test_weak_edge_requires_both_regions(self):
+        self.assertTrue(weak_edge((320, 832), True, 243))
+        self.assertFalse(weak_edge((320, 832), True, 244))
+        self.assertFalse(weak_edge((320, 831), True, 180))
+        self.assertFalse(weak_edge((320, 864), False, 180))
+        self.assertFalse(weak_edge(None, True, 0))
+
+    def test_edge_model_preserves_previous_home_decisions(self):
+        for path, expected in ((A4, 2), (LITE, 4)):
+            button = HomeButton()
+            events = []
+            removed = 0
+            with gzip.open(path, "rt") as log:
+                run = drift.Run(int(next(log).split()[1]), separate=True)
+                for line in log:
+                    if line.startswith("end "):
+                        run.finish(int(line.split()[1]))
+                        break
+                    for f in run.add(line.strip()):
+                        suppress = weak_edge(f.point, f.home, f.peak)
+                        removed += suppress
+                        event = button.update(f.scan, None if suppress else f.point, f.home)
+                        if event is not None:
+                            events.append(event)
+            self.assertEqual(removed, expected)
+            self.assertEqual(events, replay(path))
 
     def test_slides_with_missing_reports(self):
         # Keep the surrounding clear reports. Drop one contiguous group at every
