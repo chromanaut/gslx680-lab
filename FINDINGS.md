@@ -1393,3 +1393,38 @@ of coordinate pairs at 0x0800. The first word carries the peak count in its
 top four bits. The controller writes the ID pair into the same bits of the
 second word, preserving both positions for verification. This layout is for
 replay only. Live tracking, scan timing and reader delivery remain untested.
+
+## 49. Can one read carry two fingers and Home?
+
+**Yes. Both readers returned 2,048 correct reports at 100 kHz.** All 32 inputs
+appeared on both readers, including the transition from scan `FFFFFFFF` to zero.
+Every retry succeeded on the second burst.
+
+| Reader | First burst accepted | Retried | Median poll | Longest poll |
+|---|---:|---:|---:|---:|
+| [A4](examples/multi-a4.log.gz) | 1,810 | 238 | 2.527 ms | 5.064 ms |
+| [Lite](examples/multi-a4lite.log.gz) | 1,805 | 243 | 2.527 ms | 5.062 ms |
+
+All 481 rejected bursts had different headers at the two ends. On A4 poll 23,
+the first header said two contacts and the trailer said one. The first record
+combined bytes from across positions 100 (`0064`) and 500 (`01F4`) into a
+plausible 356 (`0164`). The second record was empty. A retry returned just
+ID 2 at (500, 300). A coordinate range check alone would miss the mixed value.
+
+The [new report](REVERSE_ENGINEERING.md#multi-touch-report) fits two tracked
+screen points, Home and a scan counter in 24 bytes. A lone ID 2 moves into the
+first record without changing identity. An unresolved screen assignment signals
+cancellation so the reader can discard the gesture without generating a tap.
+Home can remain down through a cancellation.
+
+The [probe](firmware/multi.s) runs experiment 48's tracker on a repeating sequence
+of 32 inputs with the scan engine off. The first half uses the points and bezel
+readings from experiment 47. The second adds changes of strength, separate lifts,
+Home overlaps and ambiguous matches. The [offline tests](test_multi.py) split
+reads at every byte boundary across counter carries and check intermediate
+stores at wraparound. Every accepted split matched a complete old or new report.
+
+The host polled continuously and often read the same publication more than
+once. The A4 covered 360 distinct scans and the Lite 358, with no gaps.
+The 11.7% retry rate describes this fixed loop. Live scanning and reads
+triggered by IRQ still need separate timing measurements.

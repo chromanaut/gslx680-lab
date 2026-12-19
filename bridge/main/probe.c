@@ -751,6 +751,36 @@ static bool ids_page(unsigned row) {
   return true;
 }
 
+enum { MULTI_REPLAY = 0x1e };
+
+// Log every burst so a replay can check both the retry decision and the payload.
+static bool multi_read(void) {
+  uint32_t reads[4][6];
+  int64_t start = esp_timer_get_time();
+  for (unsigned attempt = 0; attempt < 4; ++attempt) {
+    uint32_t* words = reads[attempt];
+    if (!read_reg(0x80, words, sizeof reads[0])) return false;
+    if (words[0] != words[5] || !(words[0] & 0x8000) || words[0] >> 16 != (words[4] & 0xffff)) continue;
+    int64_t duration = esp_timer_get_time() - start;
+    char line[232];
+    int pos = snprintf(line, sizeof line, "M %" PRId64, duration);
+    const char hex[] = "0123456789abcdef";
+    for (unsigned i = 0; i <= attempt; ++i) {
+      line[pos++] = ' ';
+      const uint8_t* bytes = (const uint8_t*)reads[i];
+      for (unsigned j = 0; j < sizeof reads[i]; ++j) {
+        line[pos++] = hex[bytes[j] >> 4];
+        line[pos++] = hex[bytes[j] & 15];
+      }
+    }
+    line[pos] = 0;
+    send_line(line);
+    return true;
+  }
+  strcpy(error, "ERROR unstable multi-touch report");
+  return false;
+}
+
 void app_main(void) {
   usb_serial_jtag_driver_config_t cfg = {.tx_buffer_size = 2048, .rx_buffer_size = 256};
   ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&cfg));
@@ -792,6 +822,17 @@ void app_main(void) {
         ok = held_signature(tag) && held_frame(row, tag);
         if (ok) ++row;
         break;
+      case MULTI_REPLAY: {
+        _Static_assert(sizeof multi_inputs == 2 * 129, "unexpected multi-touch inputs");
+        tag = 0;
+        scanning = false;
+        uint32_t marker;
+        ok = read_reg(0xb0, &marker, 4) && marker == 0x47534c31 && halt() &&
+             upload(multi, sizeof multi) && upload(multi_inputs, sizeof multi_inputs) &&
+             set(0xe0, 0, 100) && status();
+        if (ok) tag = cmd;
+        break;
+      }
       case IDS_REPLAY: {
         _Static_assert(sizeof ids_inputs == IDS_PAGES * 129, "unexpected tracking inputs");
         tag = 0;
@@ -982,7 +1023,9 @@ void app_main(void) {
         ok = tag == '>' && coordinates(cmd);
         break;
       case 'R':
-        if (tag == IDS_REPLAY) {
+        if (tag == MULTI_REPLAY) {
+          ok = multi_read();
+        } else if (tag == IDS_REPLAY) {
           ok = ids_page(row);
           if (ok) ++row;
         } else if (tag == '>' || tag == '"' || tag == DUAL_LIVE || tag == DUAL_REPLAY) {

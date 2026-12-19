@@ -1284,3 +1284,28 @@ python run.py a4lite captures/ids-a4lite.log --ids
 Expect **2,144 matches**, including seven cases where both trackers declined to
 assign IDs. [Results](FINDINGS.md#48-can-the-controller-keep-finger-ids) explain
 why the tracker can still swap fingers when samples are missing.
+
+### 49. Read two fingers and Home in one burst
+
+Check the [24-byte report](REVERSE_ENGINEERING.md#multi-touch-report) offline
+with either saved run. [Results](FINDINGS.md#49-can-one-read-carry-two-fingers-and-home)
+include a mixed coordinate caught during a lift.
+
+```sh
+python3 multi.py examples/multi-a4.log.gz
+python3 multi.py examples/multi-a4lite.log.gz
+python3 -m unittest test_multi
+```
+
+To test the bus, run `./build.sh` and choose the command for the connected reader.
+The controller cycles through fixed points in RAM. No gestures are needed.
+
+```sh
+python run.py a4 captures/multi-a4.log --multi
+python run.py a4lite captures/multi-a4lite.log --multi
+```
+
+Look for **2,048 verified** on each reader. Retries are expected when the controller
+updates a report during a read. Run `python3 multi.py captures/multi-a4.log` to
+check a saved capture again. The verifier checks every accepted report against
+the expected contacts and confirms that every discarded burst needed a retry.
