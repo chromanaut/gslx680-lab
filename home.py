@@ -5,9 +5,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import drift
-from coordinates import PITCH
+from coordinates import NOISE, PITCH, THRESHOLD
 
 BOTTOM_ROW = 13 * PITCH
+
+
+def weak_edge(point, bezel, screen_peak):
+    """Offline candidate only. The live report does not carry peak strength."""
+    return (bezel and isinstance(point, tuple) and point[1] >= BOTTOM_ROW
+            and screen_peak < THRESHOLD + NOISE)
 
 
 @dataclass(frozen=True)

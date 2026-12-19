@@ -10,6 +10,7 @@ import struct
 
 from coordinates import THRESHOLD
 from drift import HOME_FLAG
+from home import BOTTOM_ROW, HomeButton, weak_edge
 from recovery import CLOSED, Recovery
 from reports import unpack_point
 
@@ -17,7 +18,7 @@ from reports import unpack_point
 MODES = {
     "idle": "(", "touch": "(",
     "recover-idle": "{", "recover-touch": "{", "recover-window": "{",
-    "combined-idle": "P", "combined-touch": "P",
+    "combined-idle": "P", "combined-touch": "P", "combined-edge": "P", "combined-center": "P",
     "five-idle": ".", "five-window": ".",
     "join-idle": "#", "join-window": "#",
     "six-idle": "|", "six-touch": "|", "six-window": "|",
@@ -42,6 +43,7 @@ class Frame:
     full: int | None          # controller peak over the entire array, when recorded
     bezel: int = 0            # channel 140 relative to the untouched reference
     home: bool = False        # reported flag in the combined format
+    screen_peak: int | None = None  # corrected screen peak, excluding the bezel
 
     @property
     def down(self):
@@ -111,6 +113,7 @@ class Start:
         peak = max(d + offset for d, offset in zip(delta[:20], self.offsets[bank]))
         bezel = 0
         home = False
+        screen = None
         point = int(point, 16)
         if self.separate:
             if delta[-1]:
@@ -156,7 +159,7 @@ class Start:
             # Project detection only. The unrecorded rows preclude a full centroid.
             report = "screen" if effective >= THRESHOLD else None
         return Frame(scan, report, peak, effective, min(delta), max(delta), delta,
-                     status & 0xffff if self.recover else None, bezel, home)
+                     status & 0xffff if self.recover else None, bezel, home, screen)
 
 
 def wait_for(start, read, down, count):
@@ -204,7 +207,60 @@ def score_tap(before, tap):
     return clean, early, len(contacts)
 
 
-def combined_trials(start, read, cue):
+def combined_releases(frames):
+    """Replay Home on the independent reports, including the held-start interval."""
+    button = HomeButton()
+    releases = []
+    for frame in frames:
+        point = frame.point if isinstance(frame.point, tuple) else None
+        event = button.update(frame.scan, point, frame.home)
+        if event is not None:
+            releases.append(event)
+    return releases
+
+
+def compare_edge(frames, cue):
+    # Preserve the original reports for scoring. Only simulate the Home decision.
+    projected = []
+    removed = 0
+    for f in frames:
+        if weak_edge(f.point, f.home, f.screen_peak):
+            f = replace(f, point="bezel")
+            removed += 1
+        projected.append(f)
+    events = combined_releases(projected)
+    cancelled = sum(r.cancelled for r in events)
+    cue(f"Edge model  {removed} points suppressed, {len(events) - cancelled} Home, {cancelled} cancelled")
+
+
+def placement_trial(start, read, cue, compare):
+    cue("Recording. Hold Home, boundary, then display. Lift between holds and repeat the sequence once.")
+    frames = [start.frame(read(")")) for _ in range(3328)]
+    if frames[-1].point is not None:
+        raise ValueError("recording ended during a hold")
+    for active, group in groupby(frames, lambda f: f.point is not None):
+        if not active:
+            continue
+        rows = list(group)
+        both = [f.screen_peak for f in rows if f.home and isinstance(f.point, tuple)]
+        detail = f", screen peaks during overlap {min(both)}–{max(both)}" if both else ""
+        cue(f"{rows[0].scan}–{rows[-1].scan}  {sum(f.home for f in rows)} bezel, "
+            f"{sum(isinstance(f.point, tuple) for f in rows)} screen, {len(both)} both{detail}")
+    releases = combined_releases(frames)
+    cancelled = sum(r.cancelled for r in releases)
+    if compare:
+        compare_edge(frames, cue)
+    return f"combined edge  {len(releases) - cancelled} Home, {cancelled} cancelled"
+
+
+def return_peaks(overlap, shifts, on_home):
+    """Peak of the returning finger in the recorded channels before and after correction."""
+    channels = (20,) if on_home else range(20)
+    peaks = {i: max(f.samples[i] for f in overlap) for i in channels}
+    return max(peaks.values()), max(value + shifts[i] for i, value in peaks.items())
+
+
+def combined_trials(start, read, cue, *, center_only, compare):
     """Drive the cues from the untouched reference, even when a report is missing."""
     reference = start.means
 
@@ -222,7 +278,8 @@ def combined_trials(start, read, cue):
         raise ValueError(f"timed out waiting for {message}")
 
     passed = 0
-    for on_home in (True, False):
+    trials = (False,) if center_only else (True, False)
+    for on_home in trials:
         held, other = ("Home", "the center") if on_home else ("the center", "Home")
         wait(f"Hold {held} through startup", not on_home, on_home)
         start = Start(read("P"), reference, tag="P")
@@ -249,12 +306,30 @@ def combined_trials(start, read, cue):
         recovered = bool(shifts[-1]) if on_home else any(shifts[:-1])
         settled = all(regions(phase[-1]) == target for phase, target in zip(phases, expected[1:]))
         clean = recovered and settled and all(f.point is None for f in before) and sequence == expected
+        releases = combined_releases(before + frames)
+        action = len(releases) == 1 and not releases[0].cancelled
+        overlap = [f for f in frames if regions(f) == (True, True)]
+        if clean:
+            # A reported contact freezes the shifts before the second finger arrives.
+            raw, corrected = return_peaks(overlap, shifts, on_home)
+            cue(f"Return peak {raw} before correction, {corrected} after")
+        edge = [f.screen_peak for f in overlap if f.point[1] >= BOTTOM_ROW]
+        if edge:
+            cue(f"Bottom row during bezel hold, {len(edge)} scans, screen peaks {min(edge)}–{max(edge)}")
+        if len(releases) == 1:
+            decision = "Home" if action else "Home cancelled"
+            cue(f"{decision} at scan {releases[0].scan}")
+        else:
+            cue(f"Expected one bezel release, got {len(releases)}")
+        if compare:
+            compare_edge(before + frames, cue)
+        clean = clean and action
         passed += clean
         cue(f"Startup on {held}, correction {start.rule.state}, "
             f"shifts {start.groups[0] | start.groups[1] if start.groups else {}}, "
-            f"both {sum(regions(f) == (True, True) for f in frames)} scans, "
+            f"both {len(overlap)} scans, "
             f"{'clean' if clean else 'failed'}")
-    return f"combined recovery touch  {passed}/2 clean trials"
+    return f"combined recovery touch  {passed}/{len(trials)} clean trials"
 
 
 def window_trial(start, read, cue, long_hold):
@@ -368,8 +443,8 @@ def window_trials(start, read, cue, compare):
 def experiment(mode, read, cue, *, model=False, compare=False):
     if mode not in MODES:
         raise ValueError("unknown held-start mode")
-    if compare and not mode.endswith("-window"):
-        raise ValueError("timing comparison requires a window log such as recover-window")
+    if compare and not mode.endswith("-window") and mode not in ("combined-touch", "combined-center", "combined-edge"):
+        raise ValueError("comparison requires a window log such as recover-window or a combined gesture log")
     op = MODES[mode]
     if op != "(" and model:
         raise ValueError("use the model with an original held-start recording")
@@ -384,8 +459,10 @@ def experiment(mode, read, cue, *, model=False, compare=False):
         if start.decision != 1089 or start.rule.state != CLOSED:
             raise ValueError("unexpected recovery during idle search")
         cue("Idle reference stayed clear through scan 1089")
-    if op == "P" and mode == "touch":
-        return combined_trials(start, read, cue)
+    if mode == "edge":
+        return placement_trial(start, read, cue, compare)
+    if op == "P" and mode in ("touch", "center"):
+        return combined_trials(start, read, cue, center_only=mode == "center", compare=compare)
     if mode == "window":
         return window_trials(start, read, cue, compare)
     results = []
@@ -423,6 +500,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("path", type=Path)
     parser.add_argument("--model", action="store_true", help="project lift recovery on the original two rows")
-    parser.add_argument("--compare", action="store_true", help="compare timing rules on a window log")
+    parser.add_argument("--compare", action="store_true", help="compare timing rules or simulate the combined bezel edge filter")
     args = parser.parse_args()
     print(replay(args.path, model=args.model, compare=args.compare))

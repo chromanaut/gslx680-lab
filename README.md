@@ -61,6 +61,10 @@ python3 held.py examples/five-idle.log.gz
 python3 held.py examples/five-window.log.gz --compare
 python3 held.py examples/combined-idle.log.gz
 python3 held.py examples/combined-touch.log.gz
+python3 held.py examples/lite-combined-idle.log.gz
+python3 held.py examples/lite-combined-touch.log.gz --compare
+python3 held.py examples/lite-combined-boundary.log.gz --compare
+python3 held.py examples/lite-combined-center.log.gz --compare
 ```
 
 ## Continuous integration
@@ -973,3 +977,38 @@ as the recovered contact appears and disappears.
 
 [The A4 results](FINDINGS.md#36-does-lift-recovery-work-with-independent-home-reports)
 show the signals before and after correction.
+
+### 37. Check the same recovery program on the Lite
+
+Use the experiment 36 build. Hold the Lite upright and aim along its vertical centerline.
+The bottom edge of the visible e-ink rectangle separates the display from the bezel.
+
+```text
+│          Display          │  Just inside the visible area
+├───────── Boundary ────────┤  On the line itself
+│        Home button        │  Halfway down the bottom bezel
+└───────────────────────────┘  Bottom of the reader
+```
+
+**Home button** means the spot where the A4 has its mark. The Lite has no mark.
+**Screen center** in the startup prompts means the middle of the whole screen.
+
+```sh
+python run.py a4lite captures/lite-combined-idle.log --held-start combined-idle
+python run.py a4lite captures/lite-combined-touch.log --held-start combined-touch
+python run.py a4lite captures/lite-combined-boundary.log --held-start combined-edge
+python run.py a4lite captures/lite-combined-center.log --held-start combined-center
+```
+
+1. Keep the Lite clear throughout the idle run. Expect 30 clean starts.
+2. Wait for the prompts and follow the two holds in experiment 36. Each trial should produce
+   one Home action on release. The replay prints the returning finger's peak before and after correction.
+3. For the placement test, wait for **Recording**. Hold Home button, boundary and display in that order.
+   Hold each for roughly five seconds and lift for three seconds between holds. Repeat the sequence
+   once, then leave the reader clear for the rest of the minute.
+4. The last command repeats just the screen-center startup. Aim for the center of the Home button
+   area when prompted to hold Home.
+
+Run `python3 held.py captures/lite-combined-touch.log --compare` to compare the recorded Home
+decision with an offline filter. The final score always uses the original reports.
+[The Lite results](FINDINGS.md#37-does-the-lite-recover-both-regions) include the cancelled press and the retry.
