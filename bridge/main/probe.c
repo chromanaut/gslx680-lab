@@ -736,6 +736,21 @@ static bool upload_independent(char cmd) {
   }
 }
 
+// The tracker stops writing after a single pass through the fixed coordinate pages.
+enum { IDS_REPLAY = 0x1d, IDS_PAGES = 134 };
+
+static bool ids_page(unsigned row) {
+  uint32_t state[2], words[32];
+  if (row >= IDS_PAGES || !read_reg(0xb0, state, sizeof state) ||
+      state[0] != 0x47534c45 || state[1] != IDS_PAGES * 16 ||
+      !memory(0x800 + 128 * row, (uint8_t*)words, sizeof words)) return false;
+  char line[300];
+  int pos = snprintf(line, sizeof line, "I %u", row);
+  for (unsigned i = 0; i < 32; ++i) pos += snprintf(line + pos, sizeof line - pos, " %08lx", words[i]);
+  send_line(line);
+  return true;
+}
+
 void app_main(void) {
   usb_serial_jtag_driver_config_t cfg = {.tx_buffer_size = 2048, .rx_buffer_size = 256};
   ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&cfg));
@@ -777,6 +792,18 @@ void app_main(void) {
         ok = held_signature(tag) && held_frame(row, tag);
         if (ok) ++row;
         break;
+      case IDS_REPLAY: {
+        _Static_assert(sizeof ids_inputs == IDS_PAGES * 129, "unexpected tracking inputs");
+        tag = 0;
+        scanning = false;
+        row = 0;
+        uint32_t marker;
+        ok = read_reg(0xb0, &marker, 4) && marker == 0x47534c31 && halt() &&
+             upload(ids, sizeof ids) && upload(ids_inputs, sizeof ids_inputs) &&
+             set(0xe0, 0, 200) && status();
+        if (ok) tag = cmd;
+        break;
+      }
       case ';': {
         // Run the fixed scan-budget probe only after the independent counter.
         tag = 0;
@@ -955,7 +982,10 @@ void app_main(void) {
         ok = tag == '>' && coordinates(cmd);
         break;
       case 'R':
-        if (tag == '>' || tag == '"' || tag == DUAL_LIVE || tag == DUAL_REPLAY) {
+        if (tag == IDS_REPLAY) {
+          ok = ids_page(row);
+          if (ok) ++row;
+        } else if (tag == '>' || tag == '"' || tag == DUAL_LIVE || tag == DUAL_REPLAY) {
           ok = coordinates(tag == '>' ? cmd : tag);
         } else {
           ok = snapshot(row, tag);

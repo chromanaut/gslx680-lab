@@ -1263,3 +1263,24 @@ The first run cycles through 16 fixed grids on the chip. All 16 must appear in
 the log. The second uses live readings. Expect only **0 points** for an untouched
 screen. [Results](FINDINGS.md#47-can-the-controller-calculate-both-screen-coordinates)
 include the saved runs from both readers.
+
+### 48. Track finger IDs on the controller
+
+Check the saved replay with Python alone. The verifier compares the input points
+and each assignment with the offline tracker in time order.
+
+```sh
+python3 ids.py examples/ids.log.gz
+python3 -m unittest test_ids
+```
+
+To repeat on an A4 or A4 Lite, run `./build.sh` and use the matching device name.
+The controller reads fixed coordinates from RAM. No gestures are needed.
+
+```sh
+python run.py a4lite captures/ids-a4lite.log --ids
+```
+
+Expect **2,144 matches**, including seven cases where both trackers declined to
+assign IDs. [Results](FINDINGS.md#48-can-the-controller-keep-finger-ids) explain
+why the tracker can still swap fingers when samples are missing.

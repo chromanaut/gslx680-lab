@@ -1361,3 +1361,35 @@ In each diagnostic slot, offsets 304 and 308 hold the strongest and second
 strongest screen points, with x in the high half and y in the low half. Zero
 means unused. The order can change with pressure. Stable finger IDs and a
 multi-touch reader report remain separate steps.
+
+## 48. Can the controller keep finger IDs?
+
+**Yes, across all 42 changes of strongest finger in the seven recorded pairs.**
+The A4 and Lite each ran the same sequence twice. All four runs produced
+[identical logs](examples/ids.log.gz) and matched [Python](tracking.py) on every
+input, including seven unresolved assignments.
+
+| Input sequence | Frames | Two IDs | One ID | Clear | Unresolved |
+|---|---:|---:|---:|---:|---:|
+| Four Lite recordings from experiment 45 | 2,010 | 1,257 | 738 | 15 | 0 |
+| Eleven clean paths from experiment 46 | 99 | 64 | 22 | 11 | 2 |
+| Assignment and reset checks | 35 | 12 | 9 | 9 | 5 |
+
+We kept every recorded contact in order and reduced each run of empty samples
+to one clear frame. In the first side-by-side hold the right finger kept ID 2
+for all 53 samples after the left lifted. The [tracker](firmware/tracking.inc)
+compares the total squared movement for both assignments. Equal costs,
+coincident points or a third peak clear both IDs. The next single contact
+starts again at ID 1.
+
+The wide crossing kept both IDs through 13 samples. Giving the chip just the
+two endpoints swapped them. The tracker also cannot tell a pass through a
+merged peak from a reversal with the same observations. Agreement with Python
+includes these known limits.
+
+The [508-byte probe](firmware/ids.s) includes 380 bytes of tracking code.
+It runs once with the scan engine off. The [builder](ids.py) loads 134 pages
+of coordinate pairs at 0x0800. The first word carries the peak count in its
+top four bits. The controller writes the ID pair into the same bits of the
+second word, preserving both positions for verification. This layout is for
+replay only. Live tracking, scan timing and reader delivery remain untested.
