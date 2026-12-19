@@ -286,6 +286,35 @@ static bool held_frame(unsigned scan, char tag) {
   return true;
 }
 
+// B4 is sent low byte first. A read across 0xa3ff -> 0xa400 can return
+// 0xa4ff. Require two consecutive matching reads within a scan interval.
+// The caller has already read B0 and B4. Never retry a signature change.
+static bool confirm_heartbeat(uint32_t state[2]) {
+  for (unsigned i = 0; i < 3; ++i) {
+    uint32_t next[2];
+    if (!read_reg(0xb0, next, sizeof next)) return false;
+    if (next[0] != state[0]) {
+      strcpy(error, "ERROR signature changed during heartbeat read");
+      return false;
+    }
+    if (next[1] == state[1]) return true;
+    state[1] = next[1];
+  }
+  strcpy(error, "ERROR unstable heartbeat");
+  return false;
+}
+
+static bool rollover_sample(void) {
+  uint32_t state[2];
+  if (!read_reg(0xb0, state, sizeof state) || state[0] != 0x47534c42) return false;
+  uint32_t first = state[1];
+  if (!confirm_heartbeat(state)) return false;
+  char line[32];
+  snprintf(line, sizeof line, "/ %08lx %08lx", first, state[1]);
+  send_line(line);
+  return true;
+}
+
 // The bridge can read one completed block while the controller fills the next.
 // A slot remains valid for three more blocks. Never silently skip an overwrite.
 static bool drift_block(uint32_t expected, uint32_t signature) {
@@ -295,6 +324,7 @@ static bool drift_block(uint32_t expected, uint32_t signature) {
   int64_t deadline = esp_timer_get_time() + 2500000;
   for (;;) {
     if (!read_reg(0xb0, state, sizeof state)) return false;
+    if (!confirm_heartbeat(state)) return false;
     if (state[0] != signature || state[1] < expected - 64 || esp_timer_get_time() >= deadline) {
       snprintf(error, sizeof error, "ERROR drift stopped or restarted before %lu, B0 %08lx B4 %lu",
                expected, state[0], state[1]);
@@ -332,6 +362,8 @@ static bool drift_block(uint32_t expected, uint32_t signature) {
 static bool status(void) {
   uint32_t id = 0, regs[4] = {0}, sample = 0;
   if (!read_reg(0xb0, regs, 16)) return false;
+  // Include the initial and final drift checks, leaving the fast counter alone.
+  if ((regs[0] == 0x47534c38 || regs[0] == 0x47534c3e) && !confirm_heartbeat(regs)) return false;
   if (!read_reg(0xfc, &id, 4) || !memory(0, (uint8_t*)&sample, 4)) return false;
   char line[120];
   snprintf(line, sizeof line, "S %08lx %08lx %08lx %08lx %08lx %08lx", id, regs[0], regs[1], regs[2], regs[3], sample);
@@ -781,6 +813,7 @@ void app_main(void) {
       case '9':
       case '[':
       case ']':
+      case '\'':
       case 'J':
       case '+':
       case '}':
@@ -806,6 +839,8 @@ void app_main(void) {
           ok = upload(image, sizeof independent_coordinates) && set(0xe0, 0, 1400);
         } else if (cmd == '"') {
           ok = upload(live_peaks, sizeof live_peaks) && set(0xe0, 0, 1400);
+        } else if (cmd == '\'') {
+          ok = upload(rollover, sizeof rollover) && set(0xe0, 0, 50);
         } else if (cmd == '+' || cmd == 'J') {
           row = 128;  // first complete block covers scans 65 through 128
           ok = cmd == 'J' ? upload(bezel, sizeof bezel) : upload(drift, sizeof drift);
@@ -881,6 +916,10 @@ void app_main(void) {
 #endif
         break;
       case '/':
+        if (tag == '\'') {
+          ok = rollover_sample();
+          break;
+        }
         ok = (tag == '+' || tag == 'J') && drift_block(row, tag == 'J' ? 0x47534c3e : 0x47534c38);
         if (ok) row += 64;
         break;

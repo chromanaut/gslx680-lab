@@ -1179,3 +1179,28 @@ python run.py a4lite captures/peaks-touch.log --peaks 50
 
 The [results](FINDINGS.md#43-can-the-controller-find-two-peaks-in-a-live-scan) include the
 pinch, release sequence and time left for more work.
+
+### 44. Check the heartbeat at a byte rollover
+
+The [overnight recordings](FINDINGS.md#44-can-one-heartbeat-read-combine-two-scans) stopped
+with the counter 255 scans ahead. Replay the controlled test on either reader.
+
+```sh
+python3 rollover.py examples/rollover-a4.log.gz
+python3 rollover.py examples/rollover-a4lite.log.gz
+```
+
+To repeat it, use the independent RAM build without a backup. The first command alternates two
+counter values with scanning disabled. The second checks normal scanning. Leave the reader
+untouched during that recording. Substitute `a4` for `a4lite` in both the device and filenames
+for the marked reader.
+
+```sh
+python run.py a4lite captures/rollover-a4lite.log --rollover
+python run.py a4lite captures/checked-a4lite.log --bezel 120
+python3 drift.py captures/checked-a4lite.log
+```
+
+The number of mixed first reads depends on timing. Both programmed values must appear and
+every confirmed read must match one of them. Check for zero screen and bezel reports in the
+second run. Allow the reader to reboot between commands.

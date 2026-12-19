@@ -13,6 +13,7 @@ import drift
 import held
 import irq
 import reader
+import rollover
 import wake
 from compact import parse_poll, summarize
 from images import LINE_READS, PERIOD_READS
@@ -213,6 +214,16 @@ def capture_wake(port, log, mode, device, devices):
     if check(port, "S", "47534c37") <= trials[-1].poll.scan:
         raise RuntimeError("Controller stopped during wake capture")
     print(wake.summarize(mode, trials))
+
+
+def capture_rollover(port, log):
+    # This probe toggles between two values. The usual increasing count
+    # check cannot be used here.
+    status = command(port, "'").split()
+    if len(status) != 7 or status[0] != "S" or status[2] != "47534c42":
+        raise RuntimeError("Unexpected rollover signature")
+    for _ in range(rollover.SAMPLES):
+        print(command(port, "/"), file=log)
 
 
 def capture_drift(port, log, seconds, *, separate=False):
@@ -627,6 +638,7 @@ def run():
     mode.add_argument("--wake", choices=wake.COMMANDS, help="read the first report after light sleep")
     mode.add_argument("--reader", choices=("idle", "touch", "missing"), help="read on rising edges with release recovery")
     mode.add_argument("--irq", choices=irq.COMMANDS, help="record GPIO9 edges alongside eight-byte reports")
+    mode.add_argument("--rollover", action="store_true", help="compare single and confirmed B4 reads across a carry")
     mode.add_argument("--bezel", type=int, metavar="SECONDS", help="log independent bezel and screen signals")
     mode.add_argument("--drift", type=int, metavar="SECONDS", help="track every scan against a fixed baseline")
     mode.add_argument("--compact", type=int, metavar="SECONDS", help="time the eight-byte coordinate report")
@@ -660,7 +672,7 @@ def run():
                   or args.visibility or args.freshness or args.word_map or args.counter_read or args.line_sweep or args.period_sweep
                   or args.eviction or args.independent)
     durations = (args.touch, args.coordinates, args.peaks, args.compact, args.drift, args.bezel)
-    streaming = args.wake is not None or any(n is not None for n in durations)
+    streaming = args.rollover or args.wake is not None or any(n is not None for n in durations)
     if args.seconds is not None and (diagnostic or args.handoff or streaming):
         parser.error("--seconds only applies to OEM scans, --irq and --reader")
     if args.seconds is None:
@@ -704,6 +716,10 @@ def run():
                 with args.log.open("x") as log:
                     capture_irq(port, log, args.irq, args.seconds)
                 print(irq.summarize(*irq.load(args.log)))
+            elif args.rollover:
+                with args.log.open("x") as log:
+                    capture_rollover(port, log)
+                print(rollover.replay(args.log))
             elif args.drift is not None or args.bezel is not None:
                 with args.log.open("x") as log:
                     capture_drift(port, log, args.drift or args.bezel, separate=args.bezel is not None)

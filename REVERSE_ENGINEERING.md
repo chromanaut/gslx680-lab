@@ -569,6 +569,13 @@ with its positive peak in the low half. Both are zero if no screen channel rose 
 The third word pairs the signed bezel difference with the scan index. The last five words mark every channel
 at or above 180, starting with channel 0 in bit 0. Channel 140 is the bezel. A bezel tie wins the point.
 
+For the two fixed-baseline probes the bridge requires two consecutive matching B0/B4 pairs
+in at most four reads. A changed signature or I²C failure aborts immediately.
+[Experiment 44](FINDINGS.md#44-can-one-heartbeat-read-combine-two-scans) isolates byte rollover.
+Command `'` replaces the counter with the alternating program (B0 `47534C42`). In this mode
+`/` returns the first and confirmed B4 words in hexadecimal. The fast counter itself changes
+too quickly for the matching-read rule.
+
 The bridge waits for B4 to reach the requested scan and reads the block over I²C. It checks the last scan number again
 after the transfer to catch reuse. The controller can fill three more blocks before overwriting this one.
 Each `/` reply records the reader time in microseconds before transfer, B4 and the block as hex bytes in little-endian word order.
