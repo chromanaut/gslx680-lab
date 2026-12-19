@@ -1272,3 +1272,59 @@ that merges into a single peak looks like a lift, and a fast crossing between sa
 swap physical fingers. These recordings have no independent fingertip positions. We still
 need crossing and merge tests before relying on the IDs for gestures. The controller and
 reader report are unchanged.
+
+## 46. When do finger IDs become ambiguous?
+
+**A correct final ID can hide a lost finger.** In the half-row shift, two peaks merged
+into one in every trial. In 68 of 144 trials the final IDs still matched the simulated
+fingers. The tracker had already treated one as lifted and assigned a free ID on separation.
+
+[Simulation](crossings.py) uses two equal 600-count signals. They start six cells apart
+horizontally and move toward opposite sides by half a cell per sample over 13 samples.
+The endpoint control drops the 11 intermediate samples, including their noise.
+
+| Path | Trials with a merged pair | Correct throughout | Correct at end |
+|---|---:|---:|---:|
+| Four rows apart | 0 | 144 | 144 |
+| Same path, endpoints only | 0 | 0 | 0 |
+| Two rows apart, centered on rows | 0 | 144 | 144 |
+| Same separation, both shifted down half a row | 144 | 0 | 68 |
+| One row apart | 144 | 0 | 74 |
+| Same row, pass through each other | 144 | 0 | 74 |
+| Same row, reverse at the midpoint | 144 | 0 | 70 |
+
+Two distinct failure modes matter for gestures. With just the endpoints, the tracker
+swaps IDs despite seeing two peaks at both times. In the last two cases the complete
+sensor grids are identical sample by sample, including noise. The two paths require
+opposite answers after the midpoint. No tracker using these observations alone can
+always select the right one. Exact overlap is a synthetic limit case.
+
+### Which finger lifted?
+
+Start on columns 2 and 6 of row 6. If one finger lifts and the other stays put, all
+144 trials kept the correct ID for each survivor. Move the survivor to column 4
+instead and either history produces the same two grids. The [tracker](tracking.py)
+declined to choose in 131 trials. Noise broke the exact tie in 13, assigning ID 1
+seven times and ID 2 six times.
+
+An offline check flagged a remaining point within one sensor unit (1/64 cell) of the
+line equidistant from the two previous estimates. This flagged all 144 midpoint cases,
+neither stationary control and none of the three recorded pair-to-single transitions
+in experiments 38 and 43. It also missed every simulated merge above. This margin is
+exploratory. For a gesture requiring two continuous contacts, end the gesture when a
+peak disappears or the assignment is unresolved. Treat a later pair as a new gesture.
+The tracker and both firmware programs are unchanged.
+
+### What the counts mean
+
+For each case we reused 72 nonoverlapping 13-sample windows from the untouched
+`common`, `two-finger`, `local`, `motion` and `peaks` recordings. We added each window
+to both the triangular and Gaussian footprints from experiment 41. Lift cases use
+the first two samples. These are matched simulations with recorded backgrounds,
+not independent physical trials or a measured resolution limit.
+
+The replay uses the original peak detector, raw centroids and experiment 45 IDs.
+For scoring only, each sample is matched to its known centers by minimum total
+squared distance. A count mismatch, equal-cost match or unresolved ID fails that
+sample. A merge means two simulated fingers produced only one peak. The near-tie
+column counts runs with at least one flagged pair-to-single transition.
