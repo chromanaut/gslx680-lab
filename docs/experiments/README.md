@@ -124,3 +124,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [56. Test retaps after short calibration](startup.md#56-test-retaps-after-short-calibration) | [Do retaps survive short calibration?](../../FINDINGS.md#56-do-retaps-survive-short-calibration) |
 | [57. Compare first and edge taps](startup.md#57-compare-first-and-edge-taps) | [Does short calibration preserve first and edge taps?](../../FINDINGS.md#57-does-short-calibration-preserve-first-and-edge-taps) |
 | [58. Model taps during calibration](startup.md#58-model-taps-during-calibration) | [Can one early tap affect the next?](../../FINDINGS.md#58-can-one-early-tap-affect-the-next) |
+| [59. Test calibration overlap on the controller](startup.md#59-test-calibration-overlap-on-the-controller) | [Can a single pulse produce two presses?](../../FINDINGS.md#59-can-a-single-pulse-produce-two-presses) |

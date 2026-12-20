@@ -964,6 +964,23 @@ and 50–59 scans/s around the observed 54 Hz. It requires the requested
 duration and a final `DONE`. The heartbeat can detect a reset or a sustained
 stall. It cannot exclude a short pause between samples.
 
+## Calibration overlap
+
+Command `07` (hex) takes one byte from `a` through `z`. Each adjacent
+pair selects 32 then eight samples per bank (B0 `47534C4C` and `47534C4D`).
+The first pair is quiet. The next six pairs select a 400-count pulse
+starting −4 through +1 scans relative to the first report. The last six
+select 220 counts at those same offsets. Both pulses last four scans.
+The repeat begins 16 scans after the first report.
+
+The bridge writes 28 little-endian words at `0x0C00` while the controller
+is halted. [The diagnostic](firmware/boundary.s) adds one word to channel
+67 immediately after the raw load, before accumulation or subtraction,
+from the last four calibration scans through the first 24 reports.
+It inverts each consumed word in place. The bridge checks all 28 on
+readback before sending `B <signature> <pair index>` and `END` after the
+usual `T` and 24 `C` lines. Pair indices start at zero.
+
 ## Sources
 
 - Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.

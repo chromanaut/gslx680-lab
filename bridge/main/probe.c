@@ -198,6 +198,8 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 }
 
 #define SHORT_SIGNATURE 0x47534c4a
+#define BOUNDARY_SIGNATURE 0x47534c4c
+#define BOUNDARY_SHORT_SIGNATURE 0x47534c4d
 #define HELD_EIGHT 0x06
 
 static bool held_bezel(char tag) { return tag == 'P' || tag == HELD_EIGHT; }
@@ -977,7 +979,7 @@ static void send_combined_row(const combined_row_t* r) {
 // slots and send the completed one while the controller waits for the next scan.
 // On scan N+1 the previous slot includes the wait after the entire IRQ pulse.
 static bool combined_capture(combined_row_t* rows, uint32_t signature, unsigned count, bool stream) {
-  unsigned baseline = signature == SHORT_SIGNATURE ? 16 : 64;
+  unsigned baseline = (signature == SHORT_SIGNATURE || signature == BOUNDARY_SHORT_SIGNATURE) ? 16 : 64;
   int64_t deadline = esp_timer_get_time() + 3500000;
   uint32_t marker;
   do {
@@ -1032,15 +1034,35 @@ static bool combined_capture(combined_row_t* rows, uint32_t signature, unsigned 
 enum { EIGHT_LONG = 0x01, EIGHT_FULL, EIGHT_SHORT };
 enum { START_CENTER = 0x11, START_FULL, START_SHORT, START_HELD, START_WATCH };
 
+enum { BOUNDARY_CMD = 0x07, BOUNDARY_ROWS = 24 };
+
+// Index 0 is a quiet control. Indices 1..12 select two signal levels
+// and six onsets relative to the first report. Repeat at report 17.
+static void boundary_input(unsigned index, uint32_t* input) {
+  if (!index) return;
+  unsigned start = (index - 1) % 6;
+  unsigned strength = index <= 6 ? 400 : 220;
+  for (unsigned i = 0; i < 4; ++i) input[start + i] = input[20 + i] = strength;
+}
+
 // Every trial starts with a GPIO3 reset. Ignore reset transitions on GPIO9
 // and arm again during the new baseline, before the first usable report.
-static bool multi_start(char cmd, bool eight) {
+static bool multi_start(char cmd, bool eight, unsigned index) {
   _Static_assert(sizeof combined8 == sizeof combined, "startup images must have equal page counts");
   if (edges && gpio_intr_disable(9) != ESP_OK) return false;
   int64_t reset = esp_timer_get_time();
   if (!prepare()) return false;
   int64_t prepared = esp_timer_get_time();
-  if (!upload(eight ? combined8 : combined, sizeof combined)) return false;
+  uint32_t signature = eight ? SHORT_SIGNATURE : 0x47534c47;
+  uint32_t input[4 + BOUNDARY_ROWS] = {0};
+  if (cmd == BOUNDARY_CMD) {
+    _Static_assert(sizeof boundary == sizeof boundary8, "boundary images must have equal page counts");
+    signature = eight ? BOUNDARY_SHORT_SIGNATURE : BOUNDARY_SIGNATURE;
+    boundary_input(index, input);
+    if (!upload(eight ? boundary8 : boundary, sizeof boundary) ||
+        !set(0xf0, 24, 0) || !write_reg(0, (uint8_t*)input, 64) ||
+        !write_reg(64, (uint8_t*)input + 64, sizeof input - 64)) return false;
+  } else if (!upload(eight ? combined8 : combined, sizeof combined)) return false;
   int64_t uploaded = esp_timer_get_time();
   if (!set(0xe0, 0, eight ? 150 : 800)) return false;
   if (edges) {
@@ -1053,9 +1075,22 @@ static bool multi_start(char cmd, bool eight) {
   snprintf(line, sizeof line, "T %" PRId64 " %" PRId64 " %" PRId64, reset, prepared, uploaded);
   send_line(line);
   combined_row_t pair[2];
-  unsigned count = cmd == START_FULL ? 1025 : cmd == START_SHORT ? 96 :
+  unsigned count = cmd == BOUNDARY_CMD ? BOUNDARY_ROWS :
+                   cmd == START_FULL ? 1025 : cmd == START_SHORT ? 96 :
                    cmd == START_CENTER ? 1512 : 864;
-  if (!combined_capture(pair, eight ? SHORT_SIGNATURE : 0x47534c47, count, true)) return false;
+  if (!combined_capture(pair, signature, count, true)) return false;
+  if (cmd == BOUNDARY_CMD) {
+    uint32_t consumed[4 + BOUNDARY_ROWS];
+    if (!memory(0xc00, (uint8_t*)consumed, sizeof consumed)) return false;
+    for (unsigned i = 0; i < 4 + BOUNDARY_ROWS; ++i) {
+      if (~consumed[i] != input[i]) {
+        snprintf(error, sizeof error, "ERROR boundary input mismatch at %u", i);
+        return false;
+      }
+    }
+    snprintf(line, sizeof line, "B %08" PRIx32 " %u", signature, index);
+    send_line(line);
+  }
   if (cmd == START_HELD || cmd == START_CENTER) {
     // The correction buffer is only initialized on a committed lift.
     uint32_t commit = pair[(count - 1) % 2].slot[2] >> 16;
@@ -1157,6 +1192,17 @@ void app_main(void) {
         ok = held_signature(tag) && held_frame(row, tag);
         if (ok) ++row;
         break;
+      case BOUNDARY_CMD: {
+        tag = 0;
+        scanning = false;
+        uint8_t selector;
+        if (usb_serial_jtag_read_bytes(&selector, 1, pdMS_TO_TICKS(500)) == 1 &&
+            selector >= 'a' && selector <= 'z') {
+          unsigned trial_index = selector - 'a';
+          ok = multi_start(cmd, trial_index & 1, trial_index / 2);
+        }
+        break;
+      }
       case EIGHT_LONG:
       case EIGHT_FULL:
       case EIGHT_SHORT:
@@ -1168,7 +1214,7 @@ void app_main(void) {
         scanning = false;
         bool eight = cmd <= EIGHT_SHORT;
         char trial_mode = eight ? cmd - EIGHT_LONG + START_CENTER : cmd;
-        ok = multi_start(trial_mode, eight);
+        ok = multi_start(trial_mode, eight, 0);
         if (ok) tag = trial_mode;
         break;
       }
