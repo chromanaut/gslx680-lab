@@ -2036,3 +2036,49 @@ ten holds each. The gestures differed, so this comparison cannot isolate
 the baseline method. The probe samples points before ID assignment and
 cannot establish whether a reader would act twice. Check the following
 hold when evaluating changes to lift recovery. The release is unchanged.
+
+## 64. Can nearby electrodes help recover a split hold?
+
+**The split disappeared in replay.** In [trial four](examples/second-retaps-a4.log.gz)
+the original rule corrected 63 and 77 at scan 129. Both border 67, which
+missed the stability limit by one count. Letting it join added 518 counts
+starting at scan 130. The following hold went from two runs covering 7/16
+scans to one covering 16/16. Its lowest projected peak was 277 against a
+threshold of 180. The next hold still started one scan late (143).
+
+The [offline comparison](docs/experiments/startup.md#64-replay-lift-recovery)
+kept each recording's calibration. The global rule widens the five-scan
+stability limit everywhere. The local rule widens it only for a screen
+electrode next to two that already qualify at 64 on the decision scan.
+
+| Limit | Starts with changed decision timing | Starts with changed final shifts | Screen scans gained / lost |
+|---|---:|---:|---:|
+| Global or local 65 | 0 | 2 | 9 / 0 |
+| Global 80 | 6 | 11 | 9 / 1 |
+| Global 96 | 12 | 18 | 9 / 1 |
+| Global 128 | 17 | 23 | 9 / 1 |
+| Local 80 | 0 | 6 | 9 / 0 |
+| Local 96 or 128 | 0 | 7 | 9 / 0 |
+
+All variants improved complete holds from 57/59 to 58/59. The retap
+score stayed at 63/65, hiding a regression. At global 96, trial seven
+corrected one scan earlier (687 instead of 688). The last tap scan
+at 797 fell from 195 to 159. Every local variant retained it.
+
+- The same two retaps failed throughout. [Lite trial eight](examples/six-window.log.gz)
+  missed the tap and [A4 trial ten](examples/short-retaps-a4.log.gz)
+  had early points. Trial nine of that A4 run had no distinct return
+  in the recorded rows and was excluded from the tap score.
+- Home activity never changed. All rules missed the screen under Home
+  on [scan 566](examples/combined-touch.log.gz), the only disagreement
+  with the reference in 4,834 overlap scans. Across 217 idle starts
+  (27,335 scans), the largest absolute recorded difference was 36.
+  Neither contact nor correction can start at that level.
+
+**Keep the firmware unchanged.** The recordings cover two screen rows
+and sometimes Home. They cannot establish full-panel behavior or finger
+IDs. A [synthetic test](tests/test_lift_replay.py) shows a remaining risk.
+If two neighbors stay at −500 while a third alternates between −500 and
+−420 for five scans and then returns to zero, local 96 gives it a false
+356-count contact. Test how to reject that rebound before adopting a
+wider limit. These traces do not establish an optimal cutoff.
