@@ -934,6 +934,64 @@ static bool combined_capture(combined_row_t* rows, uint32_t signature, unsigned 
   return read_reg(0xb0, &marker, 4) && marker == signature;
 }
 
+enum { START_CENTER = 0x11, START_FULL, START_SHORT, START_HELD, START_WATCH };
+
+// Every trial starts with a GPIO3 reset. Ignore reset transitions on GPIO9
+// and arm again during the new baseline, before the first usable report.
+static bool multi_start(char cmd) {
+  if (edges && gpio_intr_disable(9) != ESP_OK) return false;
+  int64_t reset = esp_timer_get_time();
+  if (!prepare()) return false;
+  int64_t prepared = esp_timer_get_time();
+  if (!upload(combined, sizeof combined)) return false;
+  int64_t uploaded = esp_timer_get_time();
+  if (!set(0xe0, 0, 800)) return false;
+  if (edges) {
+    xQueueReset(edges);
+    overflow = false;
+    if (gpio_intr_enable(9) != ESP_OK) return false;
+  } else if (!listen_gpio9(GPIO_INTR_ANYEDGE)) return false;
+
+  char line[160];
+  snprintf(line, sizeof line, "T %" PRId64 " %" PRId64 " %" PRId64, reset, prepared, uploaded);
+  send_line(line);
+  combined_row_t pair[2];
+  unsigned count = cmd == START_FULL ? 1025 : cmd == START_SHORT ? 96 :
+                   cmd == START_CENTER ? 1512 : 864;
+  if (!combined_capture(pair, 0x47534c47, count, true)) return false;
+  if (cmd == START_HELD || cmd == START_CENTER) {
+    uint32_t changes[14];
+    if (!memory(0x3400, (uint8_t*)changes, sizeof changes)) return false;
+    // Only committed entries are meaningful. Replay checks the commit scan.
+    if (changes[0] > 12 || changes[1] > 13) return false;
+    unsigned n = changes[1] == 13 ? changes[0] : changes[1];
+    int pos = snprintf(line, sizeof line, "+ %lu %lu", changes[0], changes[1]);
+    for (unsigned i = 0; i < n; ++i)
+      pos += snprintf(line + pos, sizeof line - pos, " %08lx", changes[i + 2]);
+    send_line(line);
+  }
+  send_line("END");
+  return true;
+}
+
+// Keep the same baseline after the full startup test. Never clear the IRQ
+// queue between intervals, including while USB is returning the heartbeat.
+static bool multi_watch(void) {
+  edge_t edge;
+  bool fired = xQueueReceive(edges, &edge, pdMS_TO_TICKS(2000)) == pdTRUE;
+  uint32_t state[2];
+  if (!read_reg(0xb0, state, sizeof state) || !confirm_heartbeat(state)) return false;
+  int64_t now = esp_timer_get_time();
+  if (fired || overflow || uxQueueMessagesWaiting(edges)) {
+    strcpy(error, "ERROR unexpected GPIO9 activity during idle");
+    return false;
+  }
+  char line[64];
+  snprintf(line, sizeof line, "H %" PRId64 " %08lx %lu", now, state[0], state[1]);
+  send_line(line);
+  return true;
+}
+
 static bool combined_row(unsigned row, char tag) {
   static combined_row_t rows[COMBINED_ROWS];
   uint32_t signature = tag == COMBINED_LIVE ? 0x47534c47 : 0x47534c48;
@@ -983,6 +1041,18 @@ void app_main(void) {
       case ')':
         ok = held_signature(tag) && held_frame(row, tag);
         if (ok) ++row;
+        break;
+      case START_CENTER:
+      case START_FULL:
+      case START_SHORT:
+      case START_HELD:
+        tag = 0;
+        scanning = false;
+        ok = multi_start(cmd);
+        if (ok) tag = cmd;
+        break;
+      case START_WATCH:
+        ok = tag == START_FULL && multi_watch();
         break;
       case DELIVERY_IDLE:
       case DELIVERY_TOUCH:

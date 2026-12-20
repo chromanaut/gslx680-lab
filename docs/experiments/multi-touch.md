@@ -131,3 +131,48 @@ For the last run, wait for **Touch now**. You have 45 seconds.
    its horizontal center.
 
 Pause briefly between gestures. Finish with both hands clear.
+
+## 53. Reset with a clear panel or a finger held down
+
+[Replay the results](../../FINDINGS.md#53-does-multi-touch-survive-a-controller-reset)
+from either reader without hardware. The [reset protocol](../../REVERSE_ENGINEERING.md#multi-touch-reset-trials)
+explains the timing and heartbeat checks.
+
+```sh
+python3 starts.py examples/starts-idle-a4.log.gz
+python3 starts.py examples/starts-home-a4lite.log.gz
+python3 starts.py examples/starts-center-a4lite.log.gz
+python3 -m unittest test_starts
+```
+
+To repeat, run `./build.sh`. Use `a4lite` for the Lite. Let the reader
+reboot between commands.
+
+```sh
+python run.py a4 captures/starts-idle-a4.log --multi-start idle
+python run.py a4 captures/starts-home-a4.log --multi-start home
+python run.py a4 captures/starts-center-a4.log --multi-start center
+```
+
+Leave the screen and bezel clear for the first run (about four minutes).
+After 30 resets and a full recovery window, the bridge watches GPIO9 and
+checks the scan counter for 120 seconds. Use `--seconds 1800` to extend
+just that last interval to 30 minutes. Keep the host awake and USB connected.
+
+Look for 30 clean starts, the recovery window closing at scan 1,089 and
+a full idle interval without GPIO9 activity.
+
+Follow the terminal prompts for the two remaining runs. Hold each position
+until prompted to lift.
+
+- **Home** — Hold Home through reset, lift, then hold Home again. Add a
+  finger at screen center. Lift Home first, then the screen finger. On
+  the Lite use the unmarked spot halfway down the bottom bezel, centered
+  left to right.
+- **Center** — Hold screen center through reset, lift, then hold center
+  again. Add a second finger near the right edge at the same height.
+  Lift the center finger first, then the right finger.
+
+In both held trials, expect no contact during startup, a correction after
+lifting and one continuous overlap when the second finger joins. The
+second contact should remain active until you lift it.

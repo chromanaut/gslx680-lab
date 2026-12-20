@@ -1535,3 +1535,50 @@ They exclude the wait for the sensor to detect a finger. The timeout
 can recover a lost release while the report is clear. A new touch before
 the timeout can hide that gap, and a gesture with no observed interrupts
 can still be missed altogether.
+
+## 53. Does multi-touch survive a controller reset?
+
+The [combined program](firmware/combined.s) ran unchanged on USB power.
+Each trial reset the GSLX680 with GPIO3 and uploaded all 22 pages at
+100 kHz. The ESP32 stayed powered. Timing starts at reset assertion
+and ends when the ESP32 finishes reading the first valid 24-byte report
+(scan 65). It excludes loading the lab probe over USB.
+
+| Reader | Clean resets | Median upload | Reset to ready, median / p95 | Highest screen peak |
+|---|---:|---:|---:|---:|
+| [A4](examples/starts-idle-a4.log.gz) | 30/30 | 272.38 ms | 1,803.96 / 1,804.19 ms | 23 |
+| [Lite](examples/starts-idle-a4lite.log.gz) | 30/30 | 272.37 ms | 1,813.92 / 1,814.74 ms | 26 |
+
+Each timed reset covered 96 reports. A separate start followed the
+full recovery window through scan 1,089. On both readers the search
+closed on that scan without correcting any channels. All 3,905 reports
+on each reader were clear, with no GPIO9 pulses. The screen threshold
+is 180.
+
+The [idle watch](REVERSE_ENGINEERING.md#multi-touch-reset-trials) continued
+on that last baseline for 120.17 seconds on each reader. The A4 advanced
+to scan 7,636 and the Lite to 7,579. All 60 heartbeat checks per reader
+passed without an interrupt. The watch samples the counter every two
+seconds. It does not measure the peak signal between samples or establish
+overnight stability.
+
+### What if a finger was already down?
+
+Both readers recovered Home and screen center after the startup finger
+lifted. Neither reported the initial hold. Each accepted the same contact
+again, kept it through a second contact and preserved the second one when
+the first lifted. Every completed sequence ended with a clear report.
+
+| Reader and held spot | Correction scan | Corrected channels | Both down, scans | Second alone, scans |
+|---|---:|---|---:|---:|
+| [A4 Home](examples/starts-home-a4.log.gz) | 286 | 140 | 151 | 138 |
+| [Lite Home](examples/starts-home-a4lite.log.gz) | 269 | 140 | 152 | 135 |
+| [A4 center, repeat](examples/starts-center-a4.log.gz) | 281 | 52, 62, 66, 67, 72, 76 | 284 | 274 |
+| [Lite center](examples/starts-center-a4lite.log.gz) | 273 | 52, 57, 62, 67, 72 | 265 | 262 |
+
+The [first A4 center trial](examples/starts-center-first-a4.log.gz)
+recovered at scan 273 but recorded just one contact. The spoken cue was
+unclear. We kept this incomplete 864-scan trial and repeated it with a
+longer interval and explicit instructions to touch the right side.
+The repeat and the Lite used 1,512 scans. On the A4 the stronger peak
+changed sides during the overlap. The right finger kept ID 2 throughout.

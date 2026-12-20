@@ -113,3 +113,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [50. Time the combined touch program](multi-touch.md#50-time-the-combined-touch-program) | [Does the combined touch program fit in one scan?](../../FINDINGS.md#50-does-the-combined-touch-program-fit-in-one-scan) |
 | [51. Follow live fingers and Home](multi-touch.md#51-follow-live-fingers-and-home) | [Do finger IDs survive live gestures?](../../FINDINGS.md#51-do-finger-ids-survive-live-gestures) |
 | [52. Read multi-touch reports on interrupt](multi-touch.md#52-read-multi-touch-reports-on-interrupt) | [Can interrupts deliver multi-touch reports?](../../FINDINGS.md#52-can-interrupts-deliver-multi-touch-reports) |
+| [53. Reset with a clear panel or a finger held down](multi-touch.md#53-reset-with-a-clear-panel-or-a-finger-held-down) | [Does multi-touch survive a controller reset?](../../FINDINGS.md#53-does-multi-touch-survive-a-controller-reset) |

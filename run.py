@@ -20,6 +20,7 @@ import irq
 import multi
 import reader
 import rollover
+import starts
 import wake
 from compact import parse_poll, summarize
 from images import LINE_READS, PERIOD_READS
@@ -80,6 +81,42 @@ def capture_held(port, log, mode):
     result = held.experiment(mode, read, lambda message: print(message, flush=True))
     print("end", file=log, flush=True)
     print(result, flush=True)
+
+
+def capture_starts(port, log, mode, seconds):
+    def record(line, tag):
+        print(line, file=log, flush=True)
+        if line.split()[:1] != [tag]:
+            raise RuntimeError(f"Expected {tag}, got {line or 'no reply'}")
+
+    idle = mode == "idle"
+    print(mode, seconds if idle else 0, file=log, flush=True)
+    if idle:
+        print("Keep the panel and bezel clear.", flush=True)
+    else:
+        spot = "Home" if mode == "home" else "the center of the screen"
+        print(f"Action: Hold {spot} now. Keep holding until told to lift.", flush=True)
+        time.sleep(6)
+    cues = {} if idle else starts.prompts(mode)
+    for trial, count in enumerate(starts.IDLE if idle else [starts.HELD[mode]], 1):
+        print(f"Reset {trial}", flush=True)
+        record(command(port, chr(starts.COMMANDS[count])), "T")
+        for i in range(count):
+            line = port.readline().decode("ascii").strip()
+            record(line, "C")
+            if i in cues:
+                print(f"Action: {cues[i]}", flush=True)
+        if not idle:
+            record(port.readline().decode("ascii").strip(), "+")
+        record(port.readline().decode("ascii").strip(), "END")
+    if idle:
+        end = int(line.split()[1]) + seconds * 1_000_000
+        while True:
+            beat = command(port, chr(starts.WATCH))
+            record(beat, "H")
+            if int(beat.split()[1]) >= end:
+                break
+    print("DONE", file=log, flush=True)
 
 
 def capture_delivery(port, log, mode):
@@ -720,7 +757,8 @@ def run():
     parser.add_argument("log", type=Path, nargs="?", help="omit for the independent counter only")
     parser.add_argument("--devices", type=Path, default=Path.home() / ".config/gslx680-lab/devices")
     mode = parser.add_mutually_exclusive_group()
-    parser.add_argument("--seconds", type=int, help="duration of an OEM, IRQ or reader capture (default 90)")
+    parser.add_argument("--seconds", type=int, help="idle watch after multi-start (default 120) "
+                        "or OEM, IRQ or reader duration (default 90)")
     mode.add_argument("--wake", choices=wake.COMMANDS, help="read the first report after light sleep")
     mode.add_argument("--reader", choices=("idle", "touch", "missing"), help="read on rising edges with release recovery")
     mode.add_argument("--irq", choices=irq.COMMANDS, help="record GPIO9 edges alongside eight-byte reports")
@@ -728,6 +766,8 @@ def run():
     mode.add_argument("--bezel", type=int, metavar="SECONDS", help="log independent bezel and screen signals")
     mode.add_argument("--drift", type=int, metavar="SECONDS", help="track every scan against a fixed baseline")
     mode.add_argument("--compact", type=int, metavar="SECONDS", help="time the eight-byte coordinate report")
+    mode.add_argument("--multi-start", choices=("idle", "home", "center"),
+                      help="check the combined program after controller resets")
     mode.add_argument("--delivery", choices=delivery.COMMANDS, help="read multi-touch reports on GPIO9")
     mode.add_argument("--gestures", choices=gestures.COUNTS, help="record consecutive live multi-touch scans")
     mode.add_argument("--combined", choices=("idle", "replay"), help="time consecutive complete scans and IRQs")
@@ -767,11 +807,12 @@ def run():
     durations = (args.touch, args.coordinates, args.peaks, args.dual, args.dual_replay, args.compact, args.drift, args.bezel)
     streaming = (args.delivery or args.gestures or args.combined or args.multi or args.ids or args.rollover
                  or args.wake is not None or any(n is not None for n in durations))
-    if args.seconds is not None and (diagnostic or args.handoff or streaming):
-        parser.error("--seconds only applies to OEM scans, --irq and --reader")
+    timed = args.multi_start == "idle" or args.irq is not None or args.reader is not None
+    if args.seconds is not None and not timed and (diagnostic or args.handoff or streaming or args.multi_start):
+        parser.error("--seconds only applies to OEM scans, --irq, --reader and --multi-start idle")
     if args.seconds is None:
-        args.seconds = 90
-    streaming = streaming or args.irq is not None or args.reader is not None
+        args.seconds = 120 if args.multi_start else 90
+    streaming = streaming or args.multi_start or args.irq is not None or args.reader is not None
     if (diagnostic or args.handoff or streaming) and not args.log:
         parser.error("this experiment requires an output log")
     if any(n is not None and n < 6 for n in (args.seconds, *durations)):
@@ -794,6 +835,10 @@ def run():
             if args.held_start:
                 with args.log.open("x") as log:
                     capture_held(port, log, args.held_start)
+            elif args.multi_start:
+                with args.log.open("x") as log:
+                    capture_starts(port, log, args.multi_start, args.seconds)
+                print(starts.replay(args.log))
             elif args.delivery:
                 with args.log.open("x") as log:
                     capture_delivery(port, log, args.delivery)

@@ -15,7 +15,7 @@ All addresses below are hexadecimal.
 - **Hardware** · [Memory map](#image-and-memory-map) · [Processor](#processor-and-interrupts) · [Host interface](#host-interface)
 - **Scan engine** · [OEM processing](#from-scan-to-report) · [Registers](#scan-registers) · [Buffer visibility](#buffer-visibility) · [Independent scans](#independent-scan-acquisition)
 - **Single touch** · [Coordinates](#controller-coordinate-reports) · [Interrupts](#touch-interrupt-on-gpio9) · [Bezel](#independent-bezel-report) · [Lift recovery](#one-correction-after-lift)
-- **Multi-touch** · [Report format](#multi-touch-report) · [Timing](#combined-scan-timing) · [Gestures](#continuous-gesture-recording) · [Interrupts](#interrupt-driven-multi-touch-reads)
+- **Multi-touch** · [Report format](#multi-touch-report) · [Timing](#combined-scan-timing) · [Gestures](#continuous-gesture-recording) · [Interrupts](#interrupt-driven-multi-touch-reads) · [Resets](#multi-touch-reset-trials)
 
 ## Image and memory map
 
@@ -853,6 +853,32 @@ read completion), then each attempted burst in wire order. The replay
 checks the first complete report, including its scan and both headers.
 Gaps are allowed between gestures. Live logs cannot reveal a gesture
 whose every edge was lost.
+
+## Multi-touch reset trials
+
+Experiment 53 loads the unchanged `47534C47` program after each GPIO3
+reset. Commands `11` through `14` record 1,512 (center), 1,025 (full), 96
+(short) and 864 (Home) consecutive
+[gesture rows](#continuous-gesture-recording) respectively. The bridge
+ignores GPIO9 transitions during reset and arms both edges 800 ms after
+starting the program, while the controller is still building its baseline.
+
+The log starts with the mode and requested idle seconds. Each trial starts
+with `T` and three ESP32 timestamps in µs (reset assertion, upload start,
+upload end). The first `C` row times the completed read of scan 65. Its
+status word and those of subsequent scans give the lift state in the high
+half and the strongest screen reading in the low half. Held trials also
+return the [correction groups](held.py) from `0x3400` on a `+` line.
+Each trial ends with `END`.
+
+After the full window, command `15` waits two seconds for any GPIO9 edge.
+The bridge fails on activity or queue overflow. Otherwise it confirms B0
+and B4 with consecutive matching reads and replies `H` with ESP32 time,
+hex signature and decimal scan number. The queue stays armed between
+requests. [Replay](starts.py) requires 1.99–2.5 seconds between samples
+and 50–59 scans/s around the observed 54 Hz. It requires the requested
+duration and a final `DONE`. The heartbeat can detect a reset or a sustained
+stall. It cannot exclude a short pause between samples.
 
 ## Sources
 
