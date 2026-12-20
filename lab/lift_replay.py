@@ -30,15 +30,19 @@ class Candidate(Recovery):
         self.local = local
 
     def changes(self):
+        if self.local and self.state:
+            return super().changes()
         if not self.local:
             return self.stable_changes(self.span)
-        strict = list(super().changes())
+        return self.expand(list(super().changes()), self.span)
+
+    def expand(self, strict, span):
         witnesses = [i for i, s in enumerate(strict[:20]) if s]
         # Never advance the decision, relax Home or extend the follow-up scan.
-        if self.state or len(witnesses) < 2:
+        if len(witnesses) < 2:
             return strict
         expanded = strict.copy()
-        for i, shift in enumerate(self.stable_changes(self.span)):
+        for i, shift in enumerate(self.stable_changes(span)):
             if (i < 20 and shift and not strict[i]
                     and sum(adjacent(i, j) for j in witnesses) >= 2):
                 expanded[i] = shift
@@ -103,14 +107,14 @@ def score(result, tap, stop):
     return clean, sum(hold), sum(v for v, _ in groupby(hold))
 
 
-def compare(retaps, overlaps, control, span, local):
+def compare(retaps, overlaps, control, label, results):
     taps, holds, regions = {}, {}, []
     gained, lost = [], []
     decisions = shifts = home = 0
     paired = {name for name, _, _ in overlaps}
     for name, frames, last in retaps + overlaps:
         old = control[name]
-        result = project(frames, span, local)
+        result = results[name]
         decisions += result.state != old.state
         shifts += result.shifts != old.shifts
         home += result.home != old.home
@@ -131,7 +135,7 @@ def compare(retaps, overlaps, control, span, local):
                 holds[name] = (points, segments)
     missed = [k for k, ok in taps.items() if not ok]
     short = {k: v for k, v in holds.items() if v[0] < 16}
-    print(f"{'local' if local else 'global'} {span}: {sum(taps.values())}/{len(taps)} clean, "
+    print(f"{label}: {sum(taps.values())}/{len(taps)} clean, "
           f"{len(holds) - len(short)}/{len(holds)} full holds, "
           f"changed decisions/shifts/Home {decisions}/{shifts}/{home}, "
           f"screen +{len(gained)} -{len(lost)}, region errors {len(regions)}")
@@ -155,10 +159,12 @@ def main():
     unresolved = [name for name, f, last in retaps if intervals(f, last)[0] is None]
     print("Excluded from tap score:", unresolved)
     control = {name: project(f) for name, f, _ in retaps + overlaps}
-    compare(retaps, overlaps, control, NOISE, False)
+    compare(retaps, overlaps, control, f"global {NOISE}", control)
     for span in (65, 80, 96, 128):
         for local in (False, True):
-            compare(retaps, overlaps, control, span, local)
+            label = f"{'local' if local else 'global'} {span}"
+            results = {name: project(f, span, local) for name, f, _ in retaps + overlaps}
+            compare(retaps, overlaps, control, label, results)
 
 
 if __name__ == "__main__":

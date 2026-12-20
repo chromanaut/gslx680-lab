@@ -606,3 +606,31 @@ take the correction above 12 channels.
    correction. A false contact here rules out adopting the rule as is.
 
 See [results and limitations](../../FINDINGS.md#64-can-nearby-electrodes-help-recover-a-split-hold).
+
+## 65. Retry after a retap
+
+Run the [offline model](../../lab/lift_rebound.py) and synthetic controls
+on the recordings from [experiment 64](#64-replay-lift-recovery).
+
+```sh
+python3 -m lab.lift_rebound
+python3 -m unittest tests.test_lift_rebound
+```
+
+1. Keep the 64-count rule. Save potential extra screen corrections
+   from the local 96-count rule without applying them. Keep a proposal
+   only if one of its original qualifying neighbors registers a touch
+   on the very next scan, blocking the usual follow-up.
+2. After that contact ends, check the first five quiet scans against the
+   original stability rule. Try once more on scans two through six if
+   none qualify. Cancel on another contact or expiry of the original
+   recovery window. Accept corrections within 64 counts of the proposal
+   and keep the smaller amount starting on the next scan.
+3. Compare applying the correction unconditionally with requiring an
+   original neighbor to reach 0, 32, 64 or 180 on each scan. Check for
+   lost retap scans, extra points, Home changes and split holds.
+4. Simulate channel 67 returning to zero after confirmation during the
+   quiet interval of A4 trial four. Count false screen scans. The unit
+   tests also cover the immediate rebound and a simultaneous neighbor rise.
+
+See [results and limitations](../../FINDINGS.md#65-can-a-second-check-reject-a-rebound).
