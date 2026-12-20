@@ -824,6 +824,29 @@ again in Python from the two strength-ordered centroids and compares the result
 with the wire records. The logs contain no raw grid, so this checks tracking
 and delivery given the measured centroids. It cannot verify absolute accuracy.
 
+## Interrupt-driven multi-touch reads
+
+Experiment 52 starts from command `C`. USB commands `16` (idle) and `17`
+(touch) load the live program `47534C47`. Commands `18` and `19` run the
+same [fixed inputs](delivery.py) with normal pulses (`47534C48`) or no
+release pulses (`47534C49`). CI checks that only the signature and the
+instruction selecting the pulse condition differ between the replay images.
+
+The ESP32 waits on rising GPIO9 edges. It reads 24 bytes starting at `80`
+on each edge, retrying inconsistent headers up to three times. Any contact
+count or cancellation bit arms a 30 ms queue timeout after logging the
+read. A timeout also reads the report. A clear report disarms the timer.
+While idle, the bridge checks the run deadline every 500 ms without
+touching the bus.
+
+After the mode line, `B` and `E` bracket the run with ESP32 time in µs,
+hex B0 signature and decimal B4 scan number. Each `D` line gives three
+ESP32 times in µs (GPIO9 handler entry or zero for timeout, read start,
+read completion), then each attempted burst in wire order. The replay
+checks the first complete report, including its scan and both headers.
+Gaps are allowed between gestures. Live logs cannot reveal a gesture
+whose every edge was lost.
+
 ## Sources
 
 - Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.

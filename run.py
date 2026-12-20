@@ -10,9 +10,10 @@ import time
 import boot
 import budget
 import combined
+import delivery
 import drift
-import gestures
 import dual
+import gestures
 import held
 import ids
 import irq
@@ -79,6 +80,30 @@ def capture_held(port, log, mode):
     result = held.experiment(mode, read, lambda message: print(message, flush=True))
     print("end", file=log, flush=True)
     print(result, flush=True)
+
+
+def capture_delivery(port, log, mode):
+    print("Keep the screen and bezel clear.", flush=True)
+    start = command(port, chr(delivery.COMMANDS[mode]))
+    if not start.startswith("B "):
+        raise RuntimeError(f"Delivery startup failed: {start}")
+    print(mode, file=log)
+    print(start, file=log, flush=True)
+    if mode == "touch":
+        print("Touch now.", flush=True)
+    # Silence is expected while idle. The bridge owns the active timeout.
+    timeout = port.timeout
+    try:
+        port.timeout = 48 if mode == "touch" else 15
+        while True:
+            line = port.readline().decode("ascii").strip()
+            if not line.startswith(("D ", "E ")):
+                raise RuntimeError(f"Delivery stopped: {line or 'no reply'}")
+            print(line, file=log, flush=True)
+            if line.startswith("E "):
+                break
+    finally:
+        port.timeout = timeout
 
 
 def capture_gestures(port, log, mode):
@@ -703,6 +728,7 @@ def run():
     mode.add_argument("--bezel", type=int, metavar="SECONDS", help="log independent bezel and screen signals")
     mode.add_argument("--drift", type=int, metavar="SECONDS", help="track every scan against a fixed baseline")
     mode.add_argument("--compact", type=int, metavar="SECONDS", help="time the eight-byte coordinate report")
+    mode.add_argument("--delivery", choices=delivery.COMMANDS, help="read multi-touch reports on GPIO9")
     mode.add_argument("--gestures", choices=gestures.COUNTS, help="record consecutive live multi-touch scans")
     mode.add_argument("--combined", choices=("idle", "replay"), help="time consecutive complete scans and IRQs")
     mode.add_argument("--multi", action="store_true", help="verify 24-byte multi-touch reports across updates")
@@ -739,7 +765,7 @@ def run():
                   or args.visibility or args.freshness or args.word_map or args.counter_read or args.line_sweep or args.period_sweep
                   or args.eviction or args.independent)
     durations = (args.touch, args.coordinates, args.peaks, args.dual, args.dual_replay, args.compact, args.drift, args.bezel)
-    streaming = (args.gestures or args.combined or args.multi or args.ids or args.rollover
+    streaming = (args.delivery or args.gestures or args.combined or args.multi or args.ids or args.rollover
                  or args.wake is not None or any(n is not None for n in durations))
     if args.seconds is not None and (diagnostic or args.handoff or streaming):
         parser.error("--seconds only applies to OEM scans, --irq and --reader")
@@ -768,6 +794,10 @@ def run():
             if args.held_start:
                 with args.log.open("x") as log:
                     capture_held(port, log, args.held_start)
+            elif args.delivery:
+                with args.log.open("x") as log:
+                    capture_delivery(port, log, args.delivery)
+                print(delivery.replay(args.log))
             elif args.gestures:
                 with args.log.open("x") as log:
                     capture_gestures(port, log, args.gestures)

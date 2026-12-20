@@ -1372,3 +1372,40 @@ These times are approximate seconds after the prompt.
 On the Lite use the unmarked spot where the A4's Home mark would be, centered
 horizontally and halfway down the bezel below the display. Finish with both
 hands clear and wait for the summary.
+
+### 52. Read multi-touch reports on interrupt
+
+Replay the [missed releases](FINDINGS.md#52-can-interrupts-deliver-multi-touch-reports)
+without hardware. The checker compares every contact, ID, Home flag,
+cancellation and clear report with the scripted inputs.
+
+```sh
+python3 delivery.py examples/delivery-normal-a4.log.gz
+python3 delivery.py examples/delivery-missing-a4lite.log.gz
+python3 -m unittest test_delivery
+```
+
+To repeat on hardware, run `./build.sh` and substitute `a4lite` for `a4`
+on the Lite. Let the reader reboot between commands. Leave the screen
+and bezel clear for the first three runs.
+
+```sh
+python run.py a4 captures/delivery-idle-a4.log --delivery idle
+python run.py a4 captures/delivery-normal-a4.log --delivery normal
+python run.py a4 captures/delivery-missing-a4.log --delivery missing
+python run.py a4 captures/delivery-touch-a4.log --delivery touch
+```
+
+Expect no reads during idle, 384 interrupts in the normal replay and
+256 interrupts plus 128 timeouts with release pulses disabled.
+
+For the last run, wait for **Touch now**. You have 45 seconds.
+
+1. Tap the center and lift.
+2. Hold a finger on the left, add a second on the right, then lift the
+   left finger. Wait a few seconds and lift the right.
+3. Hold Home, add a finger at screen center, lift the screen finger and
+   then release Home. On the Lite, aim halfway down the bottom bezel at
+   its horizontal center.
+
+Pause briefly between gestures. Finish with both hands clear.

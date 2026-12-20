@@ -41,8 +41,10 @@ def grids():
         yield grid
 
 
-def input_pages():
-    data = b"".join(struct.pack("<142h", *grid, 0) for grid in grids())
+def input_pages(inputs=None):
+    if inputs is None:
+        inputs = grids()
+    data = b"".join(struct.pack("<142h", *grid, 0) for grid in inputs)
     if len(data) != 18 * 284:
         raise ValueError("unexpected combined grid data")
     # End just below the peak detector's grid at 0x2000.
@@ -50,8 +52,8 @@ def input_pages():
                     for i in range(0, len(data), 128))
 
 
-def reference():
-    inputs = list(grids())
+def reference(inputs=None):
+    inputs = list(grids() if inputs is None else inputs)
     correction = Recovery(141, stable=5, window=1024, join=True, bezel=140)
     previous = {}
     for scan in range(65, 65 + COUNT):

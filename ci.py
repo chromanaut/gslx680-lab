@@ -161,6 +161,13 @@ def check_independent(out):
         ("80a46046", "80a46045"), ("96102006", "96102005"), ("9001e007", "9001e008")
     ]:
         raise SystemExit("Unexpected changes in five-scan recovery")
+    # Experiment 52 changes only the B0 signature and the release IRQ decision.
+    normal = (out / "combined_replay.text").read_bytes()
+    missing = (out / "combined_missing.text").read_bytes()
+    changes = [(normal[i:i+4].hex(), missing[i:i+4].hex()) for i in range(0, len(normal), 4)
+               if normal[i:i+4] != missing[i:i+4]]
+    if len(normal) != len(missing) or changes != [("9001e013", "9001e014"), ("8094000f", "80940000")]:
+        raise SystemExit("Unexpected changes in the missing-release replay")
     # Match the two pulse programs outside the three-instruction signaling decision.
     periodic = (out / "irq_periodic.text").read_bytes()
     touch = (out / "irq_touch.text").read_bytes()
