@@ -1776,3 +1776,39 @@ checks controller reports and interrupts. Finger placement and pressure
 varied, so the peak differences cannot establish a change in sensitivity.
 The first contacts arrived 2.72–3.69 s after readiness. A tap during
 startup or immediately after the first report remains untested here.
+
+## 58. Can one early tap affect the next?
+
+**Yes, in the single-electrode model.** When the first pulse started on or
+after the first usable report, all three baseline lengths detected both
+pulses once in every replay. Starting during calibration could make the
+next weak pulse disappear or look like two contacts.
+
+Consider a four-scan, 220-count pulse starting three scans before the first
+report. One bank measures it once during calibration and the other twice.
+With eight samples per bank, the rounded means rise by 28 and 55 counts
+even in silence. A later 220-count pulse then reads **192, 165, 192, 165**.
+Only the first and third readings clear 180. With 32 samples the same
+pulse reads 213, 206, 213, 206 and stays above threshold.
+
+[Replay](docs/experiments/startup.md#58-model-taps-during-calibration)
+adds those pulses to [A4](examples/combined-idle.log.gz) and
+[Lite](examples/lite-combined-idle.log.gz) idle recordings. Each entry
+counts split return pulses out of 30 traces, across nine alignments.
+
+| Samples per bank | A4 | Lite |
+|---|---:|---:|
+| 32 | 0 | 0 |
+| 16 | 0–30 | 0–28 |
+| 8 | 17–30 | 16–30 |
+
+A 400-count repeat stayed intact throughout. But when a 400-count first
+pulse occupied the last four calibration scans, eight samples per bank
+missed every 220-count repeat. Even the 32-sample baseline split some
+repeats in that case, up to 13/30 on A4 and 12/30 on Lite.
+
+These are controlled inputs on recorded noise. They do not reproduce a
+finger's shape, analog startup, neighboring electrodes or reader gestures.
+The counts cannot estimate a reader's double-tap rate. Keep the release
+baseline while checking the effect on the controller, including the first
+release interrupt and a later tap at the same spot.

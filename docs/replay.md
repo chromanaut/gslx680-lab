@@ -32,6 +32,11 @@ python3 view.py examples/bezel.log.gz bezel.html
 For interactive replays of [finger crossings](experiments/tracking.md#46-test-crossings-merges-and-ambiguous-lifts)
 and [live gestures with Home](experiments/multi-touch.md#51-follow-live-fingers-and-home), use the commands in those experiments.
 
+## Taps during calibration
+
+Run `python3 -m lab.boundary_model` to [compare baseline lengths](experiments/startup.md#58-model-taps-during-calibration)
+on the same recorded A4 and Lite noise. Both taps are simulated.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

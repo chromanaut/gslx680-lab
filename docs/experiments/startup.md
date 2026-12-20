@@ -288,3 +288,28 @@ a release pulse, no cancellation and no Home event.
 In upright sensor units, the center spans x = 160–480 and y = 224–672.
 Side taps use the same y range with x ≤ 160 or x ≥ 480. The bottom tap
 uses the center x range with y ≥ 736.
+
+## 58. Model taps during calibration
+
+Run `python3 -m lab.boundary_model` and `python3 -m unittest tests.test_boundary_model`.
+These use the 30 untouched 96-scan traces per reader from experiments 36 and 37.
+No device or backup is needed.
+
+1. Add two four-scan pulses to channel 67 near the middle of the screen.
+   Use 400 counts for an ordinary signal and 220 for a near-threshold stress
+   case. These are fixed inputs, not pressure measurements.
+2. Move the first onset from four scans before the first usable report (−4)
+   to one scan after it (+1). At −4 the entire pulse falls in calibration.
+   At 0 it begins on the first report. Start the repeat at +16.
+3. Recompute each bank's rounded mean using 32, 16 or 8 samples per bank.
+   The previous integer baseline cancels when subtracting the new mean
+   within the same bank. Score the same 24 subsequent scans for each setting.
+4. Count contiguous runs at or above 180 separately for each pulse.
+   One run counts as a single contact even if shortened. Zero means a miss
+   and multiple runs mean a split. The model checks that electrode alone.
+5. Slide the 88-scan window (64 calibration scans plus 24 reports) through
+   all nine positions in the recording. Shorter baselines use the final 32
+   or 16 calibration scans of the same window. Each range gives the minimum
+   and maximum count out of 30 across these overlapping positions.
+
+[Results](../../FINDINGS.md#58-can-one-early-tap-affect-the-next)
