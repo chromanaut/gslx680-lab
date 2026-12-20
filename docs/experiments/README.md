@@ -5,7 +5,7 @@
 Choose a procedure to run an experiment or open its findings to see what we measured.
 The numbers match [FINDINGS.md](../../FINDINGS.md).
 
-- **Scan engine** · [OEM startup](#oem-scans-and-register-setup) · [Buffers and cache](#scan-buffers-and-cache-behavior) · [Independent scans](#independent-scans-and-single-touch-coordinates)
+- **Scan engine** · [OEM startup](#oem-scans-and-register-setup) · [Buffers and cache](#scan-buffers-and-cache-behavior) · [Independent scans](#independent-scans-and-single-touch-coordinates) · [Startup timing](#startup-timing-and-calibration)
 - **Reader behavior** · [Interrupts and wake](#report-timing-interrupts-and-wake) · [Lift recovery](#baseline-drift-startup-and-lift-recovery) · [Home](#home-and-the-bottom-bezel)
 - **Multi-touch** · [Detection and noise](#two-finger-detection-noise-and-scan-timing) · [Finger IDs](#coordinates-and-finger-ids) · [Reports and gestures](#multi-touch-reports-and-gestures)
 
@@ -114,3 +114,10 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [51. Follow live fingers and Home](multi-touch.md#51-follow-live-fingers-and-home) | [Do finger IDs survive live gestures?](../../FINDINGS.md#51-do-finger-ids-survive-live-gestures) |
 | [52. Read multi-touch reports on interrupt](multi-touch.md#52-read-multi-touch-reports-on-interrupt) | [Can interrupts deliver multi-touch reports?](../../FINDINGS.md#52-can-interrupts-deliver-multi-touch-reports) |
 | [53. Reset with a clear panel or a finger held down](multi-touch.md#53-reset-with-a-clear-panel-or-a-finger-held-down) | [Does multi-touch survive a controller reset?](../../FINDINGS.md#53-does-multi-touch-survive-a-controller-reset) |
+
+## Startup timing and calibration
+
+| Procedure | Findings |
+|---|---|
+| [54. Compare counter and report cadence](startup.md#54-compare-counter-and-report-cadence) | [How often does the OEM program report?](../../FINDINGS.md#54-how-often-does-the-oem-program-report) |
+| [55. Replay short baselines](startup.md#55-replay-short-baselines) | [How short a baseline should we try?](../../FINDINGS.md#55-how-short-a-baseline-should-we-try) |

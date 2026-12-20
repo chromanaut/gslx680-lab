@@ -1582,3 +1582,73 @@ unclear. We kept this incomplete 864-scan trial and repeated it with a
 longer interval and explicit instructions to touch the right side.
 The repeat and the Lite used 1,512 scans. On the A4 the stronger peak
 changed sides during the overlap. The right finger kept ID 2 throughout.
+
+## 54. How often does the OEM program report?
+
+**About once per four counter increments during the recorded contacts.**
+The fivefold difference in counter rates corresponds to a much smaller
+difference in touch notification rates.
+
+| Recording on the Lite | Result |
+|---|---:|
+| OEM B4 per second, [sweeps](examples/sweeps.log.gz), [bezel](examples/bezel.log.gz), [paired](examples/paired.log.gz) | 273.52, 273.45, 273.69 |
+| [OEM GPIO9](examples/irq-oem.log.gz), 541 short gaps | 14.607 ms median |
+| [Independent GPIO9](examples/irq-touch.log.gz), 437 short gaps | 18.488 ms median |
+
+The [first dispatch probe](examples/live-first.txt) saw counts 41–56 in
+steps of one. The [last](examples/live-last.txt) saw 44–104 in steps of
+four. This agrees with the [reference and accumulation paths](REVERSE_ENGINEERING.md#oem-startup-reference).
+The captures used different runs. They do not measure physical touch latency.
+
+At the steady counter rate, 41 increments would take about 150 ms,
+including about 58 ms for the 16 reference samples. Neither duration
+was measured at startup. The code can take other paths.
+
+The [independent setup probes](#17-which-registers-extend-scan-coverage)
+already show a long wait before contact processing. Basic through seq14
+spent 19,246 polls in the first recorded wait, seq15 and seq16 spent
+18,652. The change is about 3%. These settings alone do not explain
+the factor of five. [Next measurements](docs/experiments/startup.md#54-compare-counter-and-report-cadence)
+should separate the hardware interval from the cost of computing a report.
+
+## 55. How short a baseline should we try?
+
+**Test eight samples per bank first.** At the scan periods in the
+[combined reset trials](#53-does-multi-touch-survive-a-controller-reset),
+16 total scans cost about 294–296 ms. Four per bank is the next candidate.
+
+| Samples per bank | A4 / Lite peak residual | A4 / Lite reset to ready at 100 kHz (ms) |
+|---|---:|---:|
+| Original means | 24 / 25 | 1,804 / 1,814 measured |
+| 32 sampled again | 24 / 26 | 1,804 / 1,814 reference |
+| 16 | 25 / 27 | 1,217 / 1,222 projected |
+| 13 (one full noise cycle) | 26 / 26 | 1,107 / 1,111 projected |
+| 8 | 30 / 32 | 923 / 925 projected |
+| 4 | 34 / 36 | 776 / 777 projected |
+| 8 then refine toward 32 | 28 / 28 | Same first report as 8 in the model |
+
+Peak is the largest absolute remaining difference across channels 60–79
+and Home in 30 short idle recordings per reader. Each has 96 scans
+**after** the real baseline. The original uses all 96. A new mean uses
+the first 2N and is scored on the remainder. The detection threshold is
+180. The model cannot reproduce analog settling at reset.
+
+All choices matched the original two-row projection on the four sets of
+Lite retaps, 24/24 quick and 11/12 delayed. The same [long hold in trial 8](#30-do-six-stable-scans-and-a-longer-search-prevent-missed-taps)
+failed throughout. The model only sees the recorded rows and can miss
+corrections triggered elsewhere. Across five held Home or center resets
+on both readers, all choices disagreed with the untouched reference on
+the same one scan. On A4 scan 566 of the center trial the original screen
+peak was 159 after correction versus 203 relative to the clean panel.
+Home remained down.
+
+Refinement stops on the first excursion beyond ±64 from the seed.
+Even so, a synthetic 48-count offset for 48 scans after a clean seed
+raises the learned baseline by 36. A subsequent 200-count signal reads
+164 and disappears. The fixed eight-sample mean retains it.
+
+Quartering just the measured upload time would put the eight-sample
+projection at 719 / 721 ms. This is optimistic. It excludes any added
+overhead or retries. Earlier [raw memory reads](#reading-the-data) failed
+at 400 kHz. Measure uploads and report reads separately before relying on
+the faster bus. See the [replay and hardware criteria](docs/experiments/startup.md#55-replay-short-baselines).
