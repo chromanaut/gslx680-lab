@@ -14,7 +14,7 @@ FC read `B4820000`, which does not establish the exact chip model.
 ## 2. OEM acquisition
 
 Both V1.1.7 backups contain the same 4,587-entry table.
-[The extractor](images.py) pins its SHA-256 and writes 139 page records.
+[The extractor](tools/images.py) pins its SHA-256 and writes 139 page records.
 The running program returned `5A5A5A5A` at B0 and an advancing B4.
 The OEM code still configures and drives the sensor in this experiment.
 
@@ -636,9 +636,9 @@ at 750, 745 and 744. Two taps still exceeded threshold. Trial 7 fell 12 counts s
 
 ### Timing comparison in replay
 
-[Replay](held.py) changes the number of stable scans required and the number of post-baseline scans
+[Replay](lab/held.py) changes the number of stable scans required and the number of post-baseline scans
 during which recovery can start. The untouched reference defines the gesture boundaries for scoring.
-Only the original differences in channels 60–79 drive the [model](recovery.py).
+Only the original differences in channels 60–79 drive the [model](lab/recovery.py).
 
 | Stable scans | Search length in scans | Quick | Long |
 |---:|---:|---:|---:|
@@ -675,7 +675,7 @@ In trial 8, channel 62 varied by 82 counts over scans 728–733. The controller 
 One scan later the range on channel 62 fell to 17, but the one-time correction was already fixed.
 That channel peaked at 118 during the tap, below the threshold of 180.
 
-[Replay](held.py) with five stable scans and a 1,024-scan search predicts 6/6 quick and 2/3 long on this recording
+[Replay](lab/held.py) with five stable scans and a 1,024-scan search predicts 6/6 quick and 2/3 long on this recording
 and 6/6 quick and 3/3 long on the previous one. These are estimates from two rows. Trial 7 reached 724 on the
 controller while the untouched reference in those rows peaked at 249. The two runs used different gestures.
 
@@ -702,7 +702,7 @@ The two-row peak stayed the same with and without the additions on all nine fres
 A clean run demonstrates that the follow-up can work alongside detection. It does not establish how often
 it helps or whether it can cause false touches under other conditions.
 
-For the [previous recording](examples/six-window.log.gz), [replay](held.py) keeps the controller's original
+For the [previous recording](examples/six-window.log.gz), [replay](lab/held.py) keeps the controller's original
 decision at scan 733 in trial 8. Channel 62 qualifies at 734 for a 337-count correction. That would raise
 the tap peak in the recorded rows from 118 to 455, above the threshold of 180, assuming the unrecorded
 channels leave room under the twelve-channel limit. Both earlier quick misses still end before the initial
@@ -810,7 +810,7 @@ bottom-center bezel. The [Lite idle run](examples/lite-home-idle.log.gz) stayed 
 In the two combined holds, the Lite reported a point with the bezel flag for 246 and 234 consecutive
 scans. The stronger signal changed 12 and 56 times during those holds.
 
-[The replay](home.py) uses just the screen point and the bezel flag. It waits for the flag to
+[The replay](lab/home.py) uses just the screen point and the bezel flag. It waits for the flag to
 clear before issuing Home. A point in the bottom row (down ≥ 832) while the flag is set cancels
 that press, even if the finger moves away again. A direct change from screen alone to bezel alone
 or vice versa also cancels it. A finger held near screen center can stay down across a Home press.
@@ -822,7 +822,7 @@ or vice versa also cancels it. A finger held near screen center can stay down ac
 
 Each quick Lite swipe had just one scan of overlap. On the downward swipe, dropping scans 1,868
 and 1,869 hides the entire bottom row. The reader sees a point at down 792 followed by bezel alone.
-That case motivated the direct transition rule. [Tests](test_home.py) removed one to five consecutive
+That case motivated the direct transition rule. [Tests](tests/test_home.py) removed one to five consecutive
 reports at every possible position within each of the six slides. None of those 2,385 simulated
 gaps produced Home. All kept the clear reports before and after the gesture.
 
@@ -869,7 +869,7 @@ reports of both contacts. Replay produced one Home action on release.
 
 After a center-held start the bezel stayed active from scan 373 through 922. The screen reported
 192 consecutive center points, plus 53 bottom-row points before and 101 after the center touch.
-All 154 extra points were at down 864, with peaks of 180–212. The [Home rule](home.py) cancelled the
+All 154 extra points were at down 864, with peaks of 180–212. The [Home rule](lab/home.py) cancelled the
 press on release because of the bottom-row overlap. The recording cannot establish exactly
 where the bezel finger landed.
 
@@ -909,7 +909,7 @@ controller firmware nor the reader was changed.
 
 **Yes, on the Lite we found two simultaneous peaks in 450 sampled reports.** The existing
 single-point probe stores the 140 screen differences from the same scan as its report.
-[Replay](peaks.py) uses those readings to estimate another point. The controller still reports
+[Replay](lab/peaks.py) uses those readings to estimate another point. The controller still reports
 one point. No firmware change or OEM image was needed.
 
 The [idle run](examples/two-finger-idle.log.gz) had 167 readings and a peak of 23 against a
@@ -926,7 +926,7 @@ The controller point agreed with the strongest peak's estimate throughout.
 
 ### Why count peaks?
 
-The [upright grid](coordinates.py) connects cells sharing a side or corner. One method groups
+The [upright grid](lab/coordinates.py) connects cells sharing a side or corner. One method groups
 connected cells at or above 180. The other finds local maxima at or above 180, counting a flat
 top once and resolving ties by lowest raw channel number. It applies the existing 3 × 3 weighted
 centroid to each peak separately. Both methods exclude bezel channel 140.
@@ -937,7 +937,7 @@ The middle cell joined the regions while leaving two peaks. The estimated points
 (277, 477) and (406, 455) in sensor units, with 64 units per cell. The neighborhoods share
 samples here, so the separation is an estimate. This run did not establish a minimum distance.
 
-The [regression tests](test_peaks.py) found no second peak in 6,886 earlier readings from the
+The [regression tests](tests/test_peaks.py) found no second peak in 6,886 earlier readings from the
 controller, independent touch, paired, sweeps and bezel recordings, excluding raw baseline
 collection. A broad single contact could still produce multiple maxima. Ordering peaks by
 strength can swap fingers. The next question is how to keep identities stable as strength
@@ -966,7 +966,7 @@ of 180. These recordings establish the pattern but leave its physical cause open
 
 ### Does the correction help during touch?
 
-[Replay](common_mode.py) subtracts the nearest integer median from the screen, leaving bezel
+[Replay](lab/common_mode.py) subtracts the nearest integer median from the screen, leaving bezel
 channel 140 alone. **Full** uses the corrected grid for detection and centering. **Weights only**
 keeps the original peaks and regions and uses corrected values just for the 3 × 3 centroid.
 If no weight survives at a peak, it keeps the original centroid.
@@ -994,7 +994,7 @@ detection on the original readings while testing this as a coordinate correction
 
 ### Estimating the background
 
-[Replay](local_noise.py) compares the original readings and experiment 39's screen median
+[Replay](lab/local_noise.py) compares the original readings and experiment 39's screen median
 with three local methods. Each screen row has two groups of five alternating columns.
 Those are consecutive groups of five in raw channel order. All methods leave channel 140 alone.
 
@@ -1072,7 +1072,7 @@ two-finger samples. The left finger was meant to stay planted. Its strongest ele
 between channels 65, 60 and 65 on scans 1711, 1714 and 1718. That moves the 3 × 3 window used
 to calculate position. The estimated horizontal coordinate went from 72 to 63 to 73.
 
-[Replay](motion.py) keeps the original detector and compares three estimates for each peak.
+[Replay](lab/motion.py) keeps the original detector and compares three estimates for each peak.
 **Quiet** uses experiment 40's local correction for centroid weights. **Blend** also averages
 the estimates from nearly tied neighboring windows within the same scan. It excludes windows
 containing another detected peak. A center must exceed the 64-count weight floor and lie within
@@ -1139,7 +1139,7 @@ near-empty intervals for calibration.
 | Same plus one centroid per contact | 17,122–17,123.5 | 91.8% | 1.51 ms |
 | Local correction and four blended windows per contact on a clear scan | 16,980 | 91.1% | 1.65 ms |
 
-The [host](budget.py) subtracts the remaining counter from 65,536 to count unsuccessful polls
+The [host](lab/budget.py) subtracts the remaining counter from 65,536 to count unsuccessful polls
 before the index changed. We divide by the median empty wait. Milliseconds use the earlier
 approximation of 18.5 ms per scan. The extra arithmetic cost about **0.94 ms** over the clear
 scan, including about 0.76 ms for local correction and its verification checksum.
@@ -1155,7 +1155,7 @@ The bridge reads the frozen log only after completion.
 The second grid is a fixed 10 × 14 input in upright order. A histogram with tails clamped
 to ±64 finds the median. Both middle ranks are 6. The 28 groups have exact integer means.
 Python verifies the corrected grid checksum, the two centroids (376, 636) and (253, 247),
-and the blended results (380, 639) and (255, 251) against [experiment 41](motion.py).
+and the blended results (380, 639) and (255, 251) against [experiment 41](lab/motion.py).
 
 The two peaks and eligible windows are specified in advance and lie inside the grid.
 This measures the arithmetic for that case. A live implementation still needs to find peaks,
@@ -1166,7 +1166,7 @@ The probe does not measure worst-case execution time or finger-to-reader latency
 
 **Yes. On the Lite the controller kept both peaks for 366 consecutive sampled reports.**
 In 119 of those reports the peaks shared one connected patch. All 192 [idle samples](examples/peaks-idle.log.gz)
-were clear. The peak count and strongest channels agreed with [Python](peaks.py) on all 815
+were clear. The peak count and strongest channels agreed with [Python](lab/peaks.py) on all 815
 [gesture samples](examples/peaks-touch.log.gz), including every clear sample.
 
 | Gesture | Seconds | Screen peaks | Samples |
@@ -1194,7 +1194,7 @@ still comes from Python. The ordinary reader report remains single-touch.
 The bridge reads one completed slot behind the latest report. Two extra words at byte offsets
 296 and 300 hold the peak count and channel keys, then the remaining poll counter. The upper
 halfword of the first word holds the count. The next two bytes encode the first and second
-channels as 255 minus the raw index, with zero for an empty slot. [Decoding](reports.py)
+channels as 255 minus the raw index, with zero for an empty slot. [Decoding](lab/reports.py)
 checks sequence, checksum, original point, peak result and poll range against the same scan.
 
 ### How much time remains?
@@ -1249,7 +1249,7 @@ screen or bezel reports. The released single-finger program is unchanged.
 ## 45. Can we keep finger IDs when the stronger contact changes?
 
 **Yes, for the recorded gestures where two fingers stayed apart.** The stronger peak switched
-sides 42 times across 1,257 sampled pairs. The [offline tracker](tracking.py) kept each ID on
+sides 42 times across 1,257 sampled pairs. The [offline tracker](lab/tracking.py) kept each ID on
 the same side throughout all seven intervals. The comparison uses raw peak centroids and
 checks left versus right, or top versus bottom for the vertical and diagonal holds.
 The tracker itself uses both coordinates and has no gesture labels.
@@ -1281,7 +1281,7 @@ reader report are unchanged.
 into one in every trial. In 68 of 144 trials the final IDs still matched the simulated
 fingers. The tracker had already treated one as lifted and assigned a free ID on separation.
 
-[Simulation](crossings.py) uses two equal 600-count signals. They start six cells apart
+[Simulation](lab/crossings.py) uses two equal 600-count signals. They start six cells apart
 horizontally and move toward opposite sides by half a cell per sample over 13 samples.
 The endpoint control drops the 11 intermediate samples, including their noise.
 
@@ -1305,7 +1305,7 @@ always select the right one. Exact overlap is a synthetic limit case.
 
 Start on columns 2 and 6 of row 6. If one finger lifts and the other stays put, all
 144 trials kept the correct ID for each survivor. Move the survivor to column 4
-instead and either history produces the same two grids. The [tracker](tracking.py)
+instead and either history produces the same two grids. The [tracker](lab/tracking.py)
 declined to choose in 131 trials. Noise broke the exact tie in 13, assigning ID 1
 seven times and ID 2 six times.
 
@@ -1344,7 +1344,7 @@ synthetic grids. We have yet to test live gestures with this probe.
 | [A4](examples/dual-fixed-a4.log.gz) | 46 | 66 | 131 | 17,694 |
 | [A4 Lite](examples/dual-fixed-a4lite.log.gz) | 46 | 61 | 136 | 17,695 |
 
-Each reader saw the same [16 inputs](dual.py) repeatedly. Eight came from
+Each reader saw the same [16 inputs](lab/dual.py) repeatedly. Eight came from
 [experiment 43](examples/peaks-touch.log.gz). At the closest sampled pinch the
 chip returned (404, 486) and (274, 491) inside one connected patch. The other
 eight exercise the bezel, ties, corners, a flat peak, three peaks, and the
@@ -1368,7 +1368,7 @@ multi-touch reader report remain separate steps.
 
 **Yes, across all 42 changes of strongest finger in the seven recorded pairs.**
 The A4 and Lite each ran the same sequence twice. All four runs produced
-[identical logs](examples/ids.log.gz) and matched [Python](tracking.py) on every
+[identical logs](examples/ids.log.gz) and matched [Python](lab/tracking.py) on every
 input, including seven unresolved assignments.
 
 | Input sequence | Frames | Two IDs | One ID | Clear | Unresolved |
@@ -1390,7 +1390,7 @@ merged peak from a reversal with the same observations. Agreement with Python
 includes these known limits.
 
 The [508-byte probe](firmware/ids.s) includes 380 bytes of tracking code.
-It runs once with the scan engine off. The [builder](ids.py) loads 134 pages
+It runs once with the scan engine off. The [builder](lab/ids.py) loads 134 pages
 of coordinate pairs at 0x0800. The first word carries the peak count in its
 top four bits. The controller writes the ID pair into the same bits of the
 second word, preserving both positions for verification. This layout is for
@@ -1422,7 +1422,7 @@ Home can remain down through a cancellation.
 The [probe](firmware/multi.s) runs experiment 48's tracker on a repeating sequence
 of 32 inputs with the scan engine off. The first half uses the points and bezel
 readings from experiment 47. The second adds changes of strength, separate lifts,
-Home overlaps and ambiguous matches. The [offline tests](test_multi.py) split
+Home overlaps and ambiguous matches. The [offline tests](tests/test_multi.py) split
 reads at every byte boundary across counter carries and check intermediate
 stores at wraparound. Every accepted split matched a complete old or new report.
 

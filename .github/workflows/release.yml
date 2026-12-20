@@ -47,7 +47,7 @@ jobs:
 
       - name: Package and verify the release
         run: |
-          python3 release.py -- "$VERSION" >> "$GITHUB_STEP_SUMMARY"
+          python3 -m tools.release -- "$VERSION" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish the tested commit
         if: inputs.publish

@@ -13,7 +13,7 @@ Use the saved Lite gestures. This experiment needs only Python and a browser.
 
 ```sh
 python3 view.py examples/peaks-touch.log.gz fingers.html
-python3 -m unittest test_tracking
+python3 -m unittest tests.test_tracking
 ```
 
 Open `fingers.html` and press **Play**. Under **Markers**, switch between **Finger IDs**
@@ -29,8 +29,8 @@ cover seven intervals in four recordings. The IDs are calculated offline.
 Run the simulation from the lab root with Python 3.10 or newer. No reader is required.
 
 ```sh
-python3 crossings.py --html crossing-replay.html
-python3 -m unittest test_crossings
+python3 -m lab.crossings --html crossing-replay.html
+python3 -m unittest tests.test_crossings
 ```
 
 Open `crossing-replay.html` locally. Switch between **Pass through** and **Reverse**
@@ -48,9 +48,9 @@ Check a saved A4 or Lite run with Python alone. Each command verifies the ordina
 report, peak order and both screen coordinates against the signed channel readings.
 
 ```sh
-python3 dual.py examples/dual-fixed-a4.log.gz
-python3 dual.py examples/dual-idle-a4lite.log.gz
-python3 -m unittest test_dual
+python3 -m lab.dual examples/dual-fixed-a4.log.gz
+python3 -m lab.dual examples/dual-idle-a4lite.log.gz
+python3 -m unittest tests.test_dual
 ```
 
 To repeat on a reader, run `./build.sh` from the lab root. Keep the panel and bezel
@@ -72,8 +72,8 @@ Check the saved replay with Python alone. The verifier compares the input points
 and each assignment with the offline tracker in time order.
 
 ```sh
-python3 ids.py examples/ids.log.gz
-python3 -m unittest test_ids
+python3 -m lab.ids examples/ids.log.gz
+python3 -m unittest tests.test_ids
 ```
 
 To repeat on an A4 or A4 Lite, run `./build.sh` and use the matching device name.

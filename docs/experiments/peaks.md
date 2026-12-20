@@ -43,9 +43,9 @@ reported peak stay as recorded. The menu needs a single scan per sample (`--coor
 Compare applying the correction before detection with applying it only to the coordinate weights.
 
 ```sh
-python3 common_mode.py --idle examples/common-idle.log.gz examples/two-finger-idle.log.gz
-python3 common_mode.py --hold 6 12 examples/common-touch.log.gz
-python3 common_mode.py examples/two-finger-touch.log.gz examples/controller.log.gz
+python3 -m lab.common_mode --idle examples/common-idle.log.gz examples/two-finger-idle.log.gz
+python3 -m lab.common_mode --hold 6 12 examples/common-touch.log.gz
+python3 -m lab.common_mode examples/two-finger-touch.log.gz examples/controller.log.gz
 ```
 
 To repeat on the A4, leave the reader clear for the first run. On the second, wait for **Touch now**.
@@ -65,7 +65,7 @@ adjust `--hold` to cover just the first hold in seconds.
 Run the offline comparison, then open the two replays. These commands need no device or backup.
 
 ```sh
-python3 local_noise.py
+python3 -m lab.local_noise
 mkdir -p build
 python3 view.py examples/local-idle.log.gz build/local-idle.html
 python3 view.py examples/local-touch.log.gz build/local-touch.html
@@ -94,7 +94,7 @@ Run the comparison without hardware. Open the replay and scrub around 30 seconds
 left finger's peak switch between two adjacent columns. The markers use the original estimates.
 
 ```sh
-python3 motion.py
+python3 -m lab.motion
 mkdir -p build
 python3 view.py examples/motion-touch.log.gz build/motion-touch.html
 ```
@@ -120,7 +120,7 @@ python run.py a4lite captures/motion-touch.log --coordinates 45
 Check the recorded output and compare timing without hardware.
 
 ```sh
-python3 budget.py examples/budget-*.log.gz
+python3 -m lab.budget examples/budget-*.log.gz
 ```
 
 For a fresh measurement, rebuild the counter test with `./build.sh` in the ESP-IDF environment.
@@ -174,8 +174,8 @@ The [overnight recordings](../../FINDINGS.md#44-can-one-heartbeat-read-combine-t
 with the counter 255 scans ahead. Replay the controlled test on either reader.
 
 ```sh
-python3 rollover.py examples/rollover-a4.log.gz
-python3 rollover.py examples/rollover-a4lite.log.gz
+python3 -m lab.rollover examples/rollover-a4.log.gz
+python3 -m lab.rollover examples/rollover-a4lite.log.gz
 ```
 
 To repeat it, use the independent RAM build without a backup. The first command alternates two
@@ -186,7 +186,7 @@ for the marked reader.
 ```sh
 python run.py a4lite captures/rollover-a4lite.log --rollover
 python run.py a4lite captures/checked-a4lite.log --bezel 120
-python3 drift.py captures/checked-a4lite.log
+python3 -m lab.drift captures/checked-a4lite.log
 ```
 
 The number of mixed first reads depends on timing. Both programmed values must appear and

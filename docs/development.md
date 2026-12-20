@@ -2,6 +2,19 @@
 
 [Lab overview](../README.md) · [Experiment index](experiments/README.md)
 
+## Python layout
+
+Run commands from the repository root. The [reader runner](../run.py)
+and [interactive viewer](../view.py) remain directly executable with Python.
+The other commands use module names, so no package installation is needed.
+
+| Directory | Contents | Example |
+|---|---|---|
+| [lab](../lab/) | Signal analysis, report decoding and replay commands | `python3 -m lab.starts examples/starts-idle-a4.log.gz` |
+| [lab/templates](../lab/templates/) | HTML templates for offline replays | `python3 view.py examples/two-finger-touch.log.gz two-finger.html` |
+| [tests](../tests/) | Unit tests and recording checks | `python3 -m unittest tests.test_starts` |
+| [tools](../tools/) | Firmware assembly, CI and release packaging | `python3 -m tools.ci` |
+
 ## Run the tests
 
 From the repository root, use Python 3.10 or newer to run the unit tests.
@@ -27,7 +40,7 @@ To repeat the checks from the repository root, put LLVM's `llvm-mc` and `llvm-ob
 
 ```sh
 python3 -m unittest -v
-python3 ci.py
+python3 -m tools.ci
 ```
 
 The checks replay the example recordings and verify the packed SPARC programs in a temporary directory.
@@ -48,7 +61,7 @@ gh workflow run release.yml --ref main -f version=v0.1.1
 The workflow runs CI, builds a source archive from the selected commit and assembles it in an empty directory.
 It checks that the program matches the lab build, including the wire byte order and padding of all twelve pages.
 The source asset contains the MIT license, `firmware/recovery5.s` and its includes.
-To reproduce the package locally, run `python3 release.py v0.1.1` at that commit with LLVM on PATH.
+To reproduce the package locally, run `python3 -m tools.release v0.1.1` at that commit with LLVM on PATH.
 The archive and release notes appear under `build/release/`.
 
 To publish, check that `main` still points to the commit you tested and run again with publication enabled.
@@ -59,7 +72,7 @@ gh workflow run release.yml --ref main -f version=v0.1.1 -f publish=true
 
 The workflow repeats the checks, refuses an existing tag and publishes the source archive with the hashes and GitHub’s generated change list.
 Each run targets the commit selected when the run started.
-When adopting a different program, update the entry point and file list in `release.py` and check the reader’s assembly command and report format before releasing.
+When adopting a different program, update the entry point and file list in `tools/release.py` and check the reader’s assembly command and report format before releasing.
 
 The release notes give the SHA-256 hashes of the source archive and the packed program.
 Biblionaut checks for new releases separately. A maintainer updates its version and both hashes by hand.
