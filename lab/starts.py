@@ -16,6 +16,8 @@ SHORT, FULL = 96, 1025
 HELD = {"home": 864, "center": 1512}
 COMMANDS = {HELD["center"]: 0x11, FULL: 0x12, SHORT: 0x13, HELD["home"]: 0x14}
 SHORT_COMMANDS = {HELD["center"]: 0x01, FULL: 0x02, SHORT: 0x03}
+SECOND_COMMANDS = {HELD["center"]: 0x0e, FULL: 0x0f, SHORT: 0x10}
+SECOND_SIGNATURE = "47534c50"
 WATCH = 0x15
 IDLE = [SHORT] * 30 + [FULL]
 
@@ -100,11 +102,14 @@ def verify(lines):
         return line.strip()
 
     mode, duration = take().split()
-    short = mode.startswith("short-")
-    mode = mode.removeprefix("short-")
+    second = mode.startswith("second-")
+    short = second or mode.startswith("short-")
+    mode = mode.removeprefix("second-" if second else "short-")
     first_scan = 17 if short else 65
     closed = first_scan + 1024
     expected_signature = "47534c4a" if short else "47534c47"
+    if second:
+        expected_signature = SECOND_SIGNATURE
     seconds = int(duration)
     idle = mode == "idle"
     if mode not in ("idle", "home", "center") or (seconds < 6 if idle else seconds != 0):
@@ -131,7 +136,7 @@ def verify(lines):
                 peak = max(peak, f.peak)
         else:
             outcome = held_result(mode, frames, take(), short=short)
-        if take() != "END":
+        if take() != (f"END {SECOND_SIGNATURE}" if second else "END"):
             raise ValueError("missing trial end")
 
     # Bound both the sampling interval and the observed scan rate. A final

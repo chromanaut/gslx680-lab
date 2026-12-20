@@ -187,6 +187,20 @@ def check_independent(out):
         ("9001e012", "9001e015"),
     ]:
         raise SystemExit("Unexpected changes in eight-sample combined program")
+    # The live second-lowest program uses the exact estimator from the
+    # overlap probe, but reads the electrode directly without the injector.
+    second = (out / "combined_second.text").read_bytes()
+    injected = (out / "boundary_second.text").read_bytes()
+    load = bytes.fromhex("d812000b")  # lduh raw channel
+    start = bytes.fromhex("80a46002 04800006")  # first visit to either bank
+    finish = bytes.fromhex("9a036004 9b336003")  # rounded division by eight
+    if injected.count(start) != 1 or injected.count(finish) != 1:
+        raise SystemExit("Unexpected second-lowest probe layout")
+    estimate = injected[injected.index(start):injected.index(finish)]
+    if (len(second) != len(injected) - 40 or len(second) != len(short) + 56
+            or second.count(load + estimate + finish) != 1
+            or second.count(bytes.fromhex("9001e01b")) != 1):
+        raise SystemExit("Live second-lowest estimator or signature differs from the probe design")
     # Both input probes must shift the pulse schedule with the baseline.
     # Keep the same live-program changes, plus the onset and distinct markers.
     probe = (out / "boundary.text").read_bytes()

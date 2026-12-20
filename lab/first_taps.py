@@ -9,7 +9,7 @@ from lab import gestures, starts
 from lab.recovery import CLOSED
 
 
-SAMPLES_PER_BANK = {"idle": (32, 8), "touch": (32, 8, 8, 32)}
+SAMPLES_PER_BANK = {"idle": (32, 8), "touch": (32, 8, 8, 32), "second-touch": (8, 8)}
 CUES = {24: "Gentle center", 270: "Left", 516: "Right", 762: "Bottom"}
 
 
@@ -50,6 +50,8 @@ def verify(lines):
     if mode not in SAMPLES_PER_BANK:
         raise ValueError("invalid first-tap mode")
     idle = mode == "idle"
+    second = mode == "second-touch"
+    expected_end = f"END {starts.SECOND_SIGNATURE}" if second else "END"
     last = 0
     result = []
     for n in SAMPLES_PER_BANK[mode]:
@@ -59,7 +61,7 @@ def verify(lines):
             raise ValueError("invalid reset timestamps")
         quiet = starts.FULL if idle else min(CUES) + 1
         frames = gestures.decode_frames([take() for _ in range(starts.FULL)], quiet, first_scan=2 * n + 1)
-        if frames[0].end <= uploaded or take() != "END":
+        if frames[0].end <= uploaded or take() != expected_end:
             raise ValueError("invalid upload or trial end")
         last = frames[-1].end
         # A contact closes the lift search. With no contact the window expires
@@ -70,7 +72,8 @@ def verify(lines):
             if f.recovery != (CLOSED if f.scan >= deadline else 0):
                 raise ValueError(f"unexpected lift recovery at scan {f.scan}")
         ready = (frames[0].end - reset) / 1000
-        result.append(f"{n} samples per bank, ready {ready:.2f} ms")
+        label = "second-lowest of 8" if second else str(n)
+        result.append(f"{label} samples per bank, ready {ready:.2f} ms")
         if idle:
             result.append(f"{len(frames)} clear scans, peak {max(f.peak for f in frames)}")
         else:

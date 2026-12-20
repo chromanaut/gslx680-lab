@@ -955,6 +955,14 @@ and the matching heartbeat signature. The five-scan lift detector can
 first commit at scan 21. The last eligible scan is 1,040 and a pending
 search closes at 1,041. All other report and IRQ checks are unchanged.
 
+The `--second-start` variant loads [combined_second.s](firmware/combined_second.s)
+with B0 `47534C50`. It uses the [second-lowest estimator](firmware/second.inc)
+from the overlap probe on live input. Commands `0E`, `0F` and `10` record
+the same 1,512, 1,025 and 96 scans as `01`, `02` and `03`. A `second-`
+mode prefix and `END 47534c50` distinguish these trials from the mean,
+which also starts reporting at scan 17. The bridge checks B0 before
+capturing reports. `--first-taps second-touch` uses `0F` twice.
+
 After the full window, command `15` waits two seconds for any GPIO9 edge.
 The bridge fails on activity or queue overflow. Otherwise it confirms B0
 and B4 with consecutive matching reads and replies `H` with ESP32 time,
