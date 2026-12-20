@@ -25,15 +25,15 @@ class Frame:
     home: bool
     cancel: bool
     strongest: int | None
+    recovery: int
+    peak: int
 
     @property
     def active(self):
         return bool(self.contacts or self.home or self.cancel)
 
 
-def verify(mode, lines):
-    if mode not in COUNTS:
-        raise ValueError("unknown gesture mode")
+def decode_frames(lines, quiet):
     frames = []
     previous = {}
     for scan, line in enumerate(lines, 65):
@@ -55,9 +55,17 @@ def verify(mode, lines):
         home = bool(original >> 31)
         if report != (sorted(previous.items()), home, ids is None):
             raise ValueError(f"live report mismatch at scan {scan}")
-        if (mode == "idle" or scan < 65 + 162) and original:
+        if scan < 65 + quiet and original:
             raise ValueError(f"unexpected activity at scan {scan}")
-        frames.append(Frame(scan, end, width, previous, home, ids is None, ids[0] if ids else None))
+        frames.append(Frame(scan, end, width, previous, home, ids is None, ids[0] if ids else None,
+                            status >> 16, status & 65535))
+    return frames
+
+
+def verify(mode, lines):
+    if mode not in COUNTS:
+        raise ValueError("unknown gesture mode")
+    frames = decode_frames(lines, COUNTS[mode] if mode == "idle" else 162)
     if len(frames) != COUNTS[mode]:
         raise ValueError("incomplete gesture capture")
     return frames
