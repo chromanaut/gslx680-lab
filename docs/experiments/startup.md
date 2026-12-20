@@ -571,3 +571,38 @@ outside this interval needs inspection because other rows can see the
 finger too. This probe checks the point before tracking. Use
 [experiment 62](#62-test-second-lowest-calibration-with-real-touches)
 for finger IDs and release interrupts.
+
+## 64. Replay lift recovery
+
+Run from the repository root with the checked-in A4 and Lite recordings.
+No reader is required.
+
+```sh
+python3 -m lab.lift_replay
+python3 -m unittest tests.test_lift_replay
+```
+
+The [model](../../lab/lift_replay.py) verifies the logs, then uses the
+original differences on channels 60–79 and Home where available. Each
+start keeps its recorded calibration. All runs use five scans, a
+1,024-scan window, a 64-count correction margin and one follow-up
+opportunity. A decision takes effect on the next scan.
+
+Compare the 64-count stability limit with 65, 80, 96 and 128. **Global**
+applies the new limit to every channel on both correction scans. **Local**
+requires two of the eight physical neighbors to qualify at 64 on the
+initial scan. Extra channels cannot qualify others. Home and the
+follow-up keep the original limit. Discard the extra group if it would
+take the correction above 12 channels.
+
+1. Count one contiguous screen response within the reference retap,
+   with no early or trailing points and no Home. Exclude unresolved
+   retaps. Score the next 16-scan setup hold separately when present.
+2. Compare every screen and Home decision with the 64-count model.
+   Inspect lost scans even if a tap still passes. Check overlaps against
+   the untouched reference after lift and check idle differences against
+   both thresholds.
+3. Run the synthetic tests for a temporary drop that rebounds after
+   correction. A false contact here rules out adopting the rule as is.
+
+See [results and limitations](../../FINDINGS.md#64-can-nearby-electrodes-help-recover-a-split-hold).

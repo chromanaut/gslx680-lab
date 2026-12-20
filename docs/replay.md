@@ -38,6 +38,11 @@ Run `python3 -m lab.boundary_model` to [compare baseline lengths](experiments/st
 on the same recorded A4 and Lite noise. Both taps are simulated.
 Use `python3 -m lab.boundary_model --overlap` to [vary how long the first touch overlaps calibration](experiments/startup.md#61-extend-a-touch-through-calibration).
 
+## Lift recovery
+
+Run `python3 -m lab.lift_replay` to [compare stability limits](experiments/startup.md#64-replay-lift-recovery)
+on recorded retaps and the holds that follow them.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

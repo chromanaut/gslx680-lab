@@ -18,9 +18,13 @@ class Recovery:
         self.state = 0
 
     def changes(self):
+        return self.stable_changes(NOISE)
+
+    def stable_changes(self, span):
+        # The residual margin stays fixed when comparing stability limits.
         for samples in zip(*self.history):
             low, high = min(samples), max(samples)
-            stable = -1536 <= low and high <= -THRESHOLD and high - low <= NOISE
+            stable = -1536 <= low and high <= -THRESHOLD and high - low <= span
             yield -high - NOISE if stable else 0
 
     def step(self, scan, delta, status=None, *, overflow=False):
