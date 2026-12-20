@@ -23,7 +23,7 @@ def assemble(out):
     coords = (fw / "coordinates.inc").read_text()
     pulse = "    mov 1, %o0\n    st %o0, [%i7 + 0x20]"
     (out / "coordinates.inc").write_text(coords.replace(pulse, pulse + "\n    st %o0, [%i7 + 36]"))
-    for name in ("boundary", "boundary8"):
+    for name in ("boundary", "boundary8", "boundary_pair"):
         subprocess.run(["llvm-mc", "-triple=sparc", "-filetype=obj", "-I", fw,
                         fw / f"{name}.s", "-o", "sim.o"], cwd=out, check=True)
         subprocess.run(["llvm-objcopy", "-O", "binary", "-j", ".text", "sim.o", f"{name}.text"],
@@ -45,10 +45,13 @@ def simulate(out, trial):
     start = 2 * trial.samples + 1
     inputs = [trial.strength if trial.offset <= i < trial.offset + 4 or model.REPEAT <= i < model.REPEAT + 4
               else 0 for i in range(-4, model.REPORTS)]
-    code = (out / ("boundary8.text" if trial.samples == 8 else "boundary.text")).read_bytes()
+    image = "boundary8" if trial.samples == 8 else "boundary"
+    if trial.paired:
+        image = "boundary_pair"
+    code = (out / f"{image}.text").read_bytes()
     if len(code) > 0xc00:
         raise ValueError("code overlaps input table")
-    table = struct.pack(">28I", *inputs)
+    table = struct.pack(">28i", *inputs)
     (out / "sim.bin").write_bytes(code.ljust(0xc00, b"\0") + table)
     cmd = ["qemu-system-sparc", "-M", "none", "-cpu", "LEON3", "-m", "32M",
            "-display", "none", "-nic", "none", "-qmp", "stdio",
@@ -74,7 +77,8 @@ def simulate(out, trial):
 
 
 def verify(trial, records):
-    expected = model.residuals([(0,) * 21] * 96, trial.samples, trial.offset, trial.strength, trial.strength)
+    expected = model.residuals([(0,) * 21] * 96, trial.samples, trial.offset, trial.strength,
+                               trial.strength, paired=trial.paired)
     previous = closed = False
     for scan, (words, value) in enumerate(zip(records, expected, strict=True), trial.samples * 2 + 1):
         down = value >= THRESHOLD
@@ -92,7 +96,9 @@ if __name__ == "__main__":
     with TemporaryDirectory() as tmp:
         out = Path(tmp)
         assemble(out)
-        trials = dict.fromkeys(boundary.schedule("idle") + boundary.schedule("touch"))
+        trials = list(dict.fromkeys(t for mode in boundary.MODES for t in boundary.schedule(mode)))
+        # Simulation only. Exercise both signs immediately around the cutoff.
+        trials.extend(boundary.Trial(8, value, -4, True) for value in (-65, -64, 64, 65))
         for trial in trials:
             print(trial, verify(trial, simulate(out, trial)))
         print(f"{len(trials)} cases matched the model")

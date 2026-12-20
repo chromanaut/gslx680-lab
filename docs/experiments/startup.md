@@ -355,3 +355,52 @@ images, advances the scan index over constant buffers and maps peripheral
 registers into RAM. It compares all 24 reports, recovery states, peaks and
 GPIO assertion decisions per case with the model. The simulation cannot
 measure physical interrupts, scan timing or analog noise.
+
+## 60. Compare paired samples with the ordinary mean
+
+Keep eight samples per bank and the pulse schedule from experiment 59.
+Compare the ordinary mean with a [paired estimate](../../firmware/boundary_pair.s)
+that discounts a high reading if its partner eight scans away is lower
+by more than 64 counts. The first usable report is scan 17 for both.
+
+### Check the model and controller code offline
+
+```sh
+python3 -m unittest tests.test_boundary_model tests.test_startup_analysis
+python3 -m tools.boundary_sim
+```
+
+The tests cover recorded idle noise, held starts, bursts up to eight
+scans and two failure cases. The [simulator](#optional-noiseless-check)
+adds 13 paired cases to the previous 26, plus four probes at ±64 and ±65
+to exercise both sides of the cutoff.
+
+### Replay the marked A4 comparison
+
+```sh
+python3 -m lab.boundary examples/boundary-paired-idle-a4.log.gz
+python3 -m lab.boundary examples/boundary-paired-touch-a4.log.gz
+```
+
+Each triple gives counts of zero, one and two contacts, in that order.
+Look for `0/3/0` on every paired repeat. A single contact can still be
+short. Run `python3 -m unittest tests.test_boundary` to check that all
+four scans of each paired repeat were active and the next scan pulsed
+on release.
+
+### Compare on the reader
+
+Use the [counter build](../reader.md#1-test-the-connection-with-the-sparc-counter).
+Leave the screen and bezel untouched for both commands. Run the second
+only if both controls give 24 clear reports each.
+
+```sh
+python run.py a4 captures/boundary-paired-idle-a4.log --boundary paired-idle
+python run.py a4 captures/boundary-paired-touch-a4.log --boundary paired-touch
+```
+
+The 72 resets alternate the order of the two estimates. Require one contact
+and one release per repeat. The first pulse should also give one contact
+and one release unless entirely inside calibration (onset −4). Check both
+strengths and all six onsets. Run real held starts separately before
+considering a change to the release.

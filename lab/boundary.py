@@ -10,36 +10,50 @@ from lab.boundary_model import OFFSETS, REPEAT, REPORTS
 from lab.recovery import CLOSED
 
 
+MODES = ("idle", "touch", "paired-idle", "paired-touch")
+
+
 @dataclass(frozen=True)
 class Trial:
     samples: int
     strength: int
     offset: int  # first affected scan relative to the first report
+    paired: bool = False
 
     @property
     def index(self):
+        if self.strength not in (0, 220, 400):
+            raise ValueError("pulse strength unsupported by the bridge")
         if not self.strength:
             return 0
         return (1 if self.strength == 400 else 7) + OFFSETS.index(self.offset)
 
     @property
     def command(self):
+        if self.samples not in (8, 32) or (self.paired and self.samples != 8):
+            raise ValueError("unsupported calibration mode")
+        if self.paired:
+            return "\x07" + chr(ord("A") + self.index)
         return "\x07" + chr(ord("a") + self.index * 2 + (self.samples == 8))
 
     @property
     def marker(self):
         signature = "47534c4d" if self.samples == 8 else "47534c4c"
+        if self.paired:
+            signature = "47534c4e"
         return f"B {signature} {self.index}"
 
 
 def schedule(mode):
-    if mode == "idle":
-        return [Trial(n, 0, 0) for n in (32, 8)]
-    if mode != "touch":
+    if mode not in MODES:
         raise ValueError("invalid boundary mode")
-    return [Trial(n, strength, offset) for repeat in range(3)
+    # Keep the ordinary eight-sample control in the same position in both sweeps.
+    variants = ((8, True), (8, False)) if mode.startswith("paired-") else ((32, False), (8, False))
+    if mode.endswith("idle"):
+        return [Trial(n, 0, 0, paired) for n, paired in variants]
+    return [Trial(n, strength, offset, paired) for repeat in range(3)
             for strength in (400, 220) for offset in OFFSETS
-            for n in ((32, 8) if (offset + repeat) % 2 == 0 else (8, 32))]
+            for n, paired in (variants if (offset + repeat) % 2 == 0 else reversed(variants))]
 
 
 def check(trial, frames):
@@ -90,7 +104,7 @@ def summary(results):
 
     lines = []
     for trial, pairs in results.items():
-        label = f"{trial.samples:2} samples"
+        label = "paired 8 samples" if trial.paired else f"{trial.samples:2} samples"
         if not trial.strength:
             lines.append(f"{label}, {REPORTS} clear reports")
             continue

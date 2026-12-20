@@ -809,7 +809,7 @@ def run():
                       help="check the combined program after controller resets")
     mode.add_argument("--short-start", choices=("idle", "home", "center"),
                       help="repeat the startup checks with eight samples per bank")
-    mode.add_argument("--boundary", choices=("idle", "touch"),
+    mode.add_argument("--boundary", choices=boundary.MODES,
                       help="add timed taps to an untouched electrode across calibration")
     mode.add_argument("--first-taps", choices=tuple(first_taps.SAMPLES_PER_BANK),
                       help="compare first and edge taps after clear starts at both baseline lengths")
