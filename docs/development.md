@@ -55,19 +55,21 @@ Use a new version of the form `vX.Y.Z`.
 Start with a preview and check the two SHA-256 hashes in the run summary against your local build of the same commit.
 
 ```sh
-gh workflow run release.yml --ref main -f version=v0.1.1
+gh workflow run release.yml --ref main -f version=v0.2.0
 ```
 
 The workflow runs CI, builds a source archive from the selected commit and assembles it in an empty directory.
-It checks that the program matches the lab build, including the wire byte order and padding of all twelve pages.
-The source asset contains the MIT license, `firmware/recovery5.s` and its includes.
-To reproduce the package locally, run `python3 -m tools.release v0.1.1` at that commit with LLVM on PATH.
-The archive and release notes appear under `build/release/`.
+It checks that the program matches the lab build, including the wire byte order and padding of all 22 pages.
+The source asset contains the MIT license, `firmware/combined.s` and its includes.
+To reproduce the package locally, run `python3 -m tools.release v0.2.0` at that commit with LLVM on PATH.
+The archive and release notes appear under `build/release/`. Git includes
+the commit ID in the archive. Recompute its hash after merging the packaging
+changes, even if the packed program is unchanged.
 
 To publish, check that `main` still points to the commit you tested and run again with publication enabled.
 
 ```sh
-gh workflow run release.yml --ref main -f version=v0.1.1 -f publish=true
+gh workflow run release.yml --ref main -f version=v0.2.0 -f publish=true
 ```
 
 The workflow repeats the checks, refuses an existing tag and publishes the source archive with the hashes and GitHub’s generated change list.
@@ -75,4 +77,30 @@ Each run targets the commit selected when the run started.
 When adopting a different program, update the entry point and file list in `tools/release.py` and check the reader’s assembly command and report format before releasing.
 
 The release notes give the SHA-256 hashes of the source archive and the packed program.
-Biblionaut checks for new releases separately. A maintainer updates its version and both hashes by hand.
+Biblionaut checks for new releases separately. A maintainer updates the
+pinned version and both hashes after the reader supports the new protocol.
+
+### Upgrade from v0.1.0
+
+Keep readers on v0.1.0 until they can load and decode the new program.
+The following values describe the live images on the A4 and A4 Lite.
+
+| Reader requirement | v0.1.0 | v0.2.0 |
+|---|---|---|
+| Assembly entry point | `firmware/recovery5.s` | `firmware/combined.s` |
+| Numbered pages, 129 bytes each | 12 (1,548 bytes) | 22 (2,838 bytes) |
+| Signature at `0xB0` | `0x47534C3D` | `0x47534C47` |
+| Report at `0x80` | 8 bytes | 24 bytes in one burst |
+
+Check that the scan counter at `0xB4` advances after startup. Follow the
+[report layout](../REVERSE_ENGINEERING.md#multi-touch-report) to validate
+the header copies and scan number. Discard inconsistent reads without
+synthesizing a release. Track screen contacts by ID. The Home record
+counts toward the total and can remain down after the last finger lifts.
+On the Lite the bottom-center sensor has no marking.
+
+Cancel an ambiguous screen gesture without completing a tap. Keep the
+[30 ms fallback](../REVERSE_ENGINEERING.md#interrupt-driven-multi-touch-reads)
+armed for contacts and cancellations until a clear report arrives.
+See the [multi-touch experiments](experiments/multi-touch.md) for the
+tests and their limits.
