@@ -191,7 +191,7 @@ def check_independent(out):
     # Keep the same live-program changes, plus the onset and distinct markers.
     probe = (out / "boundary.text").read_bytes()
     probe8 = (out / "boundary8.text").read_bytes()
-    expected = changes[:1] + [("9a24603d", "9a24600d")] + changes[1:-1] + [("9001e017", "9001e018")]
+    expected = changes[:1] + [("9a246031", "9a246001")] + changes[1:-1] + [("9001e017", "9001e018")]
     if len(probe) != len(probe8) or len(probe) != len(live) + 40 or [
         (probe[i:i+4].hex(), probe8[i:i+4].hex()) for i in range(0, len(probe), 4)
         if probe[i:i+4] != probe8[i:i+4]

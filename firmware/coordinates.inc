@@ -78,9 +78,13 @@ channel:
     bg difference
     nop
 accumulate:
+.ifdef SECOND_BASELINE
+    second_update
+.else
     add %o5, %o4, %o5
 .ifdef PAIRED_BASELINE
     paired_adjust
+.endif
 .endif
     ba advance
     st %o5, [%o1]

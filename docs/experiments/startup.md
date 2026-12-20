@@ -404,3 +404,65 @@ and one release per repeat. The first pulse should also give one contact
 and one release unless entirely inside calibration (onset −4). Check both
 strengths and all six onsets. Run real held starts separately before
 considering a change to the release.
+
+## 61. Extend a touch through calibration
+
+[Results](../../FINDINGS.md#61-how-long-can-a-touch-overlap-calibration)
+
+### Replay on recorded noise
+
+```sh
+python3 -m lab.boundary_model --overlap
+python3 -m unittest tests.test_boundary_model tests.test_startup_analysis
+```
+
+Start a 220- or 400-count signal on channel 67 between 16 and zero scans
+before the first report. Hold it through reports 1–4, leave reports 5–16
+clear and add 220 counts at reports 17–20. The two four-report windows
+stay fixed as the time spent in calibration changes.
+
+Compare the 32-sample mean, eight-sample paired estimate and second-lowest
+of eight. Each row combines 30 clear recordings and the nine overlapping
+alignments from experiment 58. Read each group of four counts as follows.
+
+- **Full** means all four reports reached the 180-count threshold.
+- **Short** means only one contiguous part reached it.
+- **Split** means activity stopped and restarted within the pulse.
+- **Miss** means no report reached it.
+
+### Check the controller code
+
+Run `python3 -m tools.boundary_sim` with the [simulator tools](#optional-noiseless-check).
+This includes both quiet controls and 32 sustained inputs in addition to
+the 43 earlier cases. Three extra cases inject a downward step to
+exercise replacement of the minimum. Check reports, peaks, recovery, GPIO
+and readback of all 40 input words.
+
+### Replay the marked A4 comparison
+
+```sh
+python3 -m lab.boundary examples/boundary-overlap-idle-a4.log.gz
+python3 -m lab.boundary examples/boundary-overlap-touch-a4.log.gz
+```
+
+The four counts use the same full, short, split and miss categories as
+the model. Each line covers three resets. Replay checks the input
+readback, contact reports and release interrupts.
+
+### Run in RAM
+
+Use the [counter build](../reader.md#1-test-the-connection-with-the-sparc-counter).
+Leave the screen and bezel untouched throughout. Run the second command
+only after both estimates give 24 clear reports each.
+
+```sh
+python run.py a4 captures/boundary-overlap-idle-a4.log --boundary overlap-idle
+python run.py a4 captures/boundary-overlap-touch-a4.log --boundary overlap-touch
+python3 -m lab.boundary captures/boundary-overlap-touch-a4.log
+```
+
+Allow about three minutes for 96 resets. The paired and second-lowest
+estimates alternate order across three repeats at each strength and
+overlap of 4, 8, 9, 10, 12, 13, 14 and 16 scans. Require full responses
+and one release per pulse through eight scans for pairing and twelve
+for second-lowest. Check for splits at the next scan and misses beyond.

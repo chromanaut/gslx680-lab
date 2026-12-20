@@ -35,17 +35,67 @@ class BoundaryTests(unittest.TestCase):
         self.assertEqual([t.marker for t in controls], ["B 47534c4e 0", "B 47534c4d 0"])
         tests = boundary.schedule("paired-touch")
         self.assertEqual(len(tests), 72)
-        self.assertEqual(Counter(t.command for t in tests if t.paired),
+        self.assertEqual(Counter(t.command for t in tests if t.method == "paired"),
                          {f"\x07{chr(c)}": 3 for c in range(ord("B"), ord("M") + 1)})
         for a, b in zip(tests[::2], tests[1::2]):
             self.assertEqual((a.samples, b.samples), (8, 8))
             self.assertEqual(a.index, b.index)
-            self.assertNotEqual(a.paired, b.paired)
+            self.assertNotEqual(a.method, b.method)
+
+    def test_overlap_schedule(self):
+        controls = boundary.schedule("overlap-idle")
+        self.assertEqual([t.command for t in controls], ["\x07A", "\x07N"])
+        self.assertEqual([t.marker for t in controls], ["B 47534c4e 0", "B 47534c4f 0"])
+        tests = boundary.schedule("overlap-touch")
+        self.assertEqual(len(tests), 96)
+        self.assertEqual(Counter(t.command for t in tests),
+                         {f"\x07{chr(c)}": 3 for c in range(0x21, 0x41)})
+        for a, b in zip(tests[::2], tests[1::2]):
+            self.assertEqual({a.method, b.method}, {"paired", "second"})
+            self.assertEqual(a.index, b.index)
+            for trial in (a, b):
+                index = ord(trial.command[1]) - 0x21
+                self.assertEqual(trial.index, 13 + index // 2)
+                self.assertEqual(trial.method, "second" if index % 2 else "paired")
+                self.assertEqual(trial.strength, 400 if index < 16 else 220)
+                self.assertEqual(-trial.offset, (4, 8, 9, 10, 12, 13, 14, 16)[index // 2 % 8])
+                self.assertEqual((trial.end, trial.again), (4, 220))
 
     def test_bridge_rejects_simulation_only_settings(self):
-        for trial in (boundary.Trial(8, -65, -4, True), boundary.Trial(32, 220, -4, True)):
+        for trial in (boundary.Trial(8, -65, -4, "paired"), boundary.Trial(32, 220, -4, "paired")):
             with self.assertRaises(ValueError):
                 _ = trial.command
+
+    def test_recorded_overlap_limits(self):
+        idle = boundary.verify(recording("overlap-idle"))
+        self.assertEqual(list(idle.values()), [[(0, 0)], [(0, 0)]])
+        results = boundary.verify(recording("overlap-touch"))
+        self.assertEqual(len(results), 32)
+        for trial, pairs in results.items():
+            overlap = -trial.offset
+            if trial.method == "second":
+                outcome = "full" if overlap <= 12 else "split" if overlap == 13 else "miss"
+                self.assertEqual(pairs, [(outcome, outcome)] * 3)
+            elif overlap <= 8:
+                self.assertEqual(pairs, [("full", "full")] * 3)
+            elif overlap == 9:
+                self.assertTrue(all(repeat == "split" for _, repeat in pairs))
+        self.assertIn("first 0/0/3/0, repeat 0/0/3/0", boundary.summary(results))
+
+    def test_overlap_release_interrupts(self):
+        rows = recording("overlap-touch")
+        for i, trial in enumerate(boundary.schedule("overlap-touch")):
+            if trial.method != "second":
+                continue
+            start = 2 + i * (boundary.REPORTS + 3)
+            frames = gestures.decode_frames(rows[start:start + boundary.REPORTS], 0, first_scan=17)
+            releases = [j for j, f in enumerate(frames) if f.width and not f.active]
+            if -trial.offset <= 12:
+                self.assertEqual(releases, [4, 20])
+            elif -trial.offset == 13:
+                self.assertEqual(releases, [1, 3, 17, 19])
+            else:
+                self.assertEqual(releases, [])
 
     def test_capture(self):
         for mode in boundary.MODES:
@@ -77,7 +127,7 @@ class BoundaryTests(unittest.TestCase):
         results = boundary.verify(rows)
         self.assertEqual(len(results), 24)
         for trial, pairs in results.items():
-            if trial.paired or trial.strength == 400 or trial.offset >= 0:
+            if trial.method == "paired" or trial.strength == 400 or trial.offset >= 0:
                 self.assertEqual(pairs, [(int(trial.offset > -4), 1)] * 3)
             else:
                 first, again = zip(*pairs)
@@ -87,7 +137,7 @@ class BoundaryTests(unittest.TestCase):
         # A contiguous response can still be short. Require every visible
         # scan of both pulses, followed by the release interrupt.
         for i, trial in enumerate(boundary.schedule("paired-touch")):
-            if not trial.paired:
+            if trial.method != "paired":
                 continue
             start = 2 + i * (boundary.REPORTS + 3)
             frames = gestures.decode_frames(rows[start:start + boundary.REPORTS], 0, first_scan=17)

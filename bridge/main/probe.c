@@ -201,6 +201,7 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 #define BOUNDARY_SIGNATURE 0x47534c4c
 #define BOUNDARY_SHORT_SIGNATURE 0x47534c4d
 #define BOUNDARY_PAIRED_SIGNATURE 0x47534c4e
+#define BOUNDARY_SECOND_SIGNATURE 0x47534c4f
 #define HELD_EIGHT 0x06
 
 static bool held_bezel(char tag) { return tag == 'P' || tag == HELD_EIGHT; }
@@ -981,7 +982,7 @@ static void send_combined_row(const combined_row_t* r) {
 // On scan N+1 the previous slot includes the wait after the entire IRQ pulse.
 static bool combined_capture(combined_row_t* rows, uint32_t signature, unsigned count, bool stream) {
   unsigned baseline = (signature == SHORT_SIGNATURE || signature == BOUNDARY_SHORT_SIGNATURE ||
-                       signature == BOUNDARY_PAIRED_SIGNATURE) ? 16 : 64;
+                       signature == BOUNDARY_PAIRED_SIGNATURE || signature == BOUNDARY_SECOND_SIGNATURE) ? 16 : 64;
   int64_t deadline = esp_timer_get_time() + 3500000;
   uint32_t marker;
   do {
@@ -1036,16 +1037,28 @@ static bool combined_capture(combined_row_t* rows, uint32_t signature, unsigned 
 enum { EIGHT_LONG = 0x01, EIGHT_FULL, EIGHT_SHORT };
 enum { START_CENTER = 0x11, START_FULL, START_SHORT, START_HELD, START_WATCH };
 
-enum { BOUNDARY_CMD = 0x07, BOUNDARY_ROWS = 24 };
-enum calibration { CAL_FULL, CAL_SHORT, CAL_PAIRED };
+enum { BOUNDARY_CMD = 0x07, BOUNDARY_ROWS = 24, BOUNDARY_WORDS = 16 + BOUNDARY_ROWS };
+enum calibration { CAL_FULL, CAL_SHORT, CAL_PAIRED, CAL_SECOND };
 
 // Index 0 is a quiet control. Indices 1..12 select two signal levels
 // and six onsets relative to the first report. Repeat at report 17.
 static void boundary_input(unsigned index, uint32_t* input) {
   if (!index) return;
-  unsigned start = (index - 1) % 6;
-  unsigned strength = index <= 6 ? 400 : 220;
-  for (unsigned i = 0; i < 4; ++i) input[start + i] = input[20 + i] = strength;
+  unsigned start, end, strength, repeat;
+  if (index <= 12) {
+    start = 12 + (index - 1) % 6;
+    end = start + 4;
+    strength = repeat = index <= 6 ? 400 : 220;
+  } else {
+    // Indices 13..28 hold through the first four reports, then repeat weakly.
+    static const unsigned overlap[] = {4, 8, 9, 10, 12, 13, 14, 16};
+    start = 16 - overlap[(index - 13) % 8];
+    end = 20;
+    strength = index <= 20 ? 400 : 220;
+    repeat = 220;
+  }
+  for (unsigned i = start; i < end; ++i) input[i] = strength;
+  for (unsigned i = 32; i < 36; ++i) input[i] = repeat;
 }
 
 // Every trial starts with a GPIO3 reset. Ignore reset transitions on GPIO9
@@ -1058,20 +1071,25 @@ static bool multi_start(char cmd, enum calibration mode, unsigned index) {
   if (!prepare()) return false;
   int64_t prepared = esp_timer_get_time();
   uint32_t signature = eight ? SHORT_SIGNATURE : 0x47534c47;
-  uint32_t input[4 + BOUNDARY_ROWS] = {0};
+  uint32_t input[BOUNDARY_WORDS] = {0};
   if (cmd == BOUNDARY_CMD) {
-    _Static_assert(sizeof boundary == sizeof boundary8 && sizeof boundary == sizeof boundary_pair,
+    _Static_assert(sizeof boundary == sizeof boundary8 && sizeof boundary == sizeof boundary_pair &&
+                   sizeof boundary == sizeof boundary_second,
                    "boundary images must have equal page counts");
     signature = eight ? BOUNDARY_SHORT_SIGNATURE : BOUNDARY_SIGNATURE;
     const uint8_t* program = eight ? boundary8 : boundary;
     if (mode == CAL_PAIRED) {
       signature = BOUNDARY_PAIRED_SIGNATURE;
       program = boundary_pair;
+    } else if (mode == CAL_SECOND) {
+      signature = BOUNDARY_SECOND_SIGNATURE;
+      program = boundary_second;
     }
     boundary_input(index, input);
     if (!upload(program, sizeof boundary) ||
         !set(0xf0, 24, 0) || !write_reg(0, (uint8_t*)input, 64) ||
-        !write_reg(64, (uint8_t*)input + 64, sizeof input - 64)) return false;
+        !write_reg(64, (uint8_t*)input + 64, 64) ||
+        !set(0xf0, 25, 0) || !write_reg(0, (uint8_t*)input + 128, sizeof input - 128)) return false;
   } else if (!upload(eight ? combined8 : combined, sizeof combined)) return false;
   int64_t uploaded = esp_timer_get_time();
   if (!set(0xe0, 0, eight ? 150 : 800)) return false;
@@ -1090,9 +1108,9 @@ static bool multi_start(char cmd, enum calibration mode, unsigned index) {
                    cmd == START_CENTER ? 1512 : 864;
   if (!combined_capture(pair, signature, count, true)) return false;
   if (cmd == BOUNDARY_CMD) {
-    uint32_t consumed[4 + BOUNDARY_ROWS];
+    uint32_t consumed[BOUNDARY_WORDS];
     if (!memory(0xc00, (uint8_t*)consumed, sizeof consumed)) return false;
-    for (unsigned i = 0; i < 4 + BOUNDARY_ROWS; ++i) {
+    for (unsigned i = 0; i < BOUNDARY_WORDS; ++i) {
       if (~consumed[i] != input[i]) {
         snprintf(error, sizeof error, "ERROR boundary input mismatch at %u", i);
         return false;
@@ -1212,6 +1230,11 @@ void app_main(void) {
             ok = multi_start(cmd, (trial_index & 1) ? CAL_SHORT : CAL_FULL, trial_index / 2);
           } else if (selector >= 'A' && selector <= 'M') {
             ok = multi_start(cmd, CAL_PAIRED, selector - 'A');
+          } else if (selector == 'N') {
+            ok = multi_start(cmd, CAL_SECOND, 0);
+          } else if (selector >= 0x21 && selector <= 0x40) {
+            unsigned trial_index = selector - 0x21;
+            ok = multi_start(cmd, (trial_index & 1) ? CAL_SECOND : CAL_PAIRED, 13 + trial_index / 2);
           }
         }
         break;

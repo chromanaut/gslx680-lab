@@ -26,23 +26,30 @@ def paired_mean(rows):
     return tuple(mean(column) for column in zip(*rows, strict=True))
 
 
+def second_lowest(rows):
+    """Ignore one downward outlier, allowing up to six high samples per bank."""
+    if len(rows) != 8:
+        raise ValueError("second-lowest calibration needs eight samples per bank")
+    return tuple(sorted(column)[1] for column in zip(*rows, strict=True))
+
+
 def subtract(row, bias):
     return tuple(x - y for x, y in zip(row, bias, strict=True))
 
 
-def replay(rows, samples, *, refine=False, paired=False):
+def replay(rows, samples, *, refine=False, estimate=bank_mean):
     """Yield residuals after a virtual reset. Row zero can be from either bank."""
-    if paired and (samples != 8 or refine):
-        raise ValueError("paired calibration requires a fixed eight samples per bank")
+    if estimate is not bank_mean and (samples != 8 or refine):
+        raise ValueError("this estimator requires a fixed eight samples per bank")
     if samples == 0:  # Control with the original 32-sample means from startup.
         yield from rows
         return
     if samples < 1 or len(rows) <= 2 * samples:
         raise ValueError("need a full baseline and at least one later scan")
     # The log has signed deltas. Each bank's old integer mean cancels
-    # when we subtract a fresh mean from samples from that same bank.
+    # when we subtract a fresh estimate from that same bank.
     banks = [rows[i:2 * samples:2] for i in range(2)]
-    seed = list(map(paired_mean if paired else bank_mean, banks))
+    seed = list(map(estimate, banks))
     bias = seed.copy()
     for i in range(2 * samples, len(rows)):
         bank = i % 2
@@ -99,26 +106,26 @@ def retaps():
                    [f.samples for f in frames[:end + 24]], lift, tap, end)
 
 
-def score(rows, lift, tap, end, n, refine, *, paired=False):
+def score(rows, lift, tap, end, n, refine, *, estimate=bank_mean):
     """Count only a contiguous response during the return touch, none outside."""
     if lift < 2 * n:
         return None
     recovery = Recovery(20, stable=5, window=1024, join=True)
     # Recovery counts the 1,024 scans after its own scan 64.
-    active = [i for i, delta in enumerate(replay(rows, n, refine=refine, paired=paired), 2 * n)
+    active = [i for i, delta in enumerate(replay(rows, n, refine=refine, estimate=estimate), 2 * n)
               if recovery.step(65 + i - 2 * n, delta) >= THRESHOLD]
     return bool(active and tap <= active[0] and active[-1] < end
                 and len(active) == active[-1] - active[0] + 1)
 
 
-def overlaps(trials, n, refine, *, paired=False):
+def overlaps(trials, n, refine, *, estimate=bank_mean):
     """Compare simultaneous activity against each region's untouched reference."""
     missed = []
     for name, index, frames in trials:
         rule = Recovery(21, stable=5, window=1024, join=True, bezel=20)
         rows = [f.samples for f in frames]
         lift = next(i for i, f in enumerate(frames) if not f.down and f.bezel < THRESHOLD)
-        for i, delta in enumerate(replay(rows, n, refine=refine, paired=paired), 2 * n):
+        for i, delta in enumerate(replay(rows, n, refine=refine, estimate=estimate), 2 * n):
             # Corrections made on this scan apply starting with the next one.
             values = [d + s for d, s in zip(delta, rule.shift, strict=True)]
             rule.step(65 + i - 2 * n, delta)

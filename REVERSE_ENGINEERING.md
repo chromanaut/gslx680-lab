@@ -981,11 +981,22 @@ exceeds 64 counts, deduct its absolute value from the running sum.
 This gives twice the lower reading and keeps the same rounded division
 by eight. The scratch area ends before the bank sums at `0x4E80`.
 
-The bridge writes 28 little-endian words at `0x0C00` while the controller
+Selector `N` runs the quiet [second-lowest estimate](firmware/boundary_second.s),
+B0 `47534C4F`. The minimum for each bank lives at `0x4680` or `0x4900`.
+The sum slot holds the second-lowest. Both are scaled by eight so the
+usual rounded division returns the selected reading. Ties count twice.
+
+Selectors `0x21` through `0x40` form 16 adjacent pairs (indices 13–28),
+paired estimate first and second-lowest next. The first eight pairs add
+400 counts for the final 4, 8, 9, 10, 12, 13, 14 or 16 calibration scans
+and the first four reports. The next eight use 220 counts instead.
+The repeat always adds 220 counts on reports 17–20.
+
+The bridge writes 40 little-endian words at `0x0C00` while the controller
 is halted. [The diagnostic](firmware/boundary.s) adds one word to channel
 67 immediately after the raw load, before accumulation or subtraction,
-from the last four calibration scans through the first 24 reports.
-It inverts each consumed word in place. The bridge checks all 28 on
+from the last 16 calibration scans through the first 24 reports.
+It inverts each consumed word in place. The bridge checks all 40 on
 readback before sending `B <signature> <pair index>` and `END` after the
 usual `T` and 24 `C` lines. Pair indices start at zero.
 
