@@ -4,7 +4,7 @@ from io import StringIO
 import unittest
 from unittest.mock import Mock, patch
 
-from lab import held
+from lab import baseline, held
 from lab.paths import EXAMPLES
 from lab.recovery import CLOSED, Recovery
 from run import capture_held
@@ -132,13 +132,40 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(sum("early reports 0, contacts 1, clean" in m for m in messages), 10)
         self.assertEqual(sum(m.startswith("Corrections at ") for m in messages), 10)
 
+    def test_second_retaps_and_following_holds(self):
+        path = EXAMPLES / "second-retaps-a4.log.gz"
+        self.check_capture(path, short=True)
+        messages = []
+        result = held.replay(path, messages.append)
+        self.assertEqual(result, "second-lowest retaps  6/6 quick, 4/4 long clean trials, 0 unresolved")
+        self.assertEqual(sum("early reports 0, contacts 1, clean" in m for m in messages), 10)
+        self.assertEqual(sum(m.startswith("Corrections at ") for m in messages), 10)
+        holds = [m for m in messages if m.startswith("Before reset ")]
+        self.assertEqual(len(holds), 10)
+        self.assertEqual(sum("screen 16/16, runs 1, Home 0" in m for m in holds), 8)
+        self.assertEqual(holds[4], "Before reset 5, scans 251-266, screen 7/16, runs 2, Home 0")
+        self.assertEqual(holds[5], "Before reset 6, scans 257-272, screen 15/16, runs 1, Home 0")
+
+    def test_split_after_partial_recovery(self):
+        # Run zero is the untouched reference. The hold for trial five
+        # still uses trial four's baseline and lift correction.
+        frames = list(baseline.runs("second-retaps-a4"))[4]
+        group = [f.samples[67 - 60] for f in frames if 125 <= f.scan <= 129]
+        self.assertEqual(group, [-623, -645, -647, -624, -582])
+        self.assertEqual(max(group) - min(group), 65)
+        hold = frames[-16:]
+        self.assertTrue(all(f.down and not f.home for f in hold))
+        self.assertEqual([f.scan for f in hold if f.point], [259, 260, 262, 263, 264, 265, 266])
+        self.assertEqual([f.screen_peak for f in hold[8:12]], [189, 185, 169, 180])
+
     def check_capture(self, path, *, short=False):
         lines = gzip.decompress(path.read_bytes()).decode("ascii").splitlines()
         log = StringIO()
         with (patch("run.command", side_effect=lines[1:-1]) as cmd, redirect_stdout(StringIO()) as out):
             capture_held(None, log, lines[0])
         self.assertEqual(log.getvalue().splitlines(), lines)
-        expected = ["\x06" if short and line.startswith("8 ") else line[0] for line in lines[1:-1]]
+        wire = {"8": "\x06", "S": "\x08"}
+        expected = [wire.get(line[0], line[0]) for line in lines[1:-1]]
         self.assertEqual([call.args[1] for call in cmd.call_args_list], expected)
         self.assertEqual(out.getvalue().splitlines().count("Again"), 6)
         self.assertEqual(out.getvalue().splitlines().count("Lift"), 4 if short else 3)

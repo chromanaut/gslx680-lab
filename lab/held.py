@@ -15,21 +15,24 @@ from lab.recovery import CLOSED, Recovery
 from lab.reports import unpack_point
 
 
+# Printable tags 8 and S already select other probes on the wire.
+SHORT_COMMANDS = {"8": "\x06", "S": "\x08"}
 MODES = {
     "idle": "(", "touch": "(",
     "recover-idle": "{", "recover-touch": "{", "recover-window": "{",
     "combined-idle": "P", "combined-touch": "P", "combined-edge": "P", "combined-center": "P",
     "short-idle": "8", "short-retaps": "8",
+    "second-idle": "S", "second-retaps": "S",
     "five-idle": ".", "five-window": ".",
     "join-idle": "#", "join-window": "#",
     "six-idle": "|", "six-touch": "|", "six-window": "|",
 }
 LABELS = {
     "(": "", "{": "recovery ", "|": "six-scan recovery ",
-    "P": "combined recovery ", "8": "short baseline ",
+    "P": "combined recovery ", "8": "short baseline ", "S": "second-lowest ",
     "#": "join recovery ", ".": "five-scan recovery ",
 }
-STABLE_SCANS = {"|": 6, "#": 6, ".": 5, "P": 5, "8": 5}
+STABLE_SCANS = {"|": 6, "#": 6, ".": 5, "P": 5, "8": 5, "S": 5}
 
 
 @dataclass(frozen=True)
@@ -70,8 +73,8 @@ def lift_groups(trace, *, separate=False):
 class Start:
     def __init__(self, reply, reference=None, *, tag="(", model=False):
         self.tag = tag
-        self.separate = tag in ("P", "8")
-        samples = 8 if tag == "8" else 32
+        self.separate = tag == "P" or tag in SHORT_COMMANDS
+        samples = 8 if tag in SHORT_COMMANDS else 32
         self.scan = self.heartbeat = 2 * samples
         self.channels = tuple(range(60, 80)) + ((140,) if self.separate else ())
         count = len(self.channels)
@@ -91,6 +94,9 @@ class Start:
         sums = [int(word, 16) for word in words]
         if max(sums) > samples * 65535:
             raise ValueError("invalid baseline sum")
+        # The second-lowest program stores the selected reading times eight.
+        if tag == "S" and any(value % samples for value in sums):
+            raise ValueError("invalid scaled second-lowest reading")
         means = [(value + samples // 2) // samples for value in sums]
         self.means = (means[:count], means[count:])
         self.offsets = [[a - b for a, b in zip(current, clean)]
@@ -370,7 +376,7 @@ def window_trial(start, read, cue, long_hold):
             break
         waiting.append(first)
     else:
-        if start.tag == "8":
+        if start.tag in SHORT_COMMANDS:
             describe_retap(before, waiting, cue)
         cue("Unresolved gesture, no distinct tap after lift")
         return None
@@ -391,7 +397,7 @@ def window_trial(start, read, cue, long_hold):
         f"correction {when}, reference peak {max(x.peak for x in contact)}, "
         f"controller peak {max(x.full for x in contact)}, "
         f"early reports {early}, contacts {contacts}, {'clean' if clean else 'failed'}")
-    if start.tag == "8":
+    if start.tag in SHORT_COMMANDS:
         describe_retap(before, tap, cue)
     if start.groups:
         initial, late, overflow = start.groups
@@ -439,12 +445,20 @@ def window_trials(start, read, cue, compare):
     reference = start.means
     tag = start.tag
     trials = []
-    total = 10 if tag == "8" else 9
+    total = 10 if tag in SHORT_COMMANDS else 9
     for trial in range(1, total + 1):
         long_hold = trial > 6
         kind = "long" if long_hold else "quick"
         cue(f"{trial}/{total} Hold the center ({kind})")
-        wait_for(start, read, True, 16)
+        hold = wait_for(start, read, True, 16)
+        if tag in SHORT_COMMANDS:
+            # These scans still use the preceding calibration. A clean
+            # retap can hide a weak or split response to the next hold.
+            span = hold[-16:]
+            points = [isinstance(f.point, tuple) for f in span]
+            runs = sum(active for active, _ in groupby(points))
+            cue(f"Before reset {trial}, scans {span[0].scan}-{span[-1].scan}, "
+                f"screen {sum(points)}/16, runs {runs}, Home {sum(f.home for f in span)}")
         start = Start(read(tag), reference, tag=tag)
         trial_data = window_trial(start, read, cue, long_hold)
         trials.append(trial_data)
@@ -458,7 +472,7 @@ def window_trials(start, read, cue, compare):
                 f"{results.count(None)} unresolved")
 
     measured = [score_tap(*t)[0] if t else None for t in trials]
-    name = "retaps" if tag == "8" else "window"
+    name = "retaps" if tag in SHORT_COMMANDS else "window"
     lines = [f"{LABELS[tag]}{name}  " + summary(measured)]
     if compare:
         for stable, window, join in ((8, 512, False), (6, 512, False), (8, 1024, False),
