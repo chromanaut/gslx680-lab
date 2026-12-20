@@ -198,6 +198,7 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 }
 
 #define SHORT_SIGNATURE 0x47534c4a
+#define SECOND_SIGNATURE 0x47534c50
 #define BOUNDARY_SIGNATURE 0x47534c4c
 #define BOUNDARY_SHORT_SIGNATURE 0x47534c4d
 #define BOUNDARY_PAIRED_SIGNATURE 0x47534c4e
@@ -981,7 +982,8 @@ static void send_combined_row(const combined_row_t* r) {
 // slots and send the completed one while the controller waits for the next scan.
 // On scan N+1 the previous slot includes the wait after the entire IRQ pulse.
 static bool combined_capture(combined_row_t* rows, uint32_t signature, unsigned count, bool stream) {
-  unsigned baseline = (signature == SHORT_SIGNATURE || signature == BOUNDARY_SHORT_SIGNATURE ||
+  unsigned baseline = (signature == SHORT_SIGNATURE || signature == SECOND_SIGNATURE ||
+                       signature == BOUNDARY_SHORT_SIGNATURE ||
                        signature == BOUNDARY_PAIRED_SIGNATURE || signature == BOUNDARY_SECOND_SIGNATURE) ? 16 : 64;
   int64_t deadline = esp_timer_get_time() + 3500000;
   uint32_t marker;
@@ -1035,6 +1037,7 @@ static bool combined_capture(combined_row_t* rows, uint32_t signature, unsigned 
 }
 
 enum { EIGHT_LONG = 0x01, EIGHT_FULL, EIGHT_SHORT };
+enum { SECOND_LONG = 0x0e, SECOND_FULL, SECOND_SHORT };
 enum { START_CENTER = 0x11, START_FULL, START_SHORT, START_HELD, START_WATCH };
 
 enum { BOUNDARY_CMD = 0x07, BOUNDARY_ROWS = 24, BOUNDARY_WORDS = 16 + BOUNDARY_ROWS };
@@ -1065,7 +1068,8 @@ static void boundary_input(unsigned index, uint32_t* input) {
 // and arm again during the new baseline, before the first usable report.
 static bool multi_start(char cmd, enum calibration mode, unsigned index) {
   bool eight = mode != CAL_FULL;
-  _Static_assert(sizeof combined8 == sizeof combined, "startup images must have equal page counts");
+  _Static_assert(sizeof combined8 == sizeof combined && sizeof combined_second == sizeof combined,
+                 "startup images must have equal page counts");
   if (edges && gpio_intr_disable(9) != ESP_OK) return false;
   int64_t reset = esp_timer_get_time();
   if (!prepare()) return false;
@@ -1090,6 +1094,9 @@ static bool multi_start(char cmd, enum calibration mode, unsigned index) {
         !set(0xf0, 24, 0) || !write_reg(0, (uint8_t*)input, 64) ||
         !write_reg(64, (uint8_t*)input + 64, 64) ||
         !set(0xf0, 25, 0) || !write_reg(0, (uint8_t*)input + 128, sizeof input - 128)) return false;
+  } else if (mode == CAL_SECOND) {
+    signature = SECOND_SIGNATURE;
+    if (!upload(combined_second, sizeof combined_second)) return false;
   } else if (!upload(eight ? combined8 : combined, sizeof combined)) return false;
   int64_t uploaded = esp_timer_get_time();
   if (!set(0xe0, 0, eight ? 150 : 800)) return false;
@@ -1139,7 +1146,11 @@ static bool multi_start(char cmd, enum calibration mode, unsigned index) {
       pos += snprintf(line + pos, sizeof line - pos, " %08lx", changes[i + 2]);
     send_line(line);
   }
-  send_line("END");
+  // Distinguish two eight-sample programs with the same first scan in saved logs.
+  if (signature == SECOND_SIGNATURE) {
+    snprintf(line, sizeof line, "END %08" PRIx32, signature);
+    send_line(line);
+  } else send_line("END");
   return true;
 }
 
@@ -1242,15 +1253,25 @@ void app_main(void) {
       case EIGHT_LONG:
       case EIGHT_FULL:
       case EIGHT_SHORT:
+      case SECOND_LONG:
+      case SECOND_FULL:
+      case SECOND_SHORT:
       case START_CENTER:
       case START_FULL:
       case START_SHORT:
       case START_HELD: {
         tag = 0;
         scanning = false;
-        bool eight = cmd <= EIGHT_SHORT;
-        char trial_mode = eight ? cmd - EIGHT_LONG + START_CENTER : cmd;
-        ok = multi_start(trial_mode, eight ? CAL_SHORT : CAL_FULL, 0);
+        enum calibration mode = CAL_FULL;
+        char trial_mode = cmd;
+        if (cmd <= EIGHT_SHORT) {
+          mode = CAL_SHORT;
+          trial_mode = cmd - EIGHT_LONG + START_CENTER;
+        } else if (cmd <= SECOND_SHORT) {
+          mode = CAL_SECOND;
+          trial_mode = cmd - SECOND_LONG + START_CENTER;
+        }
+        ok = multi_start(trial_mode, mode, 0);
         if (ok) tag = trial_mode;
         break;
       }

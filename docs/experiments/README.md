@@ -127,3 +127,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [59. Test calibration overlap on the controller](startup.md#59-test-calibration-overlap-on-the-controller) | [Can a single pulse produce two presses?](../../FINDINGS.md#59-can-a-single-pulse-produce-two-presses) |
 | [60. Compare paired samples with the ordinary mean](startup.md#60-compare-paired-samples-with-the-ordinary-mean) | [Can paired samples prevent split taps?](../../FINDINGS.md#60-can-paired-samples-prevent-split-taps) |
 | [61. Extend a touch through calibration](startup.md#61-extend-a-touch-through-calibration) | [How long can a touch overlap calibration?](../../FINDINGS.md#61-how-long-can-a-touch-overlap-calibration) |
+| [62. Test second-lowest calibration with real touches](startup.md#62-test-second-lowest-calibration-with-real-touches) | [Does second-lowest calibration survive real starts?](../../FINDINGS.md#62-does-second-lowest-calibration-survive-real-starts) |

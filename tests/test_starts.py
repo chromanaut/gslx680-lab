@@ -33,6 +33,29 @@ class StartupTests(unittest.TestCase):
             self.assertEqual(sum(r.startswith("C ") for r in rows), 3905)
             self.assertEqual(sum(r.startswith("H ") for r in rows), 60)
 
+    def test_second_idle(self):
+        rows = load("second-idle")
+        result = starts.verify(rows)
+        self.assertIn("30 starts", result)
+        self.assertIn("Full window closed at 1041", result)
+        self.assertEqual(rows.count("END 47534c50"), 31)
+        self.assertEqual(sum(r.startswith("C ") for r in rows), 3905)
+        self.assertEqual(sum(r.startswith("H ") for r in rows), 60)
+
+    def test_second_requires_distinct_program(self):
+        # Both eight-sample variants report scan 17 first. A different mode
+        # line alone must never turn an old recording into a second-lowest run.
+        for mode in ("idle", "home", "center"):
+            rows = load("short-" + mode)
+            rows[0] = rows[0].replace("short-", "second-")
+            with self.subTest(mode=mode), self.assertRaisesRegex(ValueError, "trial end"):
+                starts.verify(rows)
+        rows = load("short-idle")
+        rows[0] = "second-idle 120"
+        rows = ["END 47534c50" if row == "END" else row for row in rows]
+        with self.assertRaisesRegex(ValueError, "heartbeat"):
+            starts.verify(rows)
+
     def test_short_and_released_modes_are_distinct(self):
         rows = load("short-idle")
         old = load("idle")
@@ -90,18 +113,18 @@ class StartupTests(unittest.TestCase):
                 starts.verify(rows)
 
     def test_short_held_starts(self):
-        for device in ("a4", "a4lite"):
+        for variant, device, command in (("short", "a4", 1), ("short", "a4lite", 1), ("second", "a4", 14)):
             for mode in ("home", "center"):
-                with self.subTest(device=device, mode=mode):
-                    rows = load("short-" + mode, device)
+                with self.subTest(device=device, mode=mode, variant=variant):
+                    rows = load(f"{variant}-{mode}", device)
                     self.assertIn("correction at scan", starts.verify(rows))
                     port = Mock()
                     port.readline.side_effect = [(row + "\n").encode() for row in rows[1:-1]]
                     log = StringIO()
                     with patch("run.time.sleep"), redirect_stdout(StringIO()):
-                        run.capture_starts(port, log, mode, 0, short=True)
+                        run.capture_starts(port, log, mode, 0, variant=variant)
                     self.assertEqual(rows, log.getvalue().splitlines())
-                    port.write.assert_called_once_with(b"\x01")
+                    port.write.assert_called_once_with(bytes([command]))
 
     def test_incomplete_center_gesture(self):
         # The short first run contains a recovery and a single finger.
@@ -113,17 +136,17 @@ class StartupTests(unittest.TestCase):
             starts.held_result("center", frames, rows[-3])
 
     def test_idle_recorder(self):
-        for short, mode, start, full in ((False, "idle", 0x13, 0x12), (True, "short-idle", 0x03, 0x02)):
-            with self.subTest(mode=mode):
-                self.check_idle_recorder(short, mode, start, full)
+        for variant, start, full in (("", 0x13, 0x12), ("short", 0x03, 0x02), ("second", 0x10, 0x0f)):
+            with self.subTest(variant=variant):
+                self.check_idle_recorder(variant, start, full)
 
-    def check_idle_recorder(self, short, mode, start, full):
-        rows = load(mode)
+    def check_idle_recorder(self, variant, start, full):
+        rows = load(f"{variant}-idle" if variant else "idle")
         port = Mock()
         port.readline.side_effect = [(row + "\n").encode() for row in rows[1:-1]]
         log = StringIO()
         with redirect_stdout(StringIO()):
-            run.capture_starts(port, log, "idle", 120, short=short)
+            run.capture_starts(port, log, "idle", 120, variant=variant)
         self.assertEqual(rows, log.getvalue().splitlines())
         self.assertEqual([call.args[0] for call in port.write.call_args_list],
                          [bytes([start])] * 30 + [bytes([full])] + [b"\x15"] * 60)

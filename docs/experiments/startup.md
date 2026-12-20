@@ -466,3 +466,59 @@ estimates alternate order across three repeats at each strength and
 overlap of 4, 8, 9, 10, 12, 13, 14 and 16 scans. Require full responses
 and one release per pulse through eight scans for pairing and twelve
 for second-lowest. Check for splits at the next scan and misses beyond.
+
+## 62. Test second-lowest calibration with real touches
+
+Use the [counter build](../reader.md#1-test-the-connection-with-the-sparc-counter).
+The [live probe](../../firmware/combined_second.s) shares experiment 61's
+estimator and reads the panel directly. Each bank keeps the second-lowest
+of eight readings per electrode. The first report is scan 17.
+
+### Replay the marked A4 results
+
+[Findings](../../FINDINGS.md#62-does-second-lowest-calibration-survive-real-starts)
+
+```sh
+python3 -m lab.starts examples/starts-second-idle-a4.log.gz
+python3 -m lab.first_taps examples/first-taps-second-touch-a4.log.gz
+python3 -m lab.starts examples/starts-second-home-a4.log.gz
+python3 -m lab.starts examples/starts-second-center-a4.log.gz
+```
+
+### Check an untouched reader first
+
+Place the marked A4 flat and keep the screen and bezel clear for about
+four minutes. For a Lite use `a4lite` and distinct log names throughout.
+
+```sh
+python run.py a4 captures/starts-second-idle-a4.log --second-start idle
+```
+
+Require 30 clean resets of 96 reports each, then a full 1,025-report
+window with recovery closing at scan 1,041. The subsequent two-minute
+watch must show a steady scan counter and no GPIO9 edges.
+
+### Follow the action prompts
+
+```sh
+python run.py a4 captures/first-taps-second-touch-a4.log --first-taps second-touch
+python run.py a4 captures/starts-second-home-a4.log --second-start home
+python run.py a4 captures/starts-second-center-a4.log --second-start center
+```
+
+1. Tap the visible screen once per prompt. Start with a gentle center tap,
+   then tap near the left, right and bottom edges. Repeat after the second
+   reset. Require eight clean single contacts with releases, no Home events
+   and no cancellations. See [experiment 57](#57-compare-first-and-edge-taps)
+   for target regions.
+2. Hold Home when prompted, **before reset**. Lift on cue, hold Home
+   again, add a finger at screen center, lift Home first, then lift center.
+   On the Lite, use the unmarked center of the bottom bezel.
+3. Repeat with a finger at screen center through reset. After lifting,
+   hold center again, add a second finger to the right, lift center first,
+   then release the right finger.
+
+For both held starts require a clear startup, a lift correction in the
+right region, a continuous overlap and the remaining contact keeping its
+ID. Replay checks every reported touch and release interrupt, plus the
+[program signature](../../REVERSE_ENGINEERING.md#multi-touch-reset-trials).

@@ -1965,3 +1965,34 @@ it to three scans put two lows in one bank and produced false presses
 after the drop ended. This stress case gives a failure mode, with no
 evidence for its frequency on hardware. Keep the release baseline while
 testing real gestures and recovery after a held start.
+
+## 62. Does second-lowest calibration survive real starts?
+
+Yes on the marked A4 over USB. The [live experiment](docs/experiments/startup.md#62-test-second-lowest-calibration-with-real-touches)
+used the same estimator as experiment 61 with no injected signal.
+Reset to first report took **922.32 ms median, 922.71 ms p95** over
+[30 clear starts](examples/starts-second-idle-a4.log.gz), including
+272.38 ms median upload. The earlier eight-sample mean took 922.68 ms
+median on this A4.
+
+All 3,905 idle reports were clear. The largest screen peak was 41 counts
+against the threshold of 180. The lift search closed at scan 1,041.
+GPIO9 stayed quiet for the next 120.22 seconds and the heartbeat
+advanced through scan 7,595.
+
+[Two rounds](examples/first-taps-second-touch-a4.log.gz) of center,
+left, right and bottom taps gave eight continuous contacts with eight
+releases, no Home events and no cancellations. The gentle center taps
+arrived 3.67 and 3.23 seconds after readiness. Neither tested the
+calibration boundary.
+
+| Held through reset | Correction after lift | Channels | Continuous overlap |
+|---|---:|---|---:|
+| [Home](examples/starts-second-home-a4.log.gz) | Scan 226 | 140 | 266 scans |
+| [Screen center](examples/starts-second-center-a4.log.gz) | Scan 222 | 62, 67 | 261 scans |
+
+Both starts stayed clear until the requested retouch. Lifting the first
+finger left the other contact active with the same ID until release.
+These were single trials per region on one A4. The Lite, rapid retaps
+after lift and extended idle stability still need checking. The release
+continues to average 32 samples per bank.

@@ -17,7 +17,7 @@ def rows(mode):
 
 class FirstTapTests(unittest.TestCase):
     def test_capture_and_replay(self):
-        for mode, commands in (("idle", [18, 2]), ("touch", [18, 2, 2, 18])):
+        for mode, commands in (("idle", [18, 2]), ("touch", [18, 2, 2, 18]), ("second-touch", [15, 15])):
             data = rows(mode)
             result = first_taps.verify(data)
             port = Mock()
@@ -33,8 +33,15 @@ class FirstTapTests(unittest.TestCase):
                 self.assertEqual(actions, [])
                 self.assertEqual(result.count("1025 clear scans"), 2)
             else:
-                self.assertEqual(actions, [f"Action: {cue}" for cue in first_taps.CUES.values()] * 4)
-                self.assertEqual(result.count("4/4 clean taps"), 4)
+                self.assertEqual(actions, [f"Action: {cue}" for cue in first_taps.CUES.values()] * len(commands))
+                self.assertEqual(result.count("4/4 clean taps"), len(commands))
+
+    def test_second_rejects_mean_recordings(self):
+        # Extract the two eight-sample trials with the same report numbers.
+        size = starts.FULL + 2
+        data = ["second-touch", *rows("touch")[1 + size:1 + 3 * size], "DONE"]
+        with self.assertRaisesRegex(ValueError, "trial end"):
+            first_taps.verify(data)
 
     def test_invalid_capture(self):
         data = rows("idle")

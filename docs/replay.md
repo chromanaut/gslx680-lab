@@ -42,6 +42,15 @@ Use `python3 -m lab.boundary_model --overlap` to [vary how long the first touch 
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
 
+### Second-lowest calibration on the marked A4
+
+```sh
+python3 -m lab.starts examples/starts-second-idle-a4.log.gz
+python3 -m lab.first_taps examples/first-taps-second-touch-a4.log.gz
+python3 -m lab.starts examples/starts-second-home-a4.log.gz
+python3 -m lab.starts examples/starts-second-center-a4.log.gz
+```
+
 ### Report timing, interrupts and wake
 
 ```sh

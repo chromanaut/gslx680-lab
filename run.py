@@ -105,10 +105,11 @@ def start_trial(port, log, commands, count, cues, *, held=False):
     return int(line.split()[1])
 
 
-def capture_starts(port, log, mode, seconds, *, short=False):
+def capture_starts(port, log, mode, seconds, *, variant=""):
     idle = mode == "idle"
-    commands = starts.SHORT_COMMANDS if short else starts.COMMANDS
-    print("short-" + mode if short else mode, seconds if idle else 0, file=log, flush=True)
+    commands = {"": starts.COMMANDS, "short": starts.SHORT_COMMANDS, "second": starts.SECOND_COMMANDS}[variant]
+    short = bool(variant)
+    print(f"{variant}-{mode}" if variant else mode, seconds if idle else 0, file=log, flush=True)
     if idle:
         print("Keep the panel and bezel clear.", flush=True)
     else:
@@ -132,9 +133,11 @@ def capture_starts(port, log, mode, seconds, *, short=False):
 def capture_first_taps(port, log, mode):
     print("Keep the screen and bezel clear until cued.", flush=True)
     print(mode, file=log, flush=True)
-    cues = first_taps.CUES if mode == "touch" else {}
+    cues = {} if mode == "idle" else first_taps.CUES
     for n in first_taps.SAMPLES_PER_BANK[mode]:
         commands = starts.SHORT_COMMANDS if n == 8 else starts.COMMANDS
+        if mode == "second-touch":
+            commands = starts.SECOND_COMMANDS
         start_trial(port, log, commands, starts.FULL, cues)
     print("DONE", file=log, flush=True)
 
@@ -809,10 +812,12 @@ def run():
                       help="check the combined program after controller resets")
     mode.add_argument("--short-start", choices=("idle", "home", "center"),
                       help="repeat the startup checks with eight samples per bank")
+    mode.add_argument("--second-start", choices=("idle", "home", "center"),
+                      help="check resets using the second-lowest of eight readings per bank")
     mode.add_argument("--boundary", choices=boundary.MODES,
                       help="add timed taps to an untouched electrode across calibration")
     mode.add_argument("--first-taps", choices=tuple(first_taps.SAMPLES_PER_BANK),
-                      help="compare first and edge taps after clear starts at both baseline lengths")
+                      help="test first and edge taps after clear starts")
     mode.add_argument("--delivery", choices=delivery.COMMANDS, help="read multi-touch reports on GPIO9")
     mode.add_argument("--gestures", choices=gestures.COUNTS, help="record consecutive live multi-touch scans")
     mode.add_argument("--combined", choices=("idle", "replay"), help="time consecutive complete scans and IRQs")
@@ -853,10 +858,10 @@ def run():
     durations = (args.touch, args.coordinates, args.peaks, args.dual, args.dual_replay, args.compact, *drift_seconds)
     streaming = (args.boundary or args.first_taps or args.delivery or args.gestures or args.combined or args.multi
                  or args.ids or args.rollover or args.wake is not None or any(n is not None for n in durations))
-    startup = args.short_start or args.multi_start
+    startup = args.second_start or args.short_start or args.multi_start
     timed = startup == "idle" or args.irq is not None or args.reader is not None
     if args.seconds is not None and not timed and (diagnostic or args.handoff or streaming or startup):
-        parser.error("--seconds only applies to OEM scans, --irq, --reader and --multi-start idle or --short-start idle")
+        parser.error("--seconds only applies to OEM scans, --irq, --reader and idle startup checks")
     if args.seconds is None:
         args.seconds = 120 if startup else 90
     streaming = streaming or startup or args.irq is not None or args.reader is not None
@@ -884,7 +889,8 @@ def run():
                     capture_held(port, log, args.held_start)
             elif startup:
                 with args.log.open("x") as log:
-                    capture_starts(port, log, startup, args.seconds, short=bool(args.short_start))
+                    variant = "second" if args.second_start else "short" if args.short_start else ""
+                    capture_starts(port, log, startup, args.seconds, variant=variant)
                 print(starts.replay(args.log))
             elif args.boundary:
                 with args.log.open("x") as log:
