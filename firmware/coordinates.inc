@@ -1,9 +1,5 @@
 ! %l1 counts accepted index changes after warm-up. Average 2^BASELINE_SHIFT per
 ! buffer in two arrays of word sums, A at 4e80, B at 5100.
-.ifndef BASELINE_SHIFT
-.set BASELINE_SHIFT, 5
-.endif
-.set BASELINE_SCANS, (2 << BASELINE_SHIFT)
 .ifdef RECOVERY
     sethi %hi(0x3000), %l2
     cmp %l1, 1

@@ -34,10 +34,10 @@ class Frame:
         return bool(self.contacts or self.home or self.cancel)
 
 
-def decode_frames(lines, quiet):
+def decode_frames(lines, quiet, *, first_scan=65):
     frames = []
     previous = {}
-    for scan, line in enumerate(lines, 65):
+    for scan, line in enumerate(lines, first_scan):
         last = frames[-1] if frames else None
         row = decode_row(line, scan, last.end if last else 0, last and last.active)
         end, width, report, original, status, peaks, _, first, second = row
@@ -56,7 +56,7 @@ def decode_frames(lines, quiet):
         home = bool(original >> 31)
         if report != (sorted(previous.items()), home, ids is None):
             raise ValueError(f"live report mismatch at scan {scan}")
-        if scan < 65 + quiet and original:
+        if scan < first_scan + quiet and original:
             raise ValueError(f"unexpected activity at scan {scan}")
         frames.append(Frame(scan, end, width, previous, home, ids is None, ids[0] if ids else None,
                             status >> 16, status & 65535))

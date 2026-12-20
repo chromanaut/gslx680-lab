@@ -1562,9 +1562,52 @@ passed without an interrupt. The watch samples the counter every two
 seconds. It does not measure the peak signal between samples or establish
 overnight stability.
 
+### Shorter calibration
+
+The [eight-sample program](firmware/combined8.s) averaged eight samples
+from each alternating bank. Its first report arrived on scan 17. The
+[short-start trials](docs/experiments/multi-touch.md#compare-a-shorter-calibration)
+used the same reset and 100 kHz upload procedure as the controls above.
+The release still uses 32 samples per bank.
+
+| Reader | Clean resets | Median upload | Reset to ready, median / p95 | Highest screen peak |
+|---|---:|---:|---:|---:|
+| [A4](examples/starts-short-idle-a4.log.gz) | 30/30 | 272.38 ms | 922.68 / 922.80 ms | 30 |
+| [Lite](examples/starts-short-idle-a4lite.log.gz) | 30/30 | 272.37 ms | 924.72 / 925.32 ms | 34 |
+
+Median time to the first usable report fell by 881 ms on the A4 and
+889 ms on the Lite. About 315 ms went to reset and preparation, 272 ms
+to upload and 335–338 ms to the controller starting and the first read.
+These measurements cover touch initialization. They exclude reader boot,
+page rendering and the delay from a physical tap to an action.
+
+Both readers returned 3,905 clear reports without corrections or GPIO9
+pulses. Recovery closed at scan 1,041. All 60 subsequent heartbeat
+checks per reader passed over two minutes. The peaks were higher than
+in the 32-sample runs and remained below 180. A longer idle run is still
+needed to assess drift with this baseline.
+
+Both readers ignored the finger held through startup. After lift they
+corrected the baseline, accepted a new press and tracked the second
+contact through release of the first. All four trials ended clear.
+
+| Reader and held spot | Correction scan | Corrected channels | Both down, scans | Second alone, scans |
+|---|---:|---|---:|---:|
+| [A4 Home](examples/starts-short-home-a4.log.gz) | 237 | 140 | 274 | 271 |
+| [Lite Home](examples/starts-short-home-a4lite.log.gz) | 227 | 140 | 293 | 273 |
+| [A4 center](examples/starts-short-center-a4.log.gz) | 227 | 62, 67, 72, 77 | 294 | 248 |
+| [Lite center](examples/starts-short-center-a4lite.log.gz) | 258 | 62, 72, 76, 77, 82 | 242 | 272 |
+
+Three earlier A4 Home attempts are excluded. The first had no contacts
+and no lift correction. The bridge now checks the commit scan before
+reading the correction list. The second ended with the screen finger
+still down. We extended Home from 864 to 1,512 reports. In the third,
+Home registered after startup. For the repeat we cued the hold before
+loading the RAM probe.
+
 ### What if a finger was already down?
 
-Both readers recovered Home and screen center after the startup finger
+With the original 32 samples per bank, both readers recovered Home and screen center after the startup finger
 lifted. Neither reported the initial hold. Each accepted the same contact
 again, kept it through a second contact and preserved the second one when
 the first lifted. Every completed sequence ended with a clear report.

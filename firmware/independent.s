@@ -1,5 +1,11 @@
 ! Independent page-zero probe. No OEM image, stack, interrupts or ASI stores.
 ! Use the scan dimensions and slots from setup.s. Either log five reads or stream.
+.ifdef COORDINATES
+.ifndef BASELINE_SHIFT
+.set BASELINE_SHIFT, 5
+.endif
+.set BASELINE_SCANS, (2 << BASELINE_SHIFT)
+.endif
 .text
     nop
     nop
@@ -88,7 +94,7 @@ poll:
 sampled:
 .ifdef LIVE_PEAKS
     ! Complete the previous slot before selecting the next one.
-    cmp %l1, 64
+    cmp %l1, BASELINE_SCANS
     bg,a peak_timed
     st %l2, [%g6 + 300]
 peak_timed:

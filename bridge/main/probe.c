@@ -879,10 +879,13 @@ static void send_combined_row(const combined_row_t* r) {
   send_line(line);
 }
 
+#define SHORT_SIGNATURE 0x47534c4a
+
 // Fixed timing runs buffer the entire run. Live gestures use two alternating
 // slots and send the completed one while the controller waits for the next scan.
 // On scan N+1 the previous slot includes the wait after the entire IRQ pulse.
 static bool combined_capture(combined_row_t* rows, uint32_t signature, unsigned count, bool stream) {
+  unsigned baseline = signature == SHORT_SIGNATURE ? 16 : 64;
   int64_t deadline = esp_timer_get_time() + 3500000;
   uint32_t marker;
   do {
@@ -898,13 +901,13 @@ static bool combined_capture(combined_row_t* rows, uint32_t signature, unsigned 
     uint32_t words[6];
     do {
       if (esp_timer_get_time() >= deadline) {
-        snprintf(error, sizeof error, "ERROR timeout waiting for scan %u", 65 + i);
+        snprintf(error, sizeof error, "ERROR timeout waiting for scan %u", baseline + i + 1);
         return false;
       }
       if (!read_reg(0x80, words, sizeof words)) return false;
-    } while (!multi_ready(words) || words[4] == 64 + i);
-    if (words[4] != 65 + i) {
-      snprintf(error, sizeof error, "ERROR expected scan %u, read %lu", 65 + i, words[4]);
+    } while (!multi_ready(words) || words[4] == baseline + i);
+    if (words[4] != baseline + i + 1) {
+      snprintf(error, sizeof error, "ERROR expected scan %u, read %lu", baseline + i + 1, words[4]);
       return false;
     }
     if (i < count) {
@@ -925,27 +928,29 @@ static bool combined_capture(combined_row_t* rows, uint32_t signature, unsigned 
     }
     if (i) {
       combined_row_t* r = &rows[stream ? (i - 1) % 2 : i - 1];
-      unsigned base = 0x5400 + 320 * ((64 + i) & 7);
+      unsigned base = 0x5400 + 320 * ((baseline + i) & 7);
       if (!memory(base + 296, (uint8_t*)r->peaks, sizeof r->peaks) ||
-          !memory(base, (uint8_t*)r->slot, sizeof r->slot) || r->slot[0] != 64 + i) return false;
+          !memory(base, (uint8_t*)r->slot, sizeof r->slot) || r->slot[0] != baseline + i) return false;
       if (stream) send_combined_row(r);
     }
   }
   return read_reg(0xb0, &marker, 4) && marker == signature;
 }
 
+enum { EIGHT_LONG = 0x01, EIGHT_FULL, EIGHT_SHORT };
 enum { START_CENTER = 0x11, START_FULL, START_SHORT, START_HELD, START_WATCH };
 
 // Every trial starts with a GPIO3 reset. Ignore reset transitions on GPIO9
 // and arm again during the new baseline, before the first usable report.
-static bool multi_start(char cmd) {
+static bool multi_start(char cmd, bool eight) {
+  _Static_assert(sizeof combined8 == sizeof combined, "startup images must have equal page counts");
   if (edges && gpio_intr_disable(9) != ESP_OK) return false;
   int64_t reset = esp_timer_get_time();
   if (!prepare()) return false;
   int64_t prepared = esp_timer_get_time();
-  if (!upload(combined, sizeof combined)) return false;
+  if (!upload(eight ? combined8 : combined, sizeof combined)) return false;
   int64_t uploaded = esp_timer_get_time();
-  if (!set(0xe0, 0, 800)) return false;
+  if (!set(0xe0, 0, eight ? 150 : 800)) return false;
   if (edges) {
     xQueueReset(edges);
     overflow = false;
@@ -958,12 +963,21 @@ static bool multi_start(char cmd) {
   combined_row_t pair[2];
   unsigned count = cmd == START_FULL ? 1025 : cmd == START_SHORT ? 96 :
                    cmd == START_CENTER ? 1512 : 864;
-  if (!combined_capture(pair, 0x47534c47, count, true)) return false;
+  if (!combined_capture(pair, eight ? SHORT_SIGNATURE : 0x47534c47, count, true)) return false;
   if (cmd == START_HELD || cmd == START_CENTER) {
+    // The correction buffer is only initialized on a committed lift.
+    uint32_t commit = pair[(count - 1) % 2].slot[2] >> 16;
+    if (!commit || commit == 0xffff) {
+      strcpy(error, "ERROR no lift correction during held start");
+      return false;
+    }
     uint32_t changes[14];
     if (!memory(0x3400, (uint8_t*)changes, sizeof changes)) return false;
     // Only committed entries are meaningful. Replay checks the commit scan.
-    if (changes[0] > 12 || changes[1] > 13) return false;
+    if (!changes[0] || changes[0] > 12 || changes[0] > changes[1] || changes[1] > 13) {
+      strcpy(error, "ERROR invalid lift counts");
+      return false;
+    }
     unsigned n = changes[1] == 13 ? changes[0] : changes[1];
     int pos = snprintf(line, sizeof line, "+ %lu %lu", changes[0], changes[1]);
     for (unsigned i = 0; i < n; ++i)
@@ -1042,15 +1056,21 @@ void app_main(void) {
         ok = held_signature(tag) && held_frame(row, tag);
         if (ok) ++row;
         break;
+      case EIGHT_LONG:
+      case EIGHT_FULL:
+      case EIGHT_SHORT:
       case START_CENTER:
       case START_FULL:
       case START_SHORT:
-      case START_HELD:
+      case START_HELD: {
         tag = 0;
         scanning = false;
-        ok = multi_start(cmd);
-        if (ok) tag = cmd;
+        bool eight = cmd <= EIGHT_SHORT;
+        char trial_mode = eight ? cmd - EIGHT_LONG + START_CENTER : cmd;
+        ok = multi_start(trial_mode, eight);
+        if (ok) tag = trial_mode;
         break;
+      }
       case START_WATCH:
         ok = tag == START_FULL && multi_watch();
         break;

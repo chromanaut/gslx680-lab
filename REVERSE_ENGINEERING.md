@@ -874,6 +874,15 @@ half and the strongest screen reading in the low half. Held trials also
 return the [correction groups](lab/held.py) from `0x3400` on a `+` line.
 Each trial ends with `END`.
 
+The `--short-start` variant uses command `01` for both 1,512-scan held
+trials, `02` for the full window and `03` for 96 reports. It loads
+[combined8.s](firmware/combined8.s) with B0 `47534C4A`.
+GPIO9 is armed 150 ms after starting the program, during the shorter
+baseline. A `short-` prefix on the log mode selects the first scan (17)
+and the matching heartbeat signature. The five-scan lift detector can
+first commit at scan 21. The last eligible scan is 1,040 and a pending
+search closes at 1,041. All other report and IRQ checks are unchanged.
+
 After the full window, command `15` waits two seconds for any GPIO9 edge.
 The bridge fails on activity or queue overflow. Otherwise it confirms B0
 and B4 with consecutive matching reads and replies `H` with ESP32 time,
