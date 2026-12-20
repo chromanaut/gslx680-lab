@@ -1,0 +1,77 @@
+from collections import Counter
+from contextlib import redirect_stdout
+import gzip
+from io import StringIO
+import unittest
+from unittest.mock import Mock
+
+import run
+from lab import boundary, gestures
+from lab.paths import EXAMPLES
+
+
+def recording(mode):
+    with gzip.open(EXAMPLES / f"boundary-{mode}-a4.log.gz", "rt", encoding="ascii") as log:
+        return log.read().splitlines()
+
+
+class BoundaryTests(unittest.TestCase):
+    def test_schedule(self):
+        controls = boundary.schedule("idle")
+        self.assertEqual([t.command for t in controls], ["\x07a", "\x07b"])
+        tests = boundary.schedule("touch")
+        self.assertEqual(len(tests), 72)
+        self.assertEqual(Counter(t.command for t in tests),
+                         {f"\x07{chr(c)}": 3 for c in range(ord("c"), ord("z") + 1)})
+        self.assertEqual(tests[0].marker, "B 47534c4c 1")
+        self.assertEqual(tests[1].marker, "B 47534c4d 1")
+        self.assertEqual(boundary.Trial(8, 220, 1).command, "\x07z")
+        with self.assertRaises(ValueError):
+            boundary.schedule("unknown")
+
+    def test_capture(self):
+        for mode in ("idle", "touch"):
+            rows = recording(mode)
+            port, log = Mock(), StringIO()
+            port.readline.side_effect = [(row + "\n").encode() for row in rows[1:-1]]
+            with redirect_stdout(StringIO()):
+                run.capture_boundary(port, log, mode)
+            self.assertEqual(log.getvalue().splitlines(), rows)
+            self.assertEqual([c.args[0] for c in port.write.call_args_list],
+                             [t.command.encode() for t in boundary.schedule(mode)])
+        self.assertEqual(list(boundary.verify(recording("idle")).values()), [[(0, 0)], [(0, 0)]])
+
+    def test_recorded_contacts(self):
+        results = boundary.verify(recording("touch"))
+        self.assertEqual(len(results), 24)
+        for t, pairs in results.items():
+            if t.samples == 8 and t.strength == 220 and t.offset < 0:
+                first, again = zip(*pairs)
+                self.assertEqual(first, ({-4: 0, -1: 2}.get(t.offset, 1),) * 3)
+                splits = {-4: 2, -3: 3, -2: 2, -1: 1}[t.offset]
+                self.assertEqual((again.count(1), again.count(2)), (3 - splits, splits))
+            else:
+                self.assertEqual(pairs, [(int(t.offset > -4), 1)] * 3)
+
+    def test_split_has_two_release_pulses(self):
+        rows = recording("touch")
+        start = 2 + 14 * (boundary.REPORTS + 3)  # trial 15, +220 starting three scans early
+        frames = gestures.decode_frames(rows[start:start + boundary.REPORTS], 0, first_scan=17)
+        repeat = frames[16:20]
+        self.assertEqual([f.peak for f in repeat], [213, 149, 208, 150])
+        self.assertEqual([f.active for f in repeat], [True, False, True, False])
+        self.assertTrue(all(f.width for f in repeat))
+        for i in (17, 19):
+            bad = rows.copy()
+            fields = bad[start + i].split()
+            fields[2:4] = ["0", "0"]
+            bad[start + i] = " ".join(fields)
+            with self.assertRaisesRegex(ValueError, "pulse"):
+                boundary.verify(bad)
+
+    def test_bad_control(self):
+        rows = recording("idle")
+        for bad in (rows[:-1], rows + ["DONE"], rows[:2] + rows[3:],
+                    [row.replace("47534c4d", "47534c4c") for row in rows]):
+            with self.assertRaises(ValueError):
+                boundary.verify(bad)

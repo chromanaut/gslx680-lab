@@ -1812,3 +1812,42 @@ finger's shape, analog startup, neighboring electrodes or reader gestures.
 The counts cannot estimate a reader's double-tap rate. Keep the release
 baseline while checking the effect on the controller, including the first
 release interrupt and a later tap at the same spot.
+
+## 59. Can a single pulse produce two presses?
+
+**Yes. Keep the 32-sample release baseline.** On the marked A4, the
+eight-sample diagnostic split 8 of 12 weak return pulses after an earlier
+pulse overlapped calibration. The 32-sample diagnostic split 0 of 12.
+Both kept all return pulses intact when the first pulse started at or
+after readiness. All 400-count repeats produced a single contact.
+
+The [sweep](examples/boundary-touch-a4.log.gz) used 72 resets with the
+panel untouched. The controller added two four-scan pulses of equal
+strength to live channel 67. Onset is relative to the first usable report.
+Each entry counts split pulses out of three trials at 220 counts.
+
+| Onset | First, 8 samples | Repeat, 8 samples | Repeat, 32 samples |
+|---:|---:|---:|---:|
+| −4 | Entirely in calibration | 2/3 | 0/3 |
+| −3 | 0/3 | 3/3 | 0/3 |
+| −2 | 0/3 | 2/3 | 0/3 |
+| −1 | 3/3 | 1/3 | 0/3 |
+| 0 | 0/3 | 0/3 | 0/3 |
+| +1 | 0/3 | 0/3 | 0/3 |
+
+In trial 15, scans 33–36 peaked at 213, 149, 208 and 150. The 24-byte
+reports alternated between finger 1 at (352, 480) and no contact.
+GPIO9 pulsed on all four scans, including both releases. The 72 trials
+produced 143 release pulses for 132 pulses that extended into reporting.
+Both [quiet controls](examples/boundary-idle-a4.log.gz) stayed clear.
+
+The [noiseless SPARC simulation](docs/experiments/startup.md#optional-noiseless-check)
+matched the model in all 26 cases. It reproduced the split at −3.
+At −4 the model predicted a missed repeat with eight samples. On the A4
+the repeat registered in all three trials, twice as a split. Live readings
+can cross the threshold in either direction.
+
+The [test](docs/experiments/startup.md#59-test-calibration-overlap-on-the-controller)
+establishes that the controller can publish an extra press and release.
+It samples one electrode on one unit. It does not measure how often a real
+finger produces that signal or how the reader interprets it.

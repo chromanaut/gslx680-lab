@@ -67,6 +67,9 @@ channel:
     sll %l6, 1, %o3
     xor %o3, 2, %o3              ! low half of each word is the even channel
     lduh [%o0 + %o3], %o4
+.ifdef BOUNDARY
+    boundary_sample
+.endif
     cmp %l1, 2
     ble accumulate
     mov 0, %o5

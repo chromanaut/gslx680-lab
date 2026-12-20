@@ -8,7 +8,7 @@ import sys
 import time
 
 from lab import (
-    boot, budget, combined, delivery, drift, dual, first_taps, gestures, held,
+    boot, boundary, budget, combined, delivery, drift, dual, first_taps, gestures, held,
     ids, irq, multi, reader, rollover, starts, wake,
 )
 from lab.compact import parse_poll, summarize
@@ -136,6 +136,18 @@ def capture_first_taps(port, log, mode):
     for n in first_taps.SAMPLES_PER_BANK[mode]:
         commands = starts.SHORT_COMMANDS if n == 8 else starts.COMMANDS
         start_trial(port, log, commands, starts.FULL, cues)
+    print("DONE", file=log, flush=True)
+
+
+def capture_boundary(port, log, mode):
+    print("Keep the screen and bezel clear throughout.", flush=True)
+    print(mode, file=log, flush=True)
+    trials = boundary.schedule(mode)
+    for i, trial in enumerate(trials, 1):
+        print(f"Reset {i}/{len(trials)}", flush=True)
+        record_start(log, command(port, trial.command), "T")
+        for tag in ["C"] * boundary.REPORTS + ["B", "END"]:
+            record_start(log, port.readline().decode("ascii").strip(), tag)
     print("DONE", file=log, flush=True)
 
 
@@ -797,6 +809,8 @@ def run():
                       help="check the combined program after controller resets")
     mode.add_argument("--short-start", choices=("idle", "home", "center"),
                       help="repeat the startup checks with eight samples per bank")
+    mode.add_argument("--boundary", choices=("idle", "touch"),
+                      help="add timed taps to an untouched electrode across calibration")
     mode.add_argument("--first-taps", choices=tuple(first_taps.SAMPLES_PER_BANK),
                       help="compare first and edge taps after clear starts at both baseline lengths")
     mode.add_argument("--delivery", choices=delivery.COMMANDS, help="read multi-touch reports on GPIO9")
@@ -837,7 +851,7 @@ def run():
                   or args.eviction or args.independent)
     drift_seconds = (args.drift, args.bezel, args.short_bezel)
     durations = (args.touch, args.coordinates, args.peaks, args.dual, args.dual_replay, args.compact, *drift_seconds)
-    streaming = (args.first_taps or args.delivery or args.gestures or args.combined or args.multi
+    streaming = (args.boundary or args.first_taps or args.delivery or args.gestures or args.combined or args.multi
                  or args.ids or args.rollover or args.wake is not None or any(n is not None for n in durations))
     startup = args.short_start or args.multi_start
     timed = startup == "idle" or args.irq is not None or args.reader is not None
@@ -872,6 +886,10 @@ def run():
                 with args.log.open("x") as log:
                     capture_starts(port, log, startup, args.seconds, short=bool(args.short_start))
                 print(starts.replay(args.log))
+            elif args.boundary:
+                with args.log.open("x") as log:
+                    capture_boundary(port, log, args.boundary)
+                print(boundary.replay(args.log))
             elif args.first_taps:
                 with args.log.open("x") as log:
                     capture_first_taps(port, log, args.first_taps)

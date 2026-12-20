@@ -1,0 +1,98 @@
+"""Optional QEMU check of calibration, publication and the GPIO decision on quiet inputs."""
+
+import json
+from pathlib import Path
+import struct
+import subprocess
+from tempfile import TemporaryDirectory
+import time
+
+from lab import boundary, boundary_model as model
+from lab.coordinates import THRESHOLD
+from lab.paths import ROOT
+from lab.recovery import CLOSED
+
+
+def assemble(out):
+    # Only the temporary copies see simulated registers, a moving index and
+    # a latch for the transient GPIO assertion. Never package these images.
+    fw = ROOT / "firmware"
+    source = (fw / "independent.s").read_text().replace("0xff0", "0x010")
+    source = source.replace("wait_index:\n", 'wait_index:\n.include "boundary_sim.inc"\n')
+    (out / "independent.s").write_text(source + "\nsim_done:\n    ba sim_done\n    nop\n")
+    coords = (fw / "coordinates.inc").read_text()
+    pulse = "    mov 1, %o0\n    st %o0, [%i7 + 0x20]"
+    (out / "coordinates.inc").write_text(coords.replace(pulse, pulse + "\n    st %o0, [%i7 + 36]"))
+    for name in ("boundary", "boundary8"):
+        subprocess.run(["llvm-mc", "-triple=sparc", "-filetype=obj", "-I", fw,
+                        fw / f"{name}.s", "-o", "sim.o"], cwd=out, check=True)
+        subprocess.run(["llvm-objcopy", "-O", "binary", "-j", ".text", "sim.o", f"{name}.text"],
+                       cwd=out, check=True)
+
+
+def qmp(process, command, **kwargs):
+    print(json.dumps({"execute": command, "arguments": kwargs}), file=process.stdin, flush=True)
+    for line in process.stdout:
+        reply = json.loads(line)
+        if "return" in reply:
+            return
+        if "error" in reply:
+            raise RuntimeError(reply["error"])
+    raise RuntimeError("QEMU exited prematurely")
+
+
+def simulate(out, trial):
+    start = 2 * trial.samples + 1
+    inputs = [trial.strength if trial.offset <= i < trial.offset + 4 or model.REPEAT <= i < model.REPEAT + 4
+              else 0 for i in range(-4, model.REPORTS)]
+    code = (out / ("boundary8.text" if trial.samples == 8 else "boundary.text")).read_bytes()
+    if len(code) > 0xc00:
+        raise ValueError("code overlaps input table")
+    table = struct.pack(">28I", *inputs)
+    (out / "sim.bin").write_bytes(code.ljust(0xc00, b"\0") + table)
+    cmd = ["qemu-system-sparc", "-M", "none", "-cpu", "LEON3", "-m", "32M",
+           "-display", "none", "-nic", "none", "-qmp", "stdio",
+           "-device", "loader,file=sim.bin,addr=0,cpu-num=0,force-raw=on"]
+    with subprocess.Popen(cmd, cwd=out, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
+        try:
+            qmp(proc, "qmp_capabilities")
+            for _ in range(100):
+                time.sleep(.01)
+                qmp(proc, "pmemsave", val=0x100000 + start * 32, size=model.REPORTS * 32, filename="reports")
+                records = list(struct.iter_unpack(">8I", (out / "reports").read_bytes()))
+                if records[-1][4] == start + model.REPORTS - 1:
+                    break
+            else:
+                raise RuntimeError(f"simulation stalled on {trial}")
+            qmp(proc, "pmemsave", val=0xc00, size=len(table), filename="readback")
+            if (out / "readback").read_bytes() != bytes(b ^ 255 for b in table):
+                raise ValueError("simulation failed input readback")
+            return records
+        finally:
+            if proc.poll() is None:
+                qmp(proc, "quit")
+
+
+def verify(trial, records):
+    expected = model.residuals([(0,) * 21] * 96, trial.samples, trial.offset, trial.strength, trial.strength)
+    previous = closed = False
+    for scan, (words, value) in enumerate(zip(records, expected, strict=True), trial.samples * 2 + 1):
+        down = value >= THRESHOLD
+        closed = closed or down
+        header = (scan << 16) | 0x8000 | down
+        status = ((CLOSED if closed else 0) << 16) | max(0, value)
+        point = (1 << 28) | ((896 - 480) << 16) | 352 if down else 0
+        if words != (header, point, 0, 0, scan, header, status, int(previous or down)):
+            raise ValueError(f"{trial}, scan {scan}: simulated report, status or GPIO mismatch")
+        previous = down
+    return model.responses(expected)
+
+
+if __name__ == "__main__":
+    with TemporaryDirectory() as tmp:
+        out = Path(tmp)
+        assemble(out)
+        trials = dict.fromkeys(boundary.schedule("idle") + boundary.schedule("touch"))
+        for trial in trials:
+            print(trial, verify(trial, simulate(out, trial)))
+        print(f"{len(trials)} cases matched the model")

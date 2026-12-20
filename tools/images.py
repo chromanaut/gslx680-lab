@@ -9,6 +9,7 @@ import sys
 from lab.paths import ROOT
 
 INDEPENDENT_PAGES = {
+    "boundary": 22, "boundary8": 22,
     "combined": 22, "combined8": 22, "combined_replay": 22, "combined_missing": 22,
     "budget": 29, "live_peaks": 11, "rollover": 1, "dual": 12, "dual_replay": 12, "ids": 4, "multi": 6,
     "independent_idle": 3, "independent_basic": 3, "independent_mask": 3, "independent": 3,

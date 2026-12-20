@@ -313,3 +313,45 @@ No device or backup is needed.
    and maximum count out of 30 across these overlapping positions.
 
 [Results](../../FINDINGS.md#58-can-one-early-tap-affect-the-next)
+
+## 59. Test calibration overlap on the controller
+
+[Replay the marked A4 results](../../FINDINGS.md#59-can-a-single-pulse-produce-two-presses)
+without a device or firmware backup.
+
+```sh
+python3 -m lab.boundary examples/boundary-idle-a4.log.gz
+python3 -m lab.boundary examples/boundary-touch-a4.log.gz
+```
+
+Each triple counts trials with **zero / one / two** separate contacts.
+At onset −4 the entire first pulse falls in calibration, so expect zero
+first contacts. At every other onset expect one. Always expect one repeat.
+A split means that a release separated two active runs within one pulse.
+Replay checks every report and the GPIO9 pulses, including releases.
+
+### Run in RAM
+
+Use the [counter build](../reader.md#1-test-the-connection-with-the-sparc-counter).
+Place the reader flat and **leave the screen and bezel untouched throughout
+both commands**, including `touch`. The controller supplies the test signal.
+
+```sh
+python run.py a4 captures/boundary-idle.log --boundary idle
+python run.py a4 captures/boundary-touch.log --boundary touch
+```
+
+Require 24 clear reports per control. Then allow about three minutes for
+72 resets. Each setting gets three runs with alternating baseline order.
+The [probe](../../REVERSE_ENGINEERING.md#calibration-overlap) adds 400 or
+220 counts for four scans to the same electrode twice, keeping the live
+sensor noise. Only the equal-strength cases from experiment 58 run here.
+
+### Optional noiseless check
+
+With `llvm-mc`, `llvm-objcopy` and `qemu-system-sparc` on PATH, run
+`python3 -m tools.boundary_sim`. The simulator builds temporary SPARC
+images, advances the scan index over constant buffers and maps peripheral
+registers into RAM. It compares all 24 reports, recovery states, peaks and
+GPIO assertion decisions per case with the model. The simulation cannot
+measure physical interrupts, scan timing or analog noise.

@@ -97,6 +97,8 @@ python3 -m lab.held examples/short-retaps-a4.log.gz
 python3 -m lab.held examples/short-retaps-a4-repeat.log.gz
 python3 -m lab.first_taps examples/first-taps-idle-a4.log.gz
 python3 -m lab.first_taps examples/first-taps-touch-a4.log.gz
+python3 -m lab.boundary examples/boundary-idle-a4.log.gz
+python3 -m lab.boundary examples/boundary-touch-a4.log.gz
 ```
 
 ### Screen and bezel recovery
