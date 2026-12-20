@@ -116,16 +116,33 @@ class WindowTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.check_capture(path)
 
-    def check_capture(self, path):
+    def test_short_retaps(self):
+        messages = []
+        result = held.replay(EXAMPLES / "short-retaps-a4.log.gz", messages.append)
+        self.assertEqual(result, "short baseline retaps  4/6 quick, 1/4 long clean trials, 1 unresolved")
+        self.assertIn("Screen scans 127-131, 4 within reference, 1 outside", messages)
+        self.assertIn("Screen scans 804-808, 0 within reference, 5 outside", messages)
+        self.assertIn("Before retap, first point (299, 842) at scan 73, 29/48 reports on bottom row", messages)
+
+        repeat = EXAMPLES / "short-retaps-a4-repeat.log.gz"
+        self.check_capture(repeat, short=True)
+        messages = []
+        result = held.replay(repeat, messages.append)
+        self.assertEqual(result, "short baseline retaps  6/6 quick, 4/4 long clean trials, 0 unresolved")
+        self.assertEqual(sum("early reports 0, contacts 1, clean" in m for m in messages), 10)
+        self.assertEqual(sum(m.startswith("Corrections at ") for m in messages), 10)
+
+    def check_capture(self, path, *, short=False):
         lines = gzip.decompress(path.read_bytes()).decode("ascii").splitlines()
         log = StringIO()
         with (patch("run.command", side_effect=lines[1:-1]) as cmd, redirect_stdout(StringIO()) as out):
             capture_held(None, log, lines[0])
         self.assertEqual(log.getvalue().splitlines(), lines)
-        self.assertEqual([call.args[1] for call in cmd.call_args_list], [line[0] for line in lines[1:-1]])
+        expected = ["\x06" if short and line.startswith("8 ") else line[0] for line in lines[1:-1]]
+        self.assertEqual([call.args[1] for call in cmd.call_args_list], expected)
         self.assertEqual(out.getvalue().splitlines().count("Again"), 6)
-        self.assertEqual(out.getvalue().splitlines().count("Lift"), 3)
-        self.assertEqual(out.getvalue().splitlines().count("Tap the same spot once"), 3)
+        self.assertEqual(out.getvalue().splitlines().count("Lift"), 4 if short else 3)
+        self.assertEqual(out.getvalue().splitlines().count("Tap the same spot once"), 4 if short else 3)
 
     def test_no_distinct_retap(self):
         start = Mock()

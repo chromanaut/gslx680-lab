@@ -217,3 +217,35 @@ and progressive models exist only in Python.
 - Time a faster upload separately from steady-state reads. Measure
   reset to first usable report and the first actual tap after wake.
   Treat 300 ms for calibration and 750 ms to ready as targets.
+
+## 56. Test retaps after short calibration
+
+Replay the marked A4 recordings without a device.
+
+```sh
+python3 -m lab.held examples/short-idle-a4.log.gz
+python3 -m lab.held examples/short-retaps-a4.log.gz
+python3 -m lab.held examples/short-retaps-a4-repeat.log.gz
+```
+
+For a fresh run use the [counter build](../reader.md#1-test-the-connection-with-the-sparc-counter)
+without an OEM backup. Set the reader flat. Keep hands off the screen and bezel through the
+entire first command and until the first **Hold** prompt in the second.
+
+```sh
+python run.py a4 captures/short-idle.log --held-start short-idle
+python run.py a4 captures/short-retaps.log --held-start short-retaps
+```
+
+1. Check that the idle search closes at scan 1,041 and all 30 resets pass.
+2. On **Hold**, put one finger at the exact center of the visible display. The probe
+   waits for 16 consecutive contact scans before resetting the controller under the finger.
+3. For trials 1–6, **Again** means lift, immediately tap that same spot once and lift again.
+4. For trials 7–10, hold until **Lift**. Lift fully, wait for **Tap**, then tap once.
+   Keep the panel clear between trials.
+
+The two center rows must show the hold in both startup banks, a distinct lift and one
+return touch. A clean trial has a single uninterrupted screen response within that touch,
+no early or trailing points and no Home reports. Replay also shows points outside the
+reference interval, including any seen when the two rows miss the tap altogether.
+[Results and limitations](../../FINDINGS.md#56-do-retaps-survive-short-calibration)

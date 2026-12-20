@@ -19,16 +19,17 @@ MODES = {
     "idle": "(", "touch": "(",
     "recover-idle": "{", "recover-touch": "{", "recover-window": "{",
     "combined-idle": "P", "combined-touch": "P", "combined-edge": "P", "combined-center": "P",
+    "short-idle": "8", "short-retaps": "8",
     "five-idle": ".", "five-window": ".",
     "join-idle": "#", "join-window": "#",
     "six-idle": "|", "six-touch": "|", "six-window": "|",
 }
 LABELS = {
     "(": "", "{": "recovery ", "|": "six-scan recovery ",
-    "P": "combined recovery ",
+    "P": "combined recovery ", "8": "short baseline ",
     "#": "join recovery ", ".": "five-scan recovery ",
 }
-STABLE_SCANS = {"|": 6, "#": 6, ".": 5, "P": 5}
+STABLE_SCANS = {"|": 6, "#": 6, ".": 5, "P": 5, "8": 5}
 
 
 @dataclass(frozen=True)
@@ -69,7 +70,9 @@ def lift_groups(trace, *, separate=False):
 class Start:
     def __init__(self, reply, reference=None, *, tag="(", model=False):
         self.tag = tag
-        self.separate = tag == "P"
+        self.separate = tag in ("P", "8")
+        samples = 8 if tag == "8" else 32
+        self.scan = self.heartbeat = 2 * samples
         self.channels = tuple(range(60, 80)) + ((140,) if self.separate else ())
         count = len(self.channels)
         self.recover = tag != "("
@@ -77,8 +80,8 @@ class Start:
         self.rule = None
         self.groups = None
         if tag in STABLE_SCANS:
-            self.rule = Recovery(count, stable=STABLE_SCANS[tag], window=1024, join=tag in ("#", ".", "P"),
-                                 bezel=20 if self.separate else None)
+            self.rule = Recovery(count, stable=STABLE_SCANS[tag], window=1024, join=tag in ("#", ".") or self.separate,
+                                 bezel=20 if self.separate else None, baseline=self.scan)
         elif self.recover or model:
             self.rule = Recovery(20)
         if not reply.startswith(tag) or not re.fullmatch(rf" [0-3]( [0-9a-f]{{8}}){{{2 * count}}}", reply[1:]):
@@ -86,13 +89,12 @@ class Start:
         _, index, *words = reply.split()
         self.index = int(index)
         sums = [int(word, 16) for word in words]
-        if max(sums) > 32 * 65535:
+        if max(sums) > samples * 65535:
             raise ValueError("invalid baseline sum")
-        means = [(value + 16) >> 5 for value in sums]
+        means = [(value + samples // 2) // samples for value in sums]
         self.means = (means[:count], means[count:])
         self.offsets = [[a - b for a, b in zip(current, clean)]
                         for current, clean in zip(self.means, reference or self.means)]
-        self.scan = self.heartbeat = 64
         self.decision = None
 
     def frame(self, reply):
@@ -203,7 +205,7 @@ def score_tap(before, tap):
     early = sum(x.point is not None for x in before)
     contacts = [list(g) for active, g in groupby(tap, lambda x: x.point is not None) if active]
     clean = (not early and len(contacts) == 1
-             and all(x.down and x.point != "bezel" for x in contacts[0]))
+             and all(x.down and not x.home and x.point != "bezel" for x in contacts[0]))
     return clean, early, len(contacts)
 
 
@@ -332,6 +334,24 @@ def combined_trials(start, read, cue, *, center_only, compare):
     return f"combined recovery touch  {passed}/{len(trials)} clean trials"
 
 
+def describe_retap(before, tap, cue):
+    """Distinguish a missing tap from a point outside the two recorded rows' timing."""
+    early = [x for x in before if x.point is not None]
+    if early:
+        bottom = sum(isinstance(x.point, tuple) and x.point[1] >= BOTTOM_ROW for x in early)
+        cue(f"Before retap, first point {early[0].point} at scan {early[0].scan}, "
+            f"{bottom}/{len(early)} reports on bottom row")
+    points = [x for x in tap if isinstance(x.point, tuple)]
+    if points:
+        outside = [x for x in points if not x.down]
+        cue(f"Screen scans {points[0].scan}-{points[-1].scan}, "
+            f"{len(points) - len(outside)} within reference, {len(outside)} outside")
+        if outside:
+            x = outside[0]
+            cue(f"Outside reference at scan {x.scan}, point {x.point}, "
+                f"two rows {x.peak}, screen {x.screen_peak}")
+
+
 def window_trial(start, read, cue, long_hold):
     # Measure gaps on the scan clock. The user can react at any time after a cue.
     initial = [start.frame(read(")")) for _ in range(576 if long_hold else 24)]
@@ -343,18 +363,23 @@ def window_trial(start, read, cue, long_hold):
     lift = released[-clear_count].scan
     before = initial + released
     # A fast retap may leave no distinct lift in the sampled data.
+    waiting = []
     for _ in range(216):
         first = start.frame(read(")"))
         if first.down:
             break
-        before.append(first)
+        waiting.append(first)
     else:
+        if start.tag == "8":
+            describe_retap(before, waiting, cue)
         cue("Unresolved gesture, no distinct tap after lift")
         return None
 
+    before.extend(waiting)
     tap = [first] + wait_for(start, read, False, 24)
     contact = tap[:-24]  # Exclude the final clear scans when measuring the retap.
-    if (min(map(max, start.offsets)) < THRESHOLD or not all(x.down for x in before if x.scan < lift)
+    if (min(max(bank[:20]) for bank in start.offsets) < THRESHOLD
+            or not all(x.down for x in before if x.scan < lift)
             or not all(x.down for x in contact)):
         cue("Unresolved gesture, expected one hold and one tap")
         return None
@@ -366,6 +391,8 @@ def window_trial(start, read, cue, long_hold):
         f"correction {when}, reference peak {max(x.peak for x in contact)}, "
         f"controller peak {max(x.full for x in contact)}, "
         f"early reports {early}, contacts {contacts}, {'clean' if clean else 'failed'}")
+    if start.tag == "8":
+        describe_retap(before, tap, cue)
     if start.groups:
         initial, late, overflow = start.groups
         cue(f"Corrections at {state} {initial}, next scan {'over limit' if overflow else late}")
@@ -412,10 +439,11 @@ def window_trials(start, read, cue, compare):
     reference = start.means
     tag = start.tag
     trials = []
-    for trial in range(1, 10):
+    total = 10 if tag == "8" else 9
+    for trial in range(1, total + 1):
         long_hold = trial > 6
         kind = "long" if long_hold else "quick"
-        cue(f"{trial}/9 Hold the center ({kind})")
+        cue(f"{trial}/{total} Hold the center ({kind})")
         wait_for(start, read, True, 16)
         start = Start(read(tag), reference, tag=tag)
         trial_data = window_trial(start, read, cue, long_hold)
@@ -426,11 +454,12 @@ def window_trials(start, read, cue, compare):
                 cue(f"Trial {trial} two-row tap peak at recorded commit, without join {peaks[0]}, with join {peaks[1]}")
 
     def summary(results):
-        return (f"{results[:6].count(True)}/6 quick, {results[6:].count(True)}/3 long clean trials, "
+        return (f"{results[:6].count(True)}/6 quick, {results[6:].count(True)}/{total - 6} long clean trials, "
                 f"{results.count(None)} unresolved")
 
     measured = [score_tap(*t)[0] if t else None for t in trials]
-    lines = [f"{LABELS[tag]}window  " + summary(measured)]
+    name = "retaps" if tag == "8" else "window"
+    lines = [f"{LABELS[tag]}{name}  " + summary(measured)]
     if compare:
         for stable, window, join in ((8, 512, False), (6, 512, False), (8, 1024, False),
                                      (6, 1024, False), (5, 1024, False), (6, 1024, True), (5, 1024, True)):
@@ -456,14 +485,14 @@ def experiment(mode, read, cue, *, model=False, compare=False):
         if start.frame(read(")")).point is not None:
             raise ValueError("reference startup was not clear")
     if extended:
-        if start.decision != 1089 or start.rule.state != CLOSED:
+        if start.decision != start.rule.last_scan + 1 or start.rule.state != CLOSED:
             raise ValueError("unexpected recovery during idle search")
-        cue("Idle reference stayed clear through scan 1089")
+        cue(f"Idle reference stayed clear through scan {start.decision}")
     if mode == "edge":
         return placement_trial(start, read, cue, compare)
     if op == "P" and mode in ("touch", "center"):
         return combined_trials(start, read, cue, center_only=mode == "center", compare=compare)
-    if mode == "window":
+    if mode in ("window", "retaps"):
         return window_trials(start, read, cue, compare)
     results = []
     count = 30 if extended else 10

@@ -74,7 +74,8 @@ def check(port, op, expected):
 
 def capture_held(port, log, mode):
     def read(op):
-        reply = command(port, op)
+        # The printable log tag 8 is already a sweep command on the wire.
+        reply = command(port, "\x06" if op == "8" else op)
         print(reply, file=log, flush=True)
         return reply
 

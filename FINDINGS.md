@@ -1,4 +1,4 @@
-# A4 Lite and A4 measurements · 2026-12-17 to 2026-12-18
+# A4 Lite and A4 measurements · 2026-12-17 to 2026-12-20
 
 [Experiment index](docs/experiments/README.md) · [Reading the data](#reading-the-data) · [Controller reference](REVERSE_ENGINEERING.md)
 
@@ -1715,3 +1715,41 @@ projection at 719 / 721 ms. This is optimistic. It excludes any added
 overhead or retries. Earlier [raw memory reads](#reading-the-data) failed
 at 400 kHz. Measure uploads and report reads separately before relying on
 the faster bus. See the [replay and hardware criteria](docs/experiments/startup.md#55-replay-short-baselines).
+
+## 56. Do retaps survive short calibration?
+
+**All ten retaps passed on the marked A4 repeat.** The first run also
+produced a screen response to every return touch, but only five met the
+strict two-row timing check. Both runs used the same [16-scan program](firmware/combined8.s)
+and [scoring rule](docs/experiments/startup.md#56-test-retaps-after-short-calibration).
+
+The [untouched reference and 30 resets](examples/short-idle-a4.log.gz)
+gave 3,905 consecutive samples across 31 starts, no points, Home flags
+or corrections. The largest screen peak was 33 against a threshold of 180.
+
+| Marked A4 run | Quick, clean | Long, clean | Unresolved | Clear scans before quick retaps |
+|---|---:|---:|---:|---:|
+| [First](examples/short-retaps-a4.log.gz) | 4/6 | 1/4 | 1 | 5–8 |
+| [Repeat](examples/short-retaps-a4-repeat.log.gz) | 6/6 | 4/4 | 0 | 6–7 |
+
+The repeat corrected the held contact four or five scans after the
+first clear sample in all ten trials. The four delayed taps followed
+102–111 clear scans. Each retap produced one continuous screen response
+with no early points or Home flags.
+
+The first run shows two limits of the test.
+
+- The reference covers only channels 60–79. On trials 3, 6 and 8 the
+  full screen stayed above threshold for one more scan than these rows.
+  Trial 9 produced points at y = 563–571 on scans 804–808, entirely
+  outside the reference interval. It stays unresolved. Trial 1 had
+  an eight-scan gap but the return touch itself lasted 1,252 scans.
+- On trial 10 the first early point at (299, 842) closed recovery at
+  scan 73. Of 48 early points, 29 were on the bottom row. Incidental
+  edge contact was possible. The retap peaked at 252 against 673 in the
+  untouched reference and registered one scan later. The recording cannot
+  distinguish an extra finger from a false detection.
+
+This checks the point and Home flag before finger ID assignment.
+It does not measure reader actions. Repeat on the Lite before drawing
+a conclusion for both models.

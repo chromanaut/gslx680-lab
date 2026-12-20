@@ -197,8 +197,15 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
   return true;
 }
 
+#define SHORT_SIGNATURE 0x47534c4a
+#define HELD_EIGHT 0x06
+
+static bool held_bezel(char tag) { return tag == 'P' || tag == HELD_EIGHT; }
+static unsigned held_first(char tag) { return tag == HELD_EIGHT ? 17 : 65; }
+
 // All held-start images save the original differences for the middle two sensor rows.
 static uint32_t held_signature(char tag) {
+  if (tag == HELD_EIGHT) return SHORT_SIGNATURE;
   if (tag == 'P') return 0x47534c3f;
   if (tag == '.') return 0x47534c3d;
   if (tag == '#') return 0x47534c3c;
@@ -212,13 +219,14 @@ static bool held_start(char tag) {
   switch (tag) {
     case '(': if (!upload(irq_touch, sizeof irq_touch)) return false; break;
     case '{': if (!upload(recovery, sizeof recovery)) return false; break;
+    case HELD_EIGHT: if (!upload(combined8, sizeof combined8)) return false; break;
     case 'P': if (!upload(bezel5, sizeof bezel5)) return false; break;
     case '.': if (!upload(recovery5, sizeof recovery5)) return false; break;
     case '#': if (!upload(recovery_join, sizeof recovery_join)) return false; break;
     case '|': if (!upload(recovery6, sizeof recovery6)) return false; break;
     default: return false;
   }
-  if (!set(0xe0, 0, 1100)) return false;
+  if (!set(0xe0, 0, tag == HELD_EIGHT ? 200 : 1100)) return false;
   uint32_t state[3], sums[2][21];
   int64_t deadline = esp_timer_get_time() + 500000;
   do {
@@ -227,16 +235,16 @@ static bool held_start(char tag) {
       strcpy(error, "ERROR no first held report");
       return false;
     }
-  } while (state[0] != held_signature(tag) || state[1] != 65);
+  } while (state[0] != held_signature(tag) || state[1] != held_first(tag));
   for (unsigned bank = 0; bank < 2; ++bank) {
     unsigned base = 0x4e80 + 640 * bank;
     if (!memory(base + 4 * 60, (uint8_t*)sums[bank], 4 * 20)) return false;
-    if (tag == 'P' && !memory(base + 4 * 140, (uint8_t*)&sums[bank][20], 4)) return false;
+    if (held_bezel(tag) && !memory(base + 4 * 140, (uint8_t*)&sums[bank][20], 4)) return false;
   }
   char line[400];
-  int pos = snprintf(line, sizeof line, "%c %lu", tag, state[2]);
+  int pos = snprintf(line, sizeof line, "%c %lu", tag == HELD_EIGHT ? '8' : tag, state[2]);
   for (unsigned bank = 0; bank < 2; ++bank)
-    for (unsigned i = 0; i < (tag == 'P' ? 21 : 20); ++i)
+    for (unsigned i = 0; i < (held_bezel(tag) ? 21 : 20); ++i)
       pos += snprintf(line + pos, sizeof line - pos, " %08lx", sums[bank][i]);
   send_line(line);
   return true;
@@ -257,7 +265,7 @@ static bool held_frame(unsigned scan, char tag) {
   unsigned addr = 0x5400 + 320 * (scan & 7);
   if (!memory(addr, (uint8_t*)header, recover ? 12 : 8) ||
       !memory(addr + 12 + 2 * 60, (uint8_t*)values, sizeof values) ||
-      (tag == 'P' && !memory(addr + 12 + 2 * 140, (uint8_t*)&bezel_delta, 4)) ||
+      (held_bezel(tag) && !memory(addr + 12 + 2 * 140, (uint8_t*)&bezel_delta, 4)) ||
       !read_reg(0xb0, state, sizeof state)) return false;
   // Leave one scan of margin for the controller invalidating the next slot.
   if (header[0] != scan || state[0] != signature || state[1] < scan || state[1] >= scan + 7) {
@@ -268,12 +276,12 @@ static bool held_frame(unsigned scan, char tag) {
   int pos = snprintf(line, sizeof line, ") %u %lu %08lx", scan, state[1], header[1]);
   if (recover) pos += snprintf(line + pos, sizeof line - pos, " %08lx", header[2]);
   for (unsigned i = 0; i < 10; ++i) pos += snprintf(line + pos, sizeof line - pos, " %08lx", values[i]);
-  if (tag == 'P') pos += snprintf(line + pos, sizeof line - pos, " %08lx", bezel_delta);
+  if (held_bezel(tag)) pos += snprintf(line + pos, sizeof line - pos, " %08lx", bezel_delta);
   // After the follow-up scan the list is immutable until the next reset.
-  if ((tag == '#' || tag == '.' || tag == 'P') && (header[2] >> 16) + 1 == scan) {
+  if ((tag == '#' || tag == '.' || held_bezel(tag)) && (header[2] >> 16) + 1 == scan) {
     uint32_t changes[14];
     if (!memory(0x3400, (uint8_t*)changes, sizeof changes)) return false;
-    if (changes[0] < (tag == 'P' ? 1 : 2) || changes[0] > 12 || changes[0] > changes[1] || changes[1] > 13) {
+    if (changes[0] < (held_bezel(tag) ? 1 : 2) || changes[0] > 12 || changes[0] > changes[1] || changes[1] > 13) {
       strcpy(error, "ERROR invalid lift counts");
       return false;
     }
@@ -965,8 +973,6 @@ static void send_combined_row(const combined_row_t* r) {
   send_line(line);
 }
 
-#define SHORT_SIGNATURE 0x47534c4a
-
 // Fixed timing runs buffer the entire run. Live gestures use two alternating
 // slots and send the completed one while the controller waits for the next scan.
 // On scan N+1 the previous slot includes the wait after the entire IRQ pulse.
@@ -1134,6 +1140,7 @@ void app_main(void) {
       case '?':
         send_line("A4");
         continue;
+      case HELD_EIGHT:
       case 'P':
       case '.':
       case '#':
@@ -1142,7 +1149,7 @@ void app_main(void) {
       case '(':
         tag = 0;
         scanning = false;
-        row = 65;
+        row = held_first(cmd);
         ok = held_start(cmd);
         if (ok) tag = cmd;
         break;
