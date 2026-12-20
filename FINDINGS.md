@@ -1466,3 +1466,33 @@ appeared together on scan 81. Three peaks cancelled tracking on scan 84.
 The bridge polls for a complete report while measuring GPIO9 independently.
 The program uses raw centroids. Live finger motion, interrupt-driven reads
 and end-to-end gesture latency still need testing.
+
+## 51. Do finger IDs survive live gestures?
+
+**Yes, across all 3,076 two-finger scans in these four noncrossing holds.**
+The stronger signal changed sides 54 times. Neither ID switched sides. Each
+reader used the unchanged combined program from experiment 50 for one swipe,
+a pinch and spread, a second hold in reverse order, and a Home hold with a
+screen touch. Each recording contains 4,860 consecutive scans.
+
+| Reader | Paired scans, pinch / reverse | Stronger side changes | Closest pinch | Home with screen | GPIO9 pulses |
+|---|---:|---:|---:|---:|---:|
+| [A4](examples/gestures-touch-a4.log.gz) | 1,368 / 146 | 7 / 1 | 2.44 cells | 198 scans | 3,268 |
+| [Lite](examples/gestures-touch-a4lite.log.gz) | 1,408 / 154 | 45 / 1 | 2.41 cells | 221 scans | 3,384 |
+
+In both holds the first finger lifted first. ID 2 stayed on the right after
+the pinch and on the left in the reverse hold. On the A4 it remained alone
+for 236 and 182 scans, respectively. On the Lite it remained for 250 and 179.
+Home stayed active for 804 consecutive scans on the A4 and 846 on the Lite,
+including the whole screen contact. Neither run produced a cancellation.
+
+The [A4 idle control](examples/gestures-idle-a4.log.gz) and
+[Lite idle control](examples/gestures-idle-a4lite.log.gz) each returned
+810 clear scans and no pulses. The bridge observed a pulse for every active
+scan and the first clear scan after each of the four gestures on each reader.
+
+The [recorder](REVERSE_ENGINEERING.md#continuous-gesture-recording) polled
+the report independently of GPIO9. We still need to test a reader that waits
+for interrupts. The closest observed distances describe these pinches only.
+We deliberately left space between fingertips, so the ambiguity after a
+merged peak from experiment 46 remains.

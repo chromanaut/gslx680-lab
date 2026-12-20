@@ -810,6 +810,20 @@ words at slot offset 296 (peak count and keys, remaining counter, both
 centroids in strength order). Absent edges use zero. [Replay](combined.py)
 subtracts the counter from 65,536 to count wait polls after processing.
 
+## Continuous gesture recording
+
+Experiment 51 runs the same `47534C47` program. After USB command `1C` returns
+`BASELINE`, send `1A` for 810 scans or `1B` for 4,860 scans. The bridge alternates
+between two rows of the [combined capture](#combined-scan-timing). It streams
+each completed row immediately and sends `END` after checking the program
+signature. USB delays that cause a scan gap fail the capture.
+
+The [verifier](gestures.py) checks scan continuity from 65, both copies of the
+report header, the diagnostic slot and the observed GPIO9 edges. It assigns IDs
+again in Python from the two strength-ordered centroids and compares the result
+with the wire records. The logs contain no raw grid, so this checks tracking
+and delivery given the measured centroids. It cannot verify absolute accuracy.
+
 ## Sources
 
 - Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.

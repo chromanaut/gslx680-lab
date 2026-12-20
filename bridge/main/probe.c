@@ -808,9 +808,19 @@ static bool combined_start(char cmd) {
   return true;
 }
 
-// Collect on the ESP32 before streaming over USB. The first report is scan 65.
+static void send_combined_row(const combined_row_t* r) {
+  char line[208];
+  int pos = snprintf(line, sizeof line, "C %" PRId64 " %" PRId64 " %" PRId64, r->end, r->rise, r->fall);
+  for (unsigned i = 0; i < 6; ++i) pos += snprintf(line + pos, sizeof line - pos, " %08lx", r->report[i]);
+  for (unsigned i = 0; i < 3; ++i) pos += snprintf(line + pos, sizeof line - pos, " %08lx", r->slot[i]);
+  for (unsigned i = 0; i < 4; ++i) pos += snprintf(line + pos, sizeof line - pos, " %08lx", r->peaks[i]);
+  send_line(line);
+}
+
+// Fixed timing runs buffer the entire run. Live gestures use two alternating
+// slots and send the completed one while the controller waits for the next scan.
 // On scan N+1 the previous slot includes the wait after the entire IRQ pulse.
-static bool combined_capture(combined_row_t* rows, uint32_t signature) {
+static bool combined_capture(combined_row_t* rows, uint32_t signature, unsigned count, bool stream) {
   int64_t deadline = esp_timer_get_time() + 3500000;
   uint32_t marker;
   do {
@@ -821,7 +831,8 @@ static bool combined_capture(combined_row_t* rows, uint32_t signature) {
     if (!read_reg(0xb0, &marker, 4)) return false;
   } while (marker != signature);
 
-  for (unsigned i = 0; i <= COMBINED_ROWS; ++i) {
+  for (unsigned i = 0; i <= count; ++i) {
+    deadline = esp_timer_get_time() + 100000;
     uint32_t words[6];
     do {
       if (esp_timer_get_time() >= deadline) {
@@ -834,8 +845,8 @@ static bool combined_capture(combined_row_t* rows, uint32_t signature) {
       snprintf(error, sizeof error, "ERROR expected scan %u, read %lu", 65 + i, words[4]);
       return false;
     }
-    if (i < COMBINED_ROWS) {
-      combined_row_t* r = &rows[i];
+    if (i < count) {
+      combined_row_t* r = &rows[stream ? i % 2 : i];
       r->end = esp_timer_get_time();
       memcpy(r->report, words, sizeof words);
       r->rise = r->fall = 0;
@@ -851,10 +862,11 @@ static bool combined_capture(combined_row_t* rows, uint32_t signature) {
       if (overflow) return false;
     }
     if (i) {
-      combined_row_t* r = &rows[i - 1];
+      combined_row_t* r = &rows[stream ? (i - 1) % 2 : i - 1];
       unsigned base = 0x5400 + 320 * ((64 + i) & 7);
       if (!memory(base + 296, (uint8_t*)r->peaks, sizeof r->peaks) ||
           !memory(base, (uint8_t*)r->slot, sizeof r->slot) || r->slot[0] != 64 + i) return false;
+      if (stream) send_combined_row(r);
     }
   }
   return read_reg(0xb0, &marker, 4) && marker == signature;
@@ -863,14 +875,9 @@ static bool combined_capture(combined_row_t* rows, uint32_t signature) {
 static bool combined_row(unsigned row, char tag) {
   static combined_row_t rows[COMBINED_ROWS];
   uint32_t signature = tag == COMBINED_LIVE ? 0x47534c47 : 0x47534c48;
-  if (row >= COMBINED_ROWS || (!row && !combined_capture(rows, signature))) return false;
+  if (row >= COMBINED_ROWS || (!row && !combined_capture(rows, signature, COMBINED_ROWS, false))) return false;
   const combined_row_t* r = &rows[row];
-  char line[208];
-  int pos = snprintf(line, sizeof line, "C %" PRId64 " %" PRId64 " %" PRId64, r->end, r->rise, r->fall);
-  for (unsigned i = 0; i < 6; ++i) pos += snprintf(line + pos, sizeof line - pos, " %08lx", r->report[i]);
-  for (unsigned i = 0; i < 3; ++i) pos += snprintf(line + pos, sizeof line - pos, " %08lx", r->slot[i]);
-  for (unsigned i = 0; i < 4; ++i) pos += snprintf(line + pos, sizeof line - pos, " %08lx", r->peaks[i]);
-  send_line(line);
+  send_combined_row(r);
   return true;
 }
 
@@ -1123,6 +1130,15 @@ void app_main(void) {
       case '<':
         ok = tag == '>' && coordinates(cmd);
         break;
+      case 0x1a:  // 15-second clear control
+      case 0x1b: {  // 90-second live gestures
+        if (tag != COMBINED_LIVE || row) break;
+        tag = 0;
+        combined_row_t pair[2];
+        ok = combined_capture(pair, 0x47534c47, cmd == 0x1a ? 810 : 4860, true);
+        if (ok) send_line("END");
+        break;
+      }
       case 'R':
         if (tag == COMBINED_LIVE || tag == COMBINED_REPLAY) {
           ok = combined_row(row, tag);

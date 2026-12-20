@@ -11,6 +11,7 @@ import boot
 import budget
 import combined
 import drift
+import gestures
 import dual
 import held
 import ids
@@ -78,6 +79,23 @@ def capture_held(port, log, mode):
     result = held.experiment(mode, read, lambda message: print(message, flush=True))
     print("end", file=log, flush=True)
     print(result, flush=True)
+
+
+def capture_gestures(port, log, mode):
+    print("Keep the screen and bezel clear.", flush=True)
+    if command(port, chr(0x1c)) != "BASELINE":
+        raise RuntimeError("Gesture startup failed")
+    print(mode, file=log)
+    port.write(bytes([0x1a if mode == "idle" else 0x1b]))
+    for index in range(gestures.COUNTS[mode]):
+        line = port.readline().decode("ascii").strip()
+        if not line.startswith("C "):
+            raise RuntimeError(f"Gesture capture stopped after {index} scans: {line}")
+        print(line, file=log)
+        if index == 161 and mode == "touch":
+            print("Touch now.", flush=True)
+    if port.readline().strip() != b"END":
+        raise RuntimeError("Missing gesture completion marker")
 
 
 def capture_combined(port, log, mode):
@@ -685,6 +703,7 @@ def run():
     mode.add_argument("--bezel", type=int, metavar="SECONDS", help="log independent bezel and screen signals")
     mode.add_argument("--drift", type=int, metavar="SECONDS", help="track every scan against a fixed baseline")
     mode.add_argument("--compact", type=int, metavar="SECONDS", help="time the eight-byte coordinate report")
+    mode.add_argument("--gestures", choices=gestures.COUNTS, help="record consecutive live multi-touch scans")
     mode.add_argument("--combined", choices=("idle", "replay"), help="time consecutive complete scans and IRQs")
     mode.add_argument("--multi", action="store_true", help="verify 24-byte multi-touch reports across updates")
     mode.add_argument("--ids", action="store_true", help="verify controller IDs on recorded and synthetic points")
@@ -720,7 +739,8 @@ def run():
                   or args.visibility or args.freshness or args.word_map or args.counter_read or args.line_sweep or args.period_sweep
                   or args.eviction or args.independent)
     durations = (args.touch, args.coordinates, args.peaks, args.dual, args.dual_replay, args.compact, args.drift, args.bezel)
-    streaming = args.combined or args.multi or args.ids or args.rollover or args.wake is not None or any(n is not None for n in durations)
+    streaming = (args.gestures or args.combined or args.multi or args.ids or args.rollover
+                 or args.wake is not None or any(n is not None for n in durations))
     if args.seconds is not None and (diagnostic or args.handoff or streaming):
         parser.error("--seconds only applies to OEM scans, --irq and --reader")
     if args.seconds is None:
@@ -748,6 +768,10 @@ def run():
             if args.held_start:
                 with args.log.open("x") as log:
                     capture_held(port, log, args.held_start)
+            elif args.gestures:
+                with args.log.open("x") as log:
+                    capture_gestures(port, log, args.gestures)
+                print(gestures.summary(gestures.load(args.log)))
             elif args.combined:
                 with args.log.open("x") as log:
                     capture_combined(port, log, args.combined)
