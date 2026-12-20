@@ -1,0 +1,101 @@
+# Replay without hardware
+
+[Lab overview](../README.md) · [Experiment index](experiments/README.md) · [Log format](../FINDINGS.md#reading-the-data)
+
+Use Python 3.10 or newer from the repository root. The [recordings](../examples/) work
+without ESP-IDF, LLVM or a firmware backup. Pick the commands for the data you want.
+
+## Heatmaps
+
+Each `view.py` command creates a new offline HTML file. Skip any you already generated
+or choose a fresh output name. Open the file locally and select a peak or scrub through the recording.
+
+```sh
+python3 view.py examples/controller.log.gz controller.html
+python3 view.py examples/common-idle.log.gz common-idle.html
+python3 view.py examples/two-finger-touch.log.gz two-finger.html
+python3 view.py examples/independent-touch.log.gz independent-touch.html
+python3 view.py examples/paired.log.gz paired.html
+python3 view.py examples/sweeps.log.gz sweeps.html
+python3 view.py examples/bezel.log.gz bezel.html
+```
+
+| Replay | What to look for |
+|---|---|
+| `controller.html` | The ring marks [positions calculated by the controller](experiments/coordinates.md#20-read-coordinates-from-the-controller). |
+| `common-idle.html` | [Watch the idle cycle](experiments/peaks.md#39-measure-the-idle-cycle) and subtract the screen median. |
+| `two-finger.html` | [Compare the live report with two offline estimates](experiments/peaks.md#38-find-two-fingers-on-the-screen) during a pinch. |
+| `independent-touch.html` | Follow a [position estimated from raw scans](experiments/coordinates.md#18-record-touches-without-an-oem-backup). |
+| `paired.html` | [Compare the estimate with OEM reports](experiments/coordinates.md#19-compare-single-touch-coordinates) from a separate recording. |
+| `sweeps.html` and `bezel.html` | Check the [channel order and bottom-center sensor](../FINDINGS.md#2-oem-acquisition). |
+
+For interactive replays of [finger crossings](experiments/tracking.md#46-test-crossings-merges-and-ambiguous-lifts)
+and [live gestures with Home](experiments/multi-touch.md#51-follow-live-fingers-and-home), use the commands in those experiments.
+
+## Terminal reports
+
+These logs contain no heatmap data. Each command prints a summary of one recording.
+
+### Report timing, interrupts and wake
+
+```sh
+python3 compact.py examples/compact.log.gz
+python3 compact.py examples/compact-idle.log.gz
+python3 irq.py examples/irq-touch.log.gz
+python3 irq.py examples/irq-oem.log.gz
+python3 reader.py examples/reader-idle.log.gz
+python3 reader.py examples/reader-touch.log.gz
+python3 reader.py examples/reader-missing.log.gz
+python3 wake.py examples/wake-control.log.gz
+python3 wake.py examples/wake-periodic.log.gz
+python3 wake.py examples/wake-contact.log.gz
+python3 wake.py examples/wake-touch.log.gz
+```
+
+### Idle drift and false touches
+
+```sh
+python3 reader.py examples/reader-idle-30m.log.gz
+python3 drift.py examples/drift-idle.log.gz
+python3 drift.py examples/drift-touch.log.gz --around 554
+```
+
+### Home presses and slides
+
+```sh
+python3 drift.py examples/a4-bezel-idle.log.gz
+python3 drift.py examples/a4-bezel-touch.log.gz --contacts
+python3 drift.py examples/a4-independent-bezel-idle.log.gz
+python3 drift.py examples/a4-independent-bezel-touch.log.gz --contacts
+python3 home.py examples/a4-independent-bezel-touch.log.gz
+python3 home.py examples/lite-home-idle.log.gz
+python3 home.py examples/lite-home-touch.log.gz
+```
+
+### Startup and lift recovery
+
+```sh
+python3 boot.py examples/boot.log.gz
+python3 held.py examples/held-idle.log.gz
+python3 held.py examples/held-touch.log.gz
+python3 held.py examples/recovery-idle.log.gz
+python3 held.py examples/recovery-touch.log.gz
+python3 held.py examples/recovery-window.log.gz --compare
+python3 held.py examples/six-idle.log.gz
+python3 held.py examples/six-window.log.gz --compare
+python3 held.py examples/join-idle.log.gz
+python3 held.py examples/join-window.log.gz --compare
+python3 held.py examples/five-idle.log.gz
+python3 held.py examples/five-window.log.gz --compare
+```
+
+### Screen and bezel recovery
+
+```sh
+python3 held.py examples/combined-idle.log.gz
+python3 held.py examples/combined-touch.log.gz
+python3 held.py examples/lite-combined-idle.log.gz
+python3 held.py examples/lite-combined-touch.log.gz --compare
+python3 held.py examples/lite-combined-boundary.log.gz --compare
+python3 held.py examples/lite-combined-center.log.gz --compare
+```

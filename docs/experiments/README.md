@@ -1,0 +1,115 @@
+# Experiment index
+
+[Lab overview](../../README.md) · [Offline replay](../replay.md) · [Reader setup](../reader.md) · [Controller reference](../../REVERSE_ENGINEERING.md)
+
+Choose a procedure to run an experiment or open its findings to see what we measured.
+The numbers match [FINDINGS.md](../../FINDINGS.md).
+
+- **Scan engine** · [OEM startup](#oem-scans-and-register-setup) · [Buffers and cache](#scan-buffers-and-cache-behavior) · [Independent scans](#independent-scans-and-single-touch-coordinates)
+- **Reader behavior** · [Interrupts and wake](#report-timing-interrupts-and-wake) · [Lift recovery](#baseline-drift-startup-and-lift-recovery) · [Home](#home-and-the-bottom-bezel)
+- **Multi-touch** · [Detection and noise](#two-finger-detection-noise-and-scan-timing) · [Finger IDs](#coordinates-and-finger-ids) · [Reports and gestures](#multi-touch-reports-and-gestures)
+
+## Reader setup
+
+Start with the counter test. Keep USB connected and skip the flash commands printed by ESP-IDF.
+Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a local V1.1.7 backup.
+
+| Procedure | Findings |
+|---|---|
+| [1. Test the connection with the SPARC counter](../reader.md#1-test-the-connection-with-the-sparc-counter) | [Independent execution](../../FINDINGS.md#1-independent-execution) |
+
+## OEM scans and register setup
+
+| Procedure | Findings |
+|---|---|
+| [2. Record and replay a touch session](startup.md#2-record-and-replay-a-touch-session) | [OEM acquisition](../../FINDINGS.md#2-oem-acquisition) |
+| [3. Observe the scan engine after a software restart](startup.md#3-observe-the-scan-engine-after-a-software-restart) | [Can the scan engine keep running after software restart?](../../FINDINGS.md#3-can-the-scan-engine-keep-running-after-software-restart) |
+| [4. Watch the scan buffers during OEM processing](startup.md#4-watch-the-scan-buffers-during-oem-processing) | [Which buffer changes during live acquisition?](../../FINDINGS.md#4-which-buffer-changes-during-live-acquisition) |
+| [5. Compare scan registers before and after restart](startup.md#5-compare-scan-registers-before-and-after-restart) | [Which scan settings change after restart?](../../FINDINGS.md#5-which-scan-settings-change-after-restart) |
+| [6. Set and restore scan registers](startup.md#6-set-and-restore-scan-registers) | [Can we set the scan registers without the OEM program?](../../FINDINGS.md#6-can-we-set-the-scan-registers-without-the-oem-program) |
+| [7. Separate the last two startup writes](startup.md#7-separate-the-last-two-startup-writes) | [Which write advances the scan index?](../../FINDINGS.md#7-which-write-advances-the-scan-index) |
+
+## Scan buffers and cache behavior
+
+| Procedure | Findings |
+|---|---|
+| [8. Check what the CPU can see before the frame handler runs](buffers.md#8-check-what-the-cpu-can-see-before-the-frame-handler-runs) | [What does the ASI 2 write change?](../../FINDINGS.md#8-what-does-the-asi-2-write-change) |
+| [9. Check whether the buffers keep updating](buffers.md#9-check-whether-the-buffers-keep-updating) | [Is one ASI 2 write enough?](../../FINDINGS.md#9-is-one-asi-2-write-enough) |
+| [10. See which words change](buffers.md#10-see-which-words-change) | [Which words change?](../../FINDINGS.md#10-which-words-change) |
+| [11. Test whether reading the counter changes the result](buffers.md#11-test-whether-reading-the-counter-changes-the-result) | [Does reading the counter change the result?](../../FINDINGS.md#11-does-reading-the-counter-change-the-result) |
+| [12. Find the boundaries of the changing block](buffers.md#12-find-the-boundaries-of-the-changing-block) | [Where does the changing block move?](../../FINDINGS.md#12-where-does-the-changing-block-move) |
+| [13. Check how often the same block changes](buffers.md#13-check-how-often-the-same-block-changes) | [How often do the same words change?](../../FINDINGS.md#13-how-often-do-the-same-words-change) |
+| [14. Test whether ordinary reads can replace repeated ASI 2 writes](buffers.md#14-test-whether-ordinary-reads-can-replace-repeated-asi-2-writes) | [Can ordinary reads replace repeated ASI 2 writes?](../../FINDINGS.md#14-can-ordinary-reads-replace-repeated-asi-2-writes) |
+| [15. Test whether the first ASI 2 write is needed](buffers.md#15-test-whether-the-first-asi-2-write-is-needed) | [Does the probe need the first ASI 2 write?](../../FINDINGS.md#15-does-the-probe-need-the-first-asi-2-write) |
+
+## Independent scans and single-touch coordinates
+
+| Procedure | Findings |
+|---|---|
+| [16. Capture raw scans without an OEM backup](coordinates.md#16-capture-raw-scans-without-an-oem-backup) | [Can we acquire scans without the OEM program?](../../FINDINGS.md#16-can-we-acquire-scans-without-the-oem-program) |
+| [17. Check scan coverage](coordinates.md#17-check-scan-coverage) | [Which registers extend scan coverage?](../../FINDINGS.md#17-which-registers-extend-scan-coverage) |
+| [18. Record touches without an OEM backup](coordinates.md#18-record-touches-without-an-oem-backup) | [Do independent scans follow a finger?](../../FINDINGS.md#18-do-independent-scans-follow-a-finger) |
+| [19. Compare single-touch coordinates](coordinates.md#19-compare-single-touch-coordinates) | [How close are the estimates to OEM reports?](../../FINDINGS.md#19-how-close-are-the-estimates-to-oem-reports) |
+| [20. Read coordinates from the controller](coordinates.md#20-read-coordinates-from-the-controller) | [Can the controller calculate touch coordinates?](../../FINDINGS.md#20-can-the-controller-calculate-touch-coordinates) |
+
+## Report timing, interrupts and wake
+
+| Procedure | Findings |
+|---|---|
+| [21. Measure compact report delivery](interrupts.md#21-measure-compact-report-delivery) | [How fast can the reader receive coordinates?](../../FINDINGS.md#21-how-fast-can-the-reader-receive-coordinates) |
+| [22. Test the touch interrupt](interrupts.md#22-test-the-touch-interrupt) | [Can the controller signal a new report?](../../FINDINGS.md#22-can-the-controller-signal-a-new-report) |
+| [23. Read on interrupt and recover a missed release](interrupts.md#23-read-on-interrupt-and-recover-a-missed-release) | [Can the reader stop polling while idle?](../../FINDINGS.md#23-can-the-reader-stop-polling-while-idle) |
+| [24. Wake the reader from light sleep](interrupts.md#24-wake-the-reader-from-light-sleep) | [Can touch wake the reader from light sleep?](../../FINDINGS.md#24-can-touch-wake-the-reader-from-light-sleep) |
+
+## Baseline drift, startup and lift recovery
+
+| Procedure | Findings |
+|---|---|
+| [25. Check the fixed baseline](recovery.md#25-check-the-fixed-baseline) | [Does the fixed baseline stay clear at idle?](../../FINDINGS.md#25-does-the-fixed-baseline-stay-clear-at-idle) |
+| [26. Time controller startup](recovery.md#26-time-controller-startup) | [How long does controller startup take?](../../FINDINGS.md#26-how-long-does-controller-startup-take) |
+| [27. Start with a finger on the screen](recovery.md#27-start-with-a-finger-on-the-screen) | [What happens with a finger down at startup?](../../FINDINGS.md#27-what-happens-with-a-finger-down-at-startup) |
+| [28. Recover after lifting a finger held through startup](recovery.md#28-recover-after-lifting-a-finger-held-through-startup) | [Can the controller recover when the finger lifts?](../../FINDINGS.md#28-can-the-controller-recover-when-the-finger-lifts) |
+| [29. Test quick retaps and long holds](recovery.md#29-test-quick-retaps-and-long-holds) | [When does lift recovery miss a tap?](../../FINDINGS.md#29-when-does-lift-recovery-miss-a-tap) |
+| [30. Test six-scan lift recovery](recovery.md#30-test-six-scan-lift-recovery) | [Do six stable scans and a longer search prevent missed taps?](../../FINDINGS.md#30-do-six-stable-scans-and-a-longer-search-prevent-missed-taps) |
+| [31. Test channels that settle one scan later](recovery.md#31-test-channels-that-settle-one-scan-later) | [Can a channel join the correction one scan later?](../../FINDINGS.md#31-can-a-channel-join-the-correction-one-scan-later) |
+| [32. Test five-scan lift recovery](recovery.md#32-test-five-scan-lift-recovery) | [Does five-scan recovery catch quick retaps?](../../FINDINGS.md#32-does-five-scan-recovery-catch-quick-retaps) |
+
+## Home and the bottom bezel
+
+| Procedure | Findings |
+|---|---|
+| [33. Separate the A4 Home sensor from the bottom row](home.md#33-separate-the-a4-home-sensor-from-the-bottom-row) | [Does Home use the same channel on the A4 and Lite?](../../FINDINGS.md#33-does-home-use-the-same-channel-on-the-a4-and-lite) |
+| [34. Report Home and the screen independently](home.md#34-report-home-and-the-screen-independently) | [Can the controller report Home and a screen point together?](../../FINDINGS.md#34-can-the-controller-report-home-and-a-screen-point-together) |
+| [35. Distinguish Home presses from slides](home.md#35-distinguish-home-presses-from-slides) | [Can a reader distinguish Home presses from slides?](../../FINDINGS.md#35-can-a-reader-distinguish-home-presses-from-slides) |
+| [36. Recover the bezel and screen after a held start](home.md#36-recover-the-bezel-and-screen-after-a-held-start) | [Does lift recovery work with independent Home reports?](../../FINDINGS.md#36-does-lift-recovery-work-with-independent-home-reports) |
+| [37. Check the same recovery program on the Lite](home.md#37-check-the-same-recovery-program-on-the-lite) | [Does the Lite recover both regions?](../../FINDINGS.md#37-does-the-lite-recover-both-regions) |
+
+## Two-finger detection, noise and scan timing
+
+| Procedure | Findings |
+|---|---|
+| [38. Find two fingers on the screen](peaks.md#38-find-two-fingers-on-the-screen) | [Can the screen resolve two fingers?](../../FINDINGS.md#38-can-the-screen-resolve-two-fingers) |
+| [39. Measure the idle cycle](peaks.md#39-measure-the-idle-cycle) | [Should we subtract the screen median?](../../FINDINGS.md#39-should-we-subtract-the-screen-median) |
+| [40. Compare local noise correction](peaks.md#40-compare-local-noise-correction) | [Can local correction reduce noise?](../../FINDINGS.md#40-can-local-correction-reduce-noise) |
+| [41. Check moving touches against known positions](peaks.md#41-check-moving-touches-against-known-positions) | [Does noise reduction improve position accuracy?](../../FINDINGS.md#41-does-noise-reduction-improve-position-accuracy) |
+| [42. Measure the scan budget](peaks.md#42-measure-the-scan-budget) | [Do the two-contact calculations fit in one scan?](../../FINDINGS.md#42-do-the-two-contact-calculations-fit-in-one-scan) |
+| [43. Find screen peaks on the controller](peaks.md#43-find-screen-peaks-on-the-controller) | [Can the controller find two peaks in a live scan?](../../FINDINGS.md#43-can-the-controller-find-two-peaks-in-a-live-scan) |
+| [44. Check the heartbeat at a byte rollover](peaks.md#44-check-the-heartbeat-at-a-byte-rollover) | [Can one heartbeat read combine two scans?](../../FINDINGS.md#44-can-one-heartbeat-read-combine-two-scans) |
+
+## Coordinates and finger IDs
+
+| Procedure | Findings |
+|---|---|
+| [45. Follow two fingers through a change of strength](tracking.md#45-follow-two-fingers-through-a-change-of-strength) | [Can we keep finger IDs when the stronger contact changes?](../../FINDINGS.md#45-can-we-keep-finger-ids-when-the-stronger-contact-changes) |
+| [46. Test crossings, merges and ambiguous lifts](tracking.md#46-test-crossings-merges-and-ambiguous-lifts) | [When do finger IDs become ambiguous?](../../FINDINGS.md#46-when-do-finger-ids-become-ambiguous) |
+| [47. Verify both coordinates on the controller](tracking.md#47-verify-both-coordinates-on-the-controller) | [Can the controller calculate both screen coordinates?](../../FINDINGS.md#47-can-the-controller-calculate-both-screen-coordinates) |
+| [48. Track finger IDs on the controller](tracking.md#48-track-finger-ids-on-the-controller) | [Can the controller keep finger IDs?](../../FINDINGS.md#48-can-the-controller-keep-finger-ids) |
+
+## Multi-touch reports and gestures
+
+| Procedure | Findings |
+|---|---|
+| [49. Read two fingers and Home in one burst](multi-touch.md#49-read-two-fingers-and-home-in-one-burst) | [Can one read carry two fingers and Home?](../../FINDINGS.md#49-can-one-read-carry-two-fingers-and-home) |
+| [50. Time the combined touch program](multi-touch.md#50-time-the-combined-touch-program) | [Does the combined touch program fit in one scan?](../../FINDINGS.md#50-does-the-combined-touch-program-fit-in-one-scan) |
+| [51. Follow live fingers and Home](multi-touch.md#51-follow-live-fingers-and-home) | [Do finger IDs survive live gestures?](../../FINDINGS.md#51-do-finger-ids-survive-live-gestures) |
+| [52. Read multi-touch reports on interrupt](multi-touch.md#52-read-multi-touch-reports-on-interrupt) | [Can interrupts deliver multi-touch reports?](../../FINDINGS.md#52-can-interrupts-deliver-multi-touch-reports) |

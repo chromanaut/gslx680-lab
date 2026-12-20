@@ -1,5 +1,7 @@
 # Inside the Eegoread A4 touch controller
 
+[Lab overview](README.md) · [Experiment index](docs/experiments/README.md) · [Findings](FINDINGS.md)
+
 The ESP32-S3 loads a program into the touch controller over I²C.
 That program configures the sensor, processes scans and publishes contacts.
 The [counter](firmware/counter.s) exercises the processor independently.
@@ -9,6 +11,11 @@ The [recordings](FINDINGS.md) cover both OEM and independent probes on one A4 Li
 **Inferred** means the instructions and data support the interpretation.
 **Hypothesis** marks an explanation that still needs a hardware test.
 All addresses below are hexadecimal.
+
+- **Hardware** · [Memory map](#image-and-memory-map) · [Processor](#processor-and-interrupts) · [Host interface](#host-interface)
+- **Scan engine** · [OEM processing](#from-scan-to-report) · [Registers](#scan-registers) · [Buffer visibility](#buffer-visibility) · [Independent scans](#independent-scan-acquisition)
+- **Single touch** · [Coordinates](#controller-coordinate-reports) · [Interrupts](#touch-interrupt-on-gpio9) · [Bezel](#independent-bezel-report) · [Lift recovery](#one-correction-after-lift)
+- **Multi-touch** · [Report format](#multi-touch-report) · [Timing](#combined-scan-timing) · [Gestures](#continuous-gesture-recording) · [Interrupts](#interrupt-driven-multi-touch-reads)
 
 ## Image and memory map
 
@@ -854,4 +861,4 @@ whose every edge was lost.
 - [FreeInk SDK](https://github.com/Free-Ink/freeink-sdk) at `564922d`, particularly `InputManager.cpp` and `EegoA4GslFirmware.h`, for A4 pin assignments, reset timing and table provenance.
 - [gsl-firmware](https://github.com/onitake/gsl-firmware) for model-specific firmware formats and extraction background.
 - Local A4 and A4 Lite V1.1.7 backups for the image layout and instruction analysis.
-  The [build instructions](README.md) explain how to use a local copy.
+  The [build instructions](docs/experiments/startup.md#2-record-and-replay-a-touch-session) explain how to use a local copy.
