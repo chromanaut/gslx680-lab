@@ -318,7 +318,10 @@ combined_return:
     nop
 .else
 .ifdef MISSING_RELEASE
-    orcc %l0, %g0, %g0           ! pulse only while the synthetic contact is down
+.set OMIT_RELEASE_IRQ, 1
+.endif
+.ifdef OMIT_RELEASE_IRQ
+    orcc %l0, %g0, %g0           ! omit the first clear pulse
 .else
     orcc %l0, %o7, %g0           ! include one release after a contact
 .endif

@@ -7,7 +7,11 @@
 .set LIFT_WINDOW, 1024
 .set LIFT_JOIN, 1
 .ifdef COMBINED_REPLAY
+.ifdef OMIT_RELEASE_IRQ
+.set LIFT_SIGNATURE, 20           ! 47534c49
+.else
 .set LIFT_SIGNATURE, 19           ! 47534c48
+.endif
 .else
 .set LIFT_SIGNATURE, 18           ! 47534c47
 .endif

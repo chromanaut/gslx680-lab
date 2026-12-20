@@ -758,16 +758,23 @@ static bool multi_ready(const uint32_t words[6]) {
 }
 
 // Log every burst so a replay can check both the retry decision and the payload.
-static bool multi_read(void) {
+static bool multi_read(int64_t rise, bool* active) {
   uint32_t reads[4][6];
   int64_t start = esp_timer_get_time();
   for (unsigned attempt = 0; attempt < 4; ++attempt) {
     uint32_t* words = reads[attempt];
     if (!read_reg(0x80, words, sizeof reads[0])) return false;
     if (!multi_ready(words)) continue;
-    int64_t duration = esp_timer_get_time() - start;
-    char line[232];
-    int pos = snprintf(line, sizeof line, "M %" PRId64, duration);
+    int64_t end = esp_timer_get_time();
+    char line[272];
+    int pos;
+    if (active) {
+      // A cancellation has zero screen records but still needs a clear report.
+      *active = (words[0] & 0x1ff) != 0;
+      pos = snprintf(line, sizeof line, "D %" PRId64 " %" PRId64 " %" PRId64, rise, start, end);
+    } else {
+      pos = snprintf(line, sizeof line, "M %" PRId64, end - start);
+    }
     const char hex[] = "0123456789abcdef";
     for (unsigned i = 0; i <= attempt; ++i) {
       line[pos++] = ' ';
@@ -783,6 +790,61 @@ static bool multi_read(void) {
   }
   strcpy(error, "ERROR unstable multi-touch report");
   return false;
+}
+
+enum { DELIVERY_IDLE = 0x16, DELIVERY_TOUCH, DELIVERY_NORMAL, DELIVERY_MISSING };
+
+// Check the program and its advancing scan counter outside the timed interval.
+static bool delivery_marker(uint32_t signature, bool start) {
+  uint32_t state[2];
+  int64_t deadline = esp_timer_get_time() + 1500000;
+  do {
+    if (!read_reg(0xb0, state, sizeof state)) return false;
+    if (state[0] == signature) break;
+  } while (start && esp_timer_get_time() < deadline);
+  if (state[0] != signature || !confirm_heartbeat(state)) return false;
+  char line[64];
+  snprintf(line, sizeof line, "%c %" PRId64 " %08lx %lu", start ? 'B' : 'E',
+           esp_timer_get_time(), state[0], state[1]);
+  send_line(line);
+  return true;
+}
+
+static bool delivery_capture(char cmd) {
+  bool fixed = cmd == DELIVERY_NORMAL || cmd == DELIVERY_MISSING;
+  bool missing = cmd == DELIVERY_MISSING;
+  uint32_t signature = missing ? 0x47534c49 : fixed ? 0x47534c48 : 0x47534c47;
+  uint32_t marker;
+  if (!read_reg(0xb0, &marker, 4) || marker != 0x47534c31 || !halt()) return false;
+  if (fixed) {
+    _Static_assert(sizeof combined_replay == sizeof combined_missing &&
+                   sizeof delivery_inputs == 40 * 129, "unexpected delivery image size");
+    if (!upload(missing ? combined_missing : combined_replay, sizeof combined_replay) ||
+        !upload(delivery_inputs, sizeof delivery_inputs)) return false;
+  } else if (!upload(combined, sizeof combined)) {
+    return false;
+  }
+  if (!set(0xe0, 0, 800) || !listen_gpio9(GPIO_INTR_POSEDGE) ||
+      !delivery_marker(signature, true)) return false;
+
+  // The ESP32 owns the deadline. An idle wait returns no report and does no I2C.
+  bool active = false;
+  unsigned reports = 0;
+  int64_t deadline = esp_timer_get_time() + (fixed ? 13000000 : cmd == DELIVERY_IDLE ? 10000000 : 45000000);
+  while (esp_timer_get_time() < deadline) {
+    edge_t edge;
+    bool fired = xQueueReceive(edges, &edge, pdMS_TO_TICKS(active ? 30 : 500)) == pdTRUE;
+    if (overflow) {
+      strcpy(error, "ERROR delivery queue overflow");
+      return false;
+    }
+    if (!fired && !active) continue;
+    if (!multi_read(fired ? edge.time : 0, &active)) return false;
+    // 32 cycles with four groups of two active reports and one clear each.
+    ++reports;
+    if (fixed && reports == 32 * 4 * 3) break;
+  }
+  return delivery_marker(signature, false);
 }
 
 enum { COMBINED_LIVE = 0x1c, COMBINED_REPLAY = 0x1f, COMBINED_ROWS = 134 };
@@ -921,6 +983,14 @@ void app_main(void) {
       case ')':
         ok = held_signature(tag) && held_frame(row, tag);
         if (ok) ++row;
+        break;
+      case DELIVERY_IDLE:
+      case DELIVERY_TOUCH:
+      case DELIVERY_NORMAL:
+      case DELIVERY_MISSING:
+        tag = 0;
+        scanning = false;
+        ok = delivery_capture(cmd);
         break;
       case COMBINED_LIVE:
       case COMBINED_REPLAY:
@@ -1144,7 +1214,7 @@ void app_main(void) {
           ok = combined_row(row, tag);
           if (ok) ++row;
         } else if (tag == MULTI_REPLAY) {
-          ok = multi_read();
+          ok = multi_read(0, NULL);
         } else if (tag == IDS_REPLAY) {
           ok = ids_page(row);
           if (ok) ++row;

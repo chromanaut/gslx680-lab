@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 INDEPENDENT_PAGES = {
-    "combined": 22, "combined_replay": 22,
+    "combined": 22, "combined_replay": 22, "combined_missing": 22,
     "budget": 29, "live_peaks": 11, "rollover": 1, "dual": 12, "dual_replay": 12, "ids": 4, "multi": 6,
     "independent_idle": 3, "independent_basic": 3, "independent_mask": 3, "independent": 3,
     "independent_touch": 3, "independent_coordinates": 8,
@@ -102,6 +102,7 @@ def startup_pages(scan, probe, *, entry=0x4d80):
 
 def build(out, image):
     import combined
+    import delivery
     import dual
     import ids
     import multi
@@ -110,6 +111,7 @@ def build(out, image):
     for name, data in programs.items():
         (out / f"{name}.bin").write_bytes(data)
     programs["combined_inputs"] = combined.input_pages()
+    programs["delivery_inputs"] = combined.input_pages(delivery.grids())
     programs["dual_inputs"] = dual.fixture_pages()
     programs["ids_inputs"] = ids.input_pages()
     programs["multi_inputs"] = multi.input_pages()

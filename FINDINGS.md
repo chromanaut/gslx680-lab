@@ -1496,3 +1496,40 @@ the report independently of GPIO9. We still need to test a reader that waits
 for interrupts. The closest observed distances describe these pinches only.
 We deliberately left space between fingertips, so the ambiguity after a
 merged peak from experiment 46 remains.
+
+## 52. Can interrupts deliver multi-touch reports?
+
+**Yes. Both readers also recovered 128 of 128 deliberately silent releases.**
+Each replay used 32 rounds of four contacts. The final active report held
+ID 2 alone, Home alone, two fingers with Home, or a cancellation after a
+third peak. Cancellation has zero fingers, so the reader must check the
+cancel bit as well as the record count to keep the timeout armed.
+
+| Reader | Idle reads | Normal IRQs | Release pulses suppressed | Last active read to clear, min / median / max |
+|---|---:|---:|---:|---:|
+| A4 | [0](examples/delivery-idle-a4.log.gz) | [384](examples/delivery-normal-a4.log.gz) | [128](examples/delivery-missing-a4.log.gz) | 31.61 / 32.13 / 32.61 ms |
+| Lite | [0](examples/delivery-idle-a4lite.log.gz) | [384](examples/delivery-normal-a4lite.log.gz) | [128](examples/delivery-missing-a4lite.log.gz) | 31.62 / 32.11 / 32.60 ms |
+
+The ten-second controls used the live program. Both controllers kept
+scanning. In each fixed replay the [bridge](REVERSE_ENGINEERING.md#interrupt-driven-multi-touch-reads)
+received the same 384 reports on the same scans. Suppressing the last pulse
+of each gesture replaced exactly 128 interrupts with timeout reads. Every
+timeout returned the first clear scan.
+
+The [A4](examples/delivery-touch-a4.log.gz) delivered 1,425 live reports
+and the [Lite](examples/delivery-touch-a4lite.log.gz) delivered 1,432.
+Each recorded a tap, a two-finger hold and a Home hold with a screen
+touch. ID 2 continued alone for 169 and 187 scans respectively. Home
+remained active through the screen contact and after the finger lifted.
+Each gesture ended with one clear report. There were no skipped active
+scans, timeouts or retries.
+
+On both readers the median delay from GPIO9 handler entry to starting
+the read was 7 µs. The complete 24-byte report arrived in 2.534 ms
+median and 2.542 ms maximum from handler entry.
+
+These times start at the GPIO handler or the previous read completion.
+They exclude the wait for the sensor to detect a finger. The timeout
+can recover a lost release while the report is clear. A new touch before
+the timeout can hide that gap, and a gesture with no observed interrupts
+can still be missed altogether.
