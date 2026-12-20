@@ -743,6 +743,42 @@ the flag against the corrected bezel difference, then uses the larger of the two
 the recovery state. A one-entry initial trace must name channel 140. The host uses the untouched
 reference to time the gestures independently of the controller's decision.
 
+## Multi-touch report
+
+Experiment 49 uses signature `47534C46` and a 24-byte burst from `80`.
+All words are little-endian. This lab protocol keeps the GSL contact layout
+and adds an explicit cancellation flag and two consistency checks.
+
+| Register | Contents |
+|---|---|
+| `80` | Record count (0–3), flags, then the low 16 bits of the scan number |
+| `84`, `88`, `8C` | Up to three contiguous records, then zero padding |
+| `90` | Full 32-bit scan number, including zero at wraparound |
+| `94` | Copy of the header at `80` |
+
+Flag byte bit 7 means ready. Bit 0 cancels screen tracking on an unresolved
+assignment. Other bits are zero. A cancellation has no screen records and
+must never finish a tap. Home is independent and counts as one record.
+
+Screen records are sorted by ID. Each contains a 16-bit Y word followed by
+a 16-bit X word. Raw Y is the upright across coordinate. Raw X is 896 minus
+the down coordinate, with ID 1 or 2 in its high nibble. This reverses the
+orientation transform from experiment 19 and leaves panel calibration to
+the reader. Home is always last, encoded as `03A01020` with the key bit set.
+The final two words are metadata outside the record count.
+
+The [publisher](firmware/multi.inc) invalidates the trailer first, clears the
+header, replaces all records and the scan, then writes the trailer and finally
+the header. The [bridge](bridge/main/probe.c) requires matching headers, ready
+set and matching low scan bits. It tries at most four bursts per request.
+Discard an unsuccessful read without inferring a lift. This consistency check
+assumes the scan number advances with each publication.
+
+USB command `1E` selects the replay. Each `R` returns `M`, elapsed microseconds
+and all attempted bursts in wire order as 48 hex digits each. The last burst
+passed the checks. This protocol needs a reader that understands its flags and
+trailer. The released eight-byte report is unchanged.
+
 ## Sources
 
 - Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.
