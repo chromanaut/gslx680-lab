@@ -176,3 +176,32 @@ until prompted to lift.
 In both held trials, expect no contact during startup, a correction after
 lifting and one continuous overlap when the second finger joins. The
 second contact should remain active until you lift it.
+
+### Compare a shorter calibration
+
+The experimental [combined8.s](../../firmware/combined8.s) averages eight
+scans per bank, down from 32. Replay the [reset measurements](../../FINDINGS.md#shorter-calibration)
+on either device without hardware.
+
+```sh
+python3 -m lab.starts examples/starts-short-idle-a4.log.gz
+python3 -m lab.starts examples/starts-short-idle-a4lite.log.gz
+python3 -m lab.starts examples/starts-short-home-a4.log.gz
+python3 -m lab.starts examples/starts-short-center-a4lite.log.gz
+```
+
+Build the current RAM bridge with `./build.sh`. Follow the same instructions
+as above, replacing `--multi-start` with `--short-start` and using fresh logs.
+
+```sh
+python run.py a4 captures/short-idle-a4.log --short-start idle
+python run.py a4 captures/short-home-a4.log --short-start home
+python run.py a4 captures/short-center-a4.log --short-start center
+```
+
+Expect the first complete report at scan 17, all 30 clean resets, and
+the untouched recovery window closing at scan 1,041. Check for no spurious
+touches, corrections or interrupts and a two-minute idle watch. For held
+starts, put the first finger in place before reset. Both held recordings
+now cover 1,512 scans to allow enough time for the last release. Require
+the same lift, overlap and release sequence as before.

@@ -161,6 +161,21 @@ def check_independent(out):
         ("80a46046", "80a46045"), ("96102006", "96102005"), ("9001e007", "9001e008")
     ]:
         raise SystemExit("Unexpected changes in five-scan recovery")
+    # The shorter live baseline retains the complete v0.2.0 report path.
+    # Check the wait slot, both scan limits, rounded mean, recovery deadlines,
+    # earliest lift and experimental signature, in instruction order.
+    live = (out / "combined.text").read_bytes()
+    short = (out / "combined8.text").read_bytes()
+    changes = [(live[i:i+4].hex(), short[i:i+4].hex()) for i in range(0, len(live), 4)
+               if live[i:i+4] != short[i:i+4]]
+    if len(live) != len(short) or changes != [
+        ("80a46040", "80a46010"), ("80a46040", "80a46010"),
+        ("9a036010", "9a036004"), ("9b336005", "9b336003"),
+        ("80a46040", "80a46010"), ("80a46440", "80a46410"),
+        ("80a46440", "80a46410"), ("80a46045", "80a46015"),
+        ("9001e012", "9001e015"),
+    ]:
+        raise SystemExit("Unexpected changes in eight-sample combined program")
     # Experiment 52 changes only the B0 signature and the release IRQ decision.
     normal = (out / "combined_replay.text").read_bytes()
     missing = (out / "combined_missing.text").read_bytes()

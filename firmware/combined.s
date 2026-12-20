@@ -13,7 +13,9 @@
 .set LIFT_SIGNATURE, 19           ! 47534c48
 .endif
 .else
+.ifndef LIFT_SIGNATURE
 .set LIFT_SIGNATURE, 18           ! 47534c47
+.endif
 .endif
 .include "dual.s"
 
