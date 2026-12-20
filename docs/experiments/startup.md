@@ -146,3 +146,74 @@ Both runs finish the OEM startup sequence and check that the frame counter advan
 Compare the **Between writes** summaries.
 [On our Lite](../../FINDINGS.md#7-which-write-advances-the-scan-index), the scan index advanced only in the control-first pause.
 The frame counter stayed still in both pauses.
+
+## 54. Compare counter and report cadence
+
+No device or backup is needed. From the repository root run
+`python3 -m lab.cadence`.
+
+Compare the first and last pre-read B4 values with host elapsed time in
+the three OEM recordings. The two dispatch traces give the counter steps
+at opposite ends of processing. The GPIO9 figures use the median gap
+between rising edges less than 50 ms apart to exclude gaps between gestures.
+For the combined program, each of 30 resets contributes one scan-period
+estimate from the first to last report of the short trial.
+[Results](../../FINDINGS.md#54-how-often-does-the-oem-program-report)
+
+The next hardware check should timestamp reset, last upload write, B0,
+counter progress through startup and the first valid report separately.
+Compare bank index changes, waits in the same poll loop and elapsed
+microseconds. Read back the [candidate registers](../../REVERSE_ENGINEERING.md#candidates-for-the-scan-interval)
+first. Avoid changing analog settings based only on their values.
+Recheck scan overruns with the [dense inputs](multi-touch.md#50-time-the-combined-touch-program)
+before trying any faster cadence in a reader.
+
+## 55. Replay short baselines
+
+Run `python3 -m lab.baseline` and `python3 -m unittest tests.test_startup_analysis`.
+These use the consecutive middle rows saved by the held-start probes,
+including Home where present. No OEM image or reader is needed.
+The model subtracts a rounded mean for each alternating bank from
+the signed differences. The original mean cancels out. The first 2N
+scans become the new reference. A five-scan lift detector with one
+follow-up scan starts immediately afterward. Refinement, when enabled,
+uses the current scan only after scoring it and stops after 64 scans
+or on the first excursion outside the quiet range.
+
+Use the same four [retap recordings](recovery.md) and the A4 and Lite
+[Home recordings](../../FINDINGS.md#37-does-the-lite-recover-both-regions)
+for every setting. A clean retap is one contiguous response within the
+return touch and none outside it. The held-start comparison checks the
+screen and Home independently from lift onward and expects silence
+before lift. [Results and limitations](../../FINDINGS.md#55-how-short-a-baseline-should-we-try)
+
+To check assembly only, run this with LLVM on PATH.
+
+```sh
+out=$(mktemp -d)
+for shift in 2 3 4 5; do
+  llvm-mc -triple=sparc -filetype=obj --defsym=BASELINE_SHIFT=$shift \
+    -I firmware firmware/combined.s -o "$out/$shift.o"
+  llvm-objcopy -O binary -j .text "$out/$shift.o" "$out/$shift.text"
+done
+wc -c "$out"/*.text
+```
+
+Each live variant should be 2,696 bytes before packing. Shift 5 is the
+release setting. Shift 3 means eight samples per bank. The 13-sample
+and progressive models exist only in Python.
+
+### Before changing the default
+
+- Use a distinct experimental signature. Update the bridge, replay and
+  host readiness checks together. The first report moves from scan 65 to
+  17 for eight samples per bank. The recovery deadline moves with it.
+- Start at 100 kHz. Compare against the current release on both models.
+  Require 30/30 clean starts, a valid first report, uninterrupted scans,
+  no incorrect lift corrections and no idle screen or Home events.
+- Test held center and Home starts, quick and delayed retaps, light and
+  edge contacts, contact overlap and release. Compare missed touches
+  and false taps with the control. Repeat the overnight check.
+- Time a faster upload separately from steady-state reads. Measure
+  reset to first usable report and the first actual tap after wake.
+  Treat 300 ms for calibration and 750 ms to ready as targets.
