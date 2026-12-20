@@ -1333,3 +1333,42 @@ replay. The second run substitutes fixed inputs after baseline collection.
 Higher wait counts mean more time left until the next scan.
 [Results](FINDINGS.md#50-does-the-combined-touch-program-fit-in-one-scan)
 include both readers and the most demanding inputs tested.
+
+### 51. Follow live fingers and Home
+
+Create an offline replay from either reader's recording.
+
+```sh
+mkdir -p build
+python3 gestures.py examples/gestures-touch-a4.log.gz --html build/a4-replay.html
+python3 gestures.py examples/gestures-touch-a4lite.log.gz --html build/lite-replay.html
+python3 -m unittest test_gestures
+```
+
+Open a replay and jump to **Contact 2**. Watch the outer ring change sides as
+the stronger signal changes. The numbered fingers should stay on their own
+sides. Use **Contact 4** to see Home stay down as a screen finger comes and goes.
+[Results](FINDINGS.md#51-do-finger-ids-survive-live-gestures) include both readers.
+
+To repeat on hardware, run `./build.sh`. Substitute `a4lite` for `a4` on the Lite.
+Leave the reader clear for the first run and let it reboot before the second.
+
+```sh
+python run.py a4 captures/gestures-idle-a4.log --gestures idle
+python run.py a4 captures/gestures-touch-a4.log --gestures touch
+```
+
+Wait for **Touch now**. Allow a short clear interval between gestures.
+These times are approximate seconds after the prompt.
+
+| Seconds | Gesture |
+|---|---|
+| 0–7 | Swipe slowly left to right, then lift. |
+| 7–28 | Hold near the left edge halfway down. Add a second finger near the right edge. Shift pressure between fingers without lifting. |
+| 28–46 | Pinch slowly, leaving a finger-width gap. Spread again. Lift the left finger, wait, then lift the right. |
+| 47–61 | Hold on the right, add the left, then lift the right. Hold the left a few seconds before lifting. |
+| 62–82 | Hold Home, add a finger at screen center, lift the screen finger, then release Home. |
+
+On the Lite use the unmarked spot where the A4's Home mark would be, centered
+horizontally and halfway down the bezel below the display. Finish with both
+hands clear and wait for the summary.

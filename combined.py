@@ -73,6 +73,26 @@ def reference():
         yield report, (home << 31) | a, status, packed, a, b
 
 
+def decode_row(line, row, last, active):
+    if not re.fullmatch(r"C(?: [0-9]+){3}(?: [0-9a-f]{8}){13}", line.strip()):
+        raise ValueError("invalid combined record")
+    fields = line.split()
+    end, rise, fall = map(int, fields[1:4])
+    words = [int(w, 16) for w in fields[4:]]
+    scan, report = multi.decode(words[:6])
+    seq, original, status, peaks, left, a, b = words[6:]
+    if scan != row or seq != scan or not 0 < left < 65536:
+        raise ValueError(f"invalid slot or wait at scan {row}")
+    if end <= last:
+        raise ValueError("non-increasing read times")
+    if active or original:
+        if not last < rise < fall <= end:
+            raise ValueError(f"missing or misplaced pulse at scan {scan}")
+    elif rise or fall:
+        raise ValueError(f"unexpected pulse at scan {scan}")
+    return end, fall - rise, report, original, status, peaks, 65536 - left, a, b
+
+
 def verify(mode, lines):
     if mode not in ("idle", "replay"):
         raise ValueError("unknown combined mode")
@@ -82,32 +102,18 @@ def verify(mode, lines):
     ends = []
     active = False
     outputs = reference() if fixed else repeat(None, COUNT)
-    for row, (line, expected) in enumerate(zip(lines, outputs, strict=True), 65):
-        if not re.fullmatch(r"C(?: [0-9]+){3}(?: [0-9a-f]{8}){13}", line.strip()):
-            raise ValueError("invalid combined record")
-        fields = line.split()
-        end, rise, fall = map(int, fields[1:4])
-        words = [int(w, 16) for w in fields[4:]]
-        scan, report = multi.decode(words[:6])
-        seq, original, status, peaks, left, a, b = words[6:]
-        if scan != row or seq != scan or not 0 < left < 65536:
-            raise ValueError(f"invalid slot or wait at scan {row}")
+    for scan, (line, expected) in enumerate(zip(lines, outputs, strict=True), 65):
+        last = ends[-1] if ends else 0
+        end, width, report, original, status, peaks, wait, a, b = decode_row(line, scan, last, active)
+        ends.append(end)
+        if width:
+            widths.append(width)
         if fixed:
             observed = report, original, status, peaks, a, b
             if observed != expected:
-                raise ValueError(f"scan {row} got {observed}, expected {expected}")
+                raise ValueError(f"scan {scan} got {observed}, expected {expected}")
         elif report != ([], False, False) or original or status >= THRESHOLD or peaks or a or b:
             raise ValueError(f"unexpected idle activity at scan {scan}")
-        last = ends[-1] if ends else 0
-        if end <= last:
-            raise ValueError("non-increasing read times")
-        ends.append(end)
-        if active or original:
-            if not last < rise < fall <= end:
-                raise ValueError(f"missing or misplaced pulse at scan {scan}")
-            widths.append(fall - rise)
-        elif rise or fall:
-            raise ValueError(f"unexpected pulse at scan {scan}")
         contacts, home, cancel = report
         if not fixed:
             phase = "idle"
@@ -125,7 +131,7 @@ def verify(mode, lines):
             phase = "Home"
         else:
             phase = str(len(contacts)) + ("+Home" if home else "")
-        waits[phase].append(65536 - left)
+        waits[phase].append(wait)
         active = bool(original)
     return waits, widths, ends
 
