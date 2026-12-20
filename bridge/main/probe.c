@@ -319,6 +319,15 @@ static bool rollover_sample(void) {
 // Only the producer touches I2C and error while recording. Keep acquiring
 // even when the host pauses between requests or mid-USB transfer.
 #define DRIFT_DEPTH 16
+#define SHORT_BEZEL 0x05
+#define SHORT_BEZEL_SIGNATURE 0x47534c4b
+
+static uint32_t drift_marker(char tag) {
+  if (tag == '+') return 0x47534c38;
+  if (tag == 'J') return 0x47534c3e;
+  if (tag == SHORT_BEZEL) return SHORT_BEZEL_SIGNATURE;
+  return 0;
+}
 
 typedef struct {
   int64_t observed;
@@ -331,8 +340,8 @@ static atomic_bool drift_cancel, drift_done;
 static bool drift_ok;
 static uint32_t drift_signature;
 
-static bool drift_block(drift_record_t* record, uint32_t expected) {
-  unsigned address = 0x1000 + ((expected / 64 - 2) & 3) * 0x1000;
+static bool drift_block(drift_record_t* record, uint32_t block, uint32_t expected) {
+  unsigned address = 0x1000 + (block & 3) * 0x1000;
   uint32_t state[2], again;
   int64_t deadline = esp_timer_get_time() + 2500000;
   for (;;) {
@@ -366,8 +375,11 @@ static bool drift_block(drift_record_t* record, uint32_t expected) {
 
 static void drift_producer(void* unused) {
   static drift_record_t record;
-  for (uint32_t end = 128; ; end += 64) {
-    if (!drift_block(&record, end)) break;
+  // Slot zero always holds the first 64 post-baseline scans.
+  uint32_t baseline = drift_signature == SHORT_BEZEL_SIGNATURE ? 16 : 64;
+  for (uint32_t block = 0; ; ++block) {
+    uint32_t end = baseline + (block + 1) * 64;
+    if (!drift_block(&record, block, end)) break;
     if (drift_cancel) {
       drift_ok = true;
       break;
@@ -436,7 +448,8 @@ static bool status(void) {
   uint32_t id = 0, regs[4] = {0}, sample = 0;
   if (!read_reg(0xb0, regs, 16)) return false;
   // Include the initial and final drift checks, leaving the fast counter alone.
-  if ((regs[0] == 0x47534c38 || regs[0] == 0x47534c3e) && !confirm_heartbeat(regs)) return false;
+  if ((regs[0] == 0x47534c38 || regs[0] == 0x47534c3e || regs[0] == SHORT_BEZEL_SIGNATURE) &&
+      !confirm_heartbeat(regs)) return false;
   if (!read_reg(0xfc, &id, 4) || !memory(0, (uint8_t*)&sample, 4)) return false;
   char line[120];
   snprintf(line, sizeof line, "S %08lx %08lx %08lx %08lx %08lx %08lx", id, regs[0], regs[1], regs[2], regs[3], sample);
@@ -1239,6 +1252,7 @@ void app_main(void) {
       case ']':
       case '\'':
       case 'J':
+      case SHORT_BEZEL:
       case '+':
       case '}':
       case '>':
@@ -1273,6 +1287,9 @@ void app_main(void) {
           ok = upload(live_peaks, sizeof live_peaks) && set(0xe0, 0, 1400);
         } else if (cmd == '\'') {
           ok = upload(rollover, sizeof rollover) && set(0xe0, 0, 50);
+        } else if (cmd == SHORT_BEZEL) {
+          // Wait for scan 17, leaving time to check B4 before block one ends at 80.
+          ok = upload(bezel8, sizeof bezel8) && set(0xe0, 0, 450);
         } else if (cmd == '+' || cmd == 'J') {
           ok = cmd == 'J' ? upload(bezel, sizeof bezel) : upload(drift, sizeof drift);
           ok = ok && set(0xe0, 0, 1400);
@@ -1351,8 +1368,8 @@ void app_main(void) {
           ok = rollover_sample();
           break;
         }
-        if (tag != '+' && tag != 'J') break;
-        if (drift_queue || drift_begin(tag == 'J' ? 0x47534c3e : 0x47534c38)) {
+        if (!drift_marker(tag)) break;
+        if (drift_queue || drift_begin(drift_marker(tag))) {
           ok = drift_send();
           if (!ok) {
             if (drift_stop()) strcpy(error, "ERROR drift USB timeout");

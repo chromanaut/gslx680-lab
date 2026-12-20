@@ -13,7 +13,7 @@ INDEPENDENT_PAGES = {
     "budget": 29, "live_peaks": 11, "rollover": 1, "dual": 12, "dual_replay": 12, "ids": 4, "multi": 6,
     "independent_idle": 3, "independent_basic": 3, "independent_mask": 3, "independent": 3,
     "independent_touch": 3, "independent_coordinates": 8,
-    "irq_periodic": 8, "irq_touch": 8, "irq_missing": 8, "drift": 10, "bezel": 11,
+    "irq_periodic": 8, "irq_touch": 8, "irq_missing": 8, "drift": 10, "bezel": 11, "bezel8": 11,
     "recovery": 11, "recovery6": 11, "recovery_join": 12, "recovery5": 12, "bezel5": 12,
     **{f"boot{n}": 8 for n in (4, 8, 16, 32)},
     **{f"independent_seq{n}": 4 for n in (0, 7, 14, 15, 16)},

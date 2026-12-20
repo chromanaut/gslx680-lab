@@ -40,7 +40,22 @@ Check the elapsed time in the summary. A missing block or final heartbeat invali
 
 ### Check the recorder before a long run
 
-Rebuild the RAM bridge and use the matching runner for both `--drift` and `--bezel`.
+Rebuild the RAM bridge and use the matching runner. Choose `--short-bezel`
+to test the 16-scan baseline with separate screen and Home reports. The
+original `--drift` and `--bezel` modes still use 64 baseline scans.
+
+```sh
+python run.py a4 captures/short-bezel.log --short-bezel 60
+python3 -m lab.drift captures/short-bezel.log
+python3 -m lab.drift examples/short-bezel-stress-a4.log.gz --around 80
+```
+
+Check that the first block spans scans 17–80. Use `--contacts` to locate
+the evening and morning gestures. For the untouched interval, use
+`--blocks FIRST LAST` with only complete clear blocks between those sets.
+Require at least 28,800 seconds between the first and last observations
+for an eight-hour test. Allow extra time for the gestures and block boundaries.
+
 Starting with the first block request, the ESP32 copies and checks each completed block
 independently of USB. It can hold 16 blocks, about 19 seconds at 54 scans per second.
 The log records the reader time when the block became available to copy, the heartbeat,

@@ -627,17 +627,22 @@ with its positive peak in the low half. Both are zero if no screen channel rose 
 The third word pairs the signed bezel difference with the scan index. The last five words mark every channel
 at or above 180, starting with channel 0 in bit 0. Channel 140 is the bezel. A bezel tie wins the point.
 
-For the two fixed-baseline probes the bridge requires two consecutive matching B0/B4 pairs
+For all fixed-baseline probes the bridge requires two consecutive matching B0/B4 pairs
 in at most four reads. A changed signature or I²C failure aborts immediately.
 [Experiment 44](FINDINGS.md#44-can-one-heartbeat-read-combine-two-scans) isolates byte rollover.
 Command `'` replaces the counter with the alternating program (B0 `47534C42`). In this mode
 `/` returns the first and confirmed B4 words in hexadecimal. The fast counter itself changes
 too quickly for the matching-read rule.
 
-The bridge waits for B4 to reach the requested scan and reads the block over I²C. It checks the last scan number again
-after the transfer to catch reuse. The controller can fill three more blocks before overwriting this one.
-Each `/` reply records the reader time in microseconds before transfer, B4 and the block as hex bytes in little-endian word order.
-The log starts with `drift` and the initial B4 and ends with `end` and the final B4, both in decimal.
+The first `/` request starts a task on the ESP32. It waits for each completed block,
+reads it over I²C, rechecks the scan number and verifies the checksum before queuing it.
+The controller can fill three more blocks before overwriting a slot. The ESP32 queue
+holds 16 complete blocks. Overflow invalidates the run.
+
+Each `/` reply records the ESP32 time in microseconds before transfer, B4, the number
+of other blocks waiting at send time (`q`), the copy time in microseconds (`t`) and
+the block as hex bytes in little-endian word order. Older logs omit `q` and `t`.
+The header contains the mode and initial B4. The last line records `end` and the final B4.
 
 [Replay](lab/drift.py) checks consecutive blocks, checksums, advancing clocks, scan index steps modulo four and agreement
 between peaks, masks and reports. A crossing starts when a channel reaches 180 after being below it in the same buffer.
@@ -648,7 +653,16 @@ cycle of four changes. The reader timestamps apply to block observations. Indivi
 
 Command `J` starts the [1,300-byte diagnostic](firmware/bezel.s) with signature `47534C3E`.
 It uses the same blocks and fixed baseline as `+`. The log header begins with `bezel`.
-Only this format assigns bit 31 of the point at register `84` to channel 140 reaching 180.
+
+Command `05` starts [bezel8.s](firmware/bezel8.s) with signature `47534C4B` and
+log mode `short-bezel`. The fixed mean uses eight samples per bank. Slot zero
+covers scans 17–80, then slot one covers 81–144. For either baseline, block
+N (starting at 1) ends at the baseline scan count plus 64 × N. The shorter
+diagnostic shares the averaging code with [combined8.s](firmware/combined8.s)
+and records a single screen point with independent Home. It does not exercise
+finger IDs or lift correction.
+
+Both bezel formats assign bit 31 of the point at register `84` to channel 140 reaching 180.
 Channels 0–139 alone select the screen peak. The other 31 bits hold the usual screen coordinate,
 or zero when the screen peak is below 180. The scan number at `80` and IRQ decision stay the same.
 

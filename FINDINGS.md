@@ -554,6 +554,15 @@ contacts. Acquisition lag peaked at one scan and the final heartbeat
 reached 2,667. This checks short stalls on one reader. The overnight
 test remains open.
 
+The [short-baseline A4 repeat](examples/short-bezel-stress-a4.log.gz)
+used eight samples per bank. Scans 17–2,576 covered 40 consecutive
+blocks over 45.795 seconds between observations. Both ten-second pauses
+again left seven other blocks queued after the first read. The queue
+drained both times. Maximum acquisition lag was one scan and the final
+heartbeat was 2,619. Screen and Home peaked at 31 and 28 respectively,
+with zero crossings. This [diagnostic](firmware/bezel8.s) checks the
+fixed reference independently of multi-touch tracking and lift recovery.
+
 ## 26. How long does controller startup take?
 
 **The current 32-sample baseline takes about 1.19 seconds to collect. Uploading the eight pages takes 99 ms.**

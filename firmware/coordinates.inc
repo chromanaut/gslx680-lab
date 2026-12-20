@@ -290,7 +290,7 @@ combined_return:
 .endif
 .ifdef DRIFT
 .ifdef SEPARATE_BEZEL
-    add %g7, 9, %o0              ! 47534c3e
+    add %g7, BEZEL_SIGNATURE, %o0
 .else
     add %g7, 3, %o0              ! 47534c38
 .endif

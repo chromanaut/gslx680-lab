@@ -161,6 +161,17 @@ def check_independent(out):
         ("80a46046", "80a46045"), ("96102006", "96102005"), ("9001e007", "9001e008")
     ]:
         raise SystemExit("Unexpected changes in five-scan recovery")
+    # The independent recorder changes both scan limits, rounding, shift,
+    # first logged scan and B0 signature. Keep its 64-scan block format.
+    bezel = (out / "bezel.text").read_bytes()
+    short = (out / "bezel8.text").read_bytes()
+    changes = [(bezel[i:i+4].hex(), short[i:i+4].hex()) for i in range(0, len(bezel), 4)
+               if bezel[i:i+4] != short[i:i+4]]
+    if len(bezel) != len(short) or changes != [
+        ("80a46040", "80a46010"), ("9a036010", "9a036004"), ("9b336005", "9b336003"),
+        ("80a46040", "80a46010"), ("bc246041", "bc246011"), ("9001e009", "9001e016"),
+    ]:
+        raise SystemExit("Unexpected changes in eight-sample bezel recorder")
     # The shorter live baseline retains the complete v0.2.0 report path.
     # Check the wait slot, both scan limits, rounded mean, recovery deadlines,
     # earliest lift and experimental signature, in instruction order.
