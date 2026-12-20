@@ -51,11 +51,16 @@ def bits(mask):
 
 
 def decode(reply, expected, previous_index=None, *, separate=False):
-    match = re.fullmatch(rf"/ (\d+) (\d+) ([0-9a-f]{{{WORDS * 8}}})", reply)
+    # Older bridges omit the number of blocks waiting behind this one and
+    # the time (microseconds) to copy it from the controller.
+    match = re.fullmatch(rf"/ (\d+) (\d+) (?:q(\d+) t(\d+) )?([0-9a-f]{{{WORDS * 8}}})", reply)
     if not match:
         raise ValueError("invalid drift record")
     observed, heartbeat = map(int, match.group(1, 2))
-    data = bytes.fromhex(match[3])
+    pending, copy_us = map(int, match.group(3, 4)) if match[3] else (None, None)
+    if pending is not None and (pending > 16 or copy_us == 0):
+        raise ValueError("invalid drift queue depth or copy time")
+    data = bytes.fromhex(match[5])
     end, checksum, *words = struct.unpack(f"<{WORDS}I", data)
     if end != expected or not end <= heartbeat <= end + 3 * SCANS:
         raise ValueError(f"expected drift block ending at {expected}, got {end} with heartbeat {heartbeat}")
@@ -109,7 +114,7 @@ def decode(reply, expected, previous_index=None, *, separate=False):
                 or values[BEZEL] != max(0, max(f.bezel for f in rows))
                 or seen != sum(1 << i for i, value in enumerate(values) if value >= THRESHOLD)):
             raise ValueError(f"inconsistent maxima at scan {end}")
-    return observed, heartbeat, maxima, frames
+    return observed, heartbeat, maxima, frames, pending, copy_us
 
 
 class Run:
@@ -121,6 +126,7 @@ class Run:
         self.heartbeat = start
         self.time = self.blocks = self.screen = self.bezel = self.both = 0
         self.start_time = self.stop_time = None
+        self.max_pending = self.max_copy_us = self.max_lag = 0
         self.index = None
         self.previous = [0, 0]
         self.first_crossing = [None, None]
@@ -129,7 +135,7 @@ class Run:
         self.crossings = [[0] * CHANNELS for _ in range(2)]
 
     def add(self, reply):
-        observed, heartbeat, maxima, frames = decode(
+        observed, heartbeat, maxima, frames, pending, copy_us = decode(
             reply, (self.blocks + 2) * SCANS, self.index, separate=self.separate)
         if observed <= self.time or heartbeat <= self.heartbeat:
             raise ValueError("reader or controller clock stopped or restarted")
@@ -138,6 +144,10 @@ class Run:
         self.blocks += 1
         if self.blocks < self.first or (self.last and self.blocks > self.last):
             return
+        self.max_lag = max(self.max_lag, heartbeat - frames[-1].scan)
+        if pending is not None:
+            self.max_pending = max(self.max_pending, pending)
+            self.max_copy_us = max(self.max_copy_us, copy_us)
         if self.start_time is None:
             self.start_time = observed
         self.stop_time = observed
@@ -175,6 +185,9 @@ class Run:
                  f"Blocks {self.first}–{stop}  {self.span / 1e6:.3f} s between first and last observations"]
         if self.separate:
             lines[0] += f" ({self.both} simultaneous)"
+        if self.max_copy_us:
+            lines.append(f"Max pending {self.max_pending} blocks, max copy {self.max_copy_us / 1000:.1f} ms, "
+                         f"max acquisition lag {self.max_lag} scans")
         for bank, values in enumerate(self.maximum):
             peak = max(values[:BEZEL])
             lines.append(f"{'AB'[bank]}  screen peak {peak} on channel {values.index(peak)}, "

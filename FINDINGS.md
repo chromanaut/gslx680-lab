@@ -543,6 +543,17 @@ The screen peaked at 776 and the bezel at 926. Both buffers recorded one crossin
 Only the short recordings measured individual channels. We still need an overnight run with touches before and after
 to check whether this fixed baseline also preserves sensitivity over time.
 
+### Can the recorder survive a host pause?
+
+During the [A4 stress check](examples/drift-stress-a4.log.gz) the Mac
+stopped requesting blocks for ten seconds after blocks 3 and 19.
+The ESP32 kept reading the controller. On each restart seven more blocks
+were waiting behind the first one returned. The queue drained both times.
+All 40 blocks passed replay, covering scans 65–2,624 with no gaps or
+contacts. Acquisition lag peaked at one scan and the final heartbeat
+reached 2,667. This checks short stalls on one reader. The overnight
+test remains open.
+
 ## 26. How long does controller startup take?
 
 **The current 32-sample baseline takes about 1.19 seconds to collect. Uploading the eight pages takes 99 ms.**
