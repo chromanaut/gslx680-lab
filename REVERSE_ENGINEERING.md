@@ -779,6 +779,37 @@ and all attempted bursts in wire order as 48 hex digits each. The last burst
 passed the checks. This protocol needs a reader that understands its flags and
 trailer. The released eight-byte report is unchanged.
 
+## Combined scan timing
+
+USB commands `1C` and `1F` select [live acquisition](firmware/combined.s)
+(`47534C47`) and [replay](firmware/combined_replay.s) (`47534C48`).
+Both run the 64-scan baseline, independent bezel detection, five-scan lift
+recovery, peak search, centroid calculation, ID assignment and
+[24-byte publication](#multi-touch-report). The controller pulses GPIO9
+during contact, cancellation and the first clear scan. Positions by ID and
+the previous active reading occupy three words at `3238–3243` after the
+recovery state. Calls can overwrite the register previously used to remember
+a contact.
+
+The replay loads 18 grids of 284 bytes into 40 pages at `0C00–1FFF`.
+The first two grids simulate a held start on channels 63 and 140 with
+channel 62 settling one scan later. Scans 71–198 cycle through 16 grids
+eight times. Three channels have 320 subtracted so the recovery code must
+restore them before both peak detection and centroid weighting.
+
+The ESP32 buffers the capture before sending it over USB. It timestamps the
+first accepted report for each scan and both GPIO9 edges. After the next
+report arrives it reads the completed diagnostic slot. Scan 199 completes
+the timing for scan 198. A skipped scan, an unexpected slot number or an
+edge queue overflow fails the run.
+
+After the mode line, each `C` record holds three decimal times in microseconds
+(read completion, rise, fall), then six report words, three slot words
+(scan, strongest point with bezel flag, recovery state and peak), and four
+words at slot offset 296 (peak count and keys, remaining counter, both
+centroids in strength order). Absent edges use zero. [Replay](combined.py)
+subtracts the counter from 65,536 to count wait polls after processing.
+
 ## Sources
 
 - Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.

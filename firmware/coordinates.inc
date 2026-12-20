@@ -8,7 +8,11 @@
     sethi %hi(0x3000), %l2
     cmp %l1, 1
     bne recovery_ready
+.ifdef COMBINED
+    mov 580, %o0                 ! also clear both IDs and the previous IRQ state
+.else
     mov 568, %o0
+.endif
 recovery_init:
     subcc %o0, 4, %o0
     bne recovery_init
@@ -41,6 +45,24 @@ selected:
     umul %l2, 284, %l2
     add %l2, 0xc00, %l2
 .endif
+.ifdef COMBINED_REPLAY
+    ! Grid 0 once, grid 1 five times, then cycle through grids 2..17.
+    ! Use %o6 so %l2 still points at the lift corrections.
+    sub %l1, 71, %o6
+    cmp %o6, 0
+    bge combined_cycle
+    cmp %l1, 65
+    ble combined_grid
+    mov 0, %o6
+    ba combined_grid
+    mov 1, %o6
+combined_cycle:
+    and %o6, 15, %o6
+    add %o6, 2, %o6
+combined_grid:
+    umul %o6, 284, %o6
+    add %o6, 0xc00, %o6
+.endif
     mov 0, %l6                   ! channel
     mov 0, %l7                   ! signed sum
     mov 0, %i0                   ! strongest delta
@@ -66,6 +88,9 @@ difference:
     sub %o4, %o5, %o4
 .ifdef DUAL_REPLAY
     ldsh [%l2 + %o3], %o4
+.endif
+.ifdef COMBINED_REPLAY
+    ldsh [%o6 + %o3], %o4
 .endif
     ! Publish whole words. Halfword stores duplicated the last value on I2C.
     andcc %l6, 1, %g0
@@ -222,11 +247,6 @@ next_row:
 .endif
 
 publish:
-.ifdef LIVE_PEAKS
-    ba peak_scan
-    nop
-peak_return:
-.endif
 .ifdef SEPARATE_BEZEL
     or %l0, %l6, %l0
 .endif
@@ -243,15 +263,35 @@ peak_return:
     or %l0, %lo(0x014001c0), %l0
 synthetic_done:
 .endif
+.ifdef LIVE_PEAKS
+.ifdef COMBINED
+    st %l0, [%g6 + 4]
+    ! Peak detection only sees the glass. Keep Home in the original slot.
+    sll %l0, 1, %l0
+    srl %l0, 1, %l0
+.endif
+    ba peak_scan
+    nop
+peak_return:
+.ifdef COMBINED
+    ld [%g6 + 4], %l0
+.endif
+.endif
     st %l7, [%g6 + 8]
     st %l0, [%g6 + 4]
     st %l1, [%g6]
 .ifdef DRIFT
 .include "drift.inc"
 .endif
+.ifdef COMBINED
+    ba combined_report
+    nop
+combined_return:
+.else
     st %g0, [%g1]                ! invalidate the host pair while updating
     st %l0, [%g1 + 4]
     st %l1, [%g1]
+.endif
 .ifdef DRIFT
 .ifdef SEPARATE_BEZEL
     add %g7, 9, %o0              ! 47534c3e
