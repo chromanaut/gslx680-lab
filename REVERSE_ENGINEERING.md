@@ -20,7 +20,7 @@ All addresses below are hexadecimal.
 ## Image and memory map
 
 **Measured.** The A4 and A4 Lite V1.1.7 flash backups each contain one identical 36,696-byte table at offset `0x21C90C`.
-[The extractor](images.py) identifies it by SHA-256 so it can also find it at other offsets.
+[The extractor](tools/images.py) identifies it by SHA-256 so it can also find it at other offsets.
 
 Each of 139 pages starts with one register/value pair selecting the page at `F0`, followed by 32 pairs writing offsets `00, 04, …, 7C`.
 Both fields are little-endian 32-bit integers.
@@ -120,7 +120,7 @@ The individual fields remain unidentified.
 
 ## How the live probe works
 
-For `--live` and the live phase of `--registers`, [the builder](images.py) prepares two additional page writes for the halted core.
+For `--live` and the live phase of `--registers`, [the builder](tools/images.py) prepares two additional page writes for the halted core.
 The first replaces the dispatch table page, placing a call to `4D80` before or after the original 24 calls in their original order.
 The zero terminator moves to `0F68`.
 The unused word at `0F6C` holds the additive inverse of the new address so the self-check sum stays unchanged.
@@ -169,7 +169,7 @@ The probe never writes to the `FF080000` bank.
 Its final two stores write `FFFFFFFF` to `FF030004` at `1BD0` and `80010000` to `FF080000` at `1BD4`.
 The latter clears bits 8 and 0 relative to the earlier write.
 
-For `--startup`, [the builder](images.py) replaces the instruction at `1BCC` with an unconditional branch that skips its delay slot.
+For `--startup`, [the builder](tools/images.py) replaces the instruction at `1BCC` with an unconditional branch that skips its delay slot.
 The skipped word at `1BD0` balances the original checksum.
 The [probe](firmware/startup.s) enters at `4D80` for mask first or `4D88` for control first.
 It uses the original register window to issue both writes and return to the caller.
@@ -284,7 +284,7 @@ These results leave the cache size, associativity and exact ASI 2 operation open
 
 ## Line boundaries
 
-**Measured.** [The builder](images.py) assembles the [counter read probe](firmware/counter_read.s) ten times with a fixed `READ_ADDRESS` for each variant.
+**Measured.** [The builder](tools/images.py) assembles the [counter read probe](firmware/counter_read.s) ten times with a fixed `READ_ADDRESS` for each variant.
 CI checks each program against experiment 11, allowing only the address in the load before the buffer walk to vary.
 The bridge selects a prebuilt program by tag and resets the controller for each address.
 Each program still issues just one ASI 2 store.
@@ -429,7 +429,7 @@ Both runs used identical SPARC code.
 
 ## Estimating one contact
 
-[The estimator](coordinates.py) works on one set of differences from the first five seconds of per-buffer, per-channel medians.
+[The estimator](lab/coordinates.py) works on one set of differences from the first five seconds of per-buffer, per-channel medians.
 The strongest of channels 0–140 must rise at least 180 counts, the existing replay threshold.
 Channel 140 wins ties with the screen and produces a separate bezel event. Positions 141–149 have no established mapping.
 
@@ -475,7 +475,7 @@ The bridge compares the slot header with the live report and rechecks the slot n
 Each log line contains elapsed seconds, `>` and 74 hexadecimal words.
 The first three words are scan number, report and sum of differences modulo 2³².
 The remaining 71 words hold the differences as signed halfwords with one zero pad.
-[The decoder](reports.py) checks increasing scan numbers, padding, the sum and agreement with Python during capture and replay.
+[The decoder](lab/reports.py) checks increasing scan numbers, padding, the sum and agreement with Python during capture and replay.
 
 ## Compact report timing
 
@@ -488,7 +488,7 @@ A compact record contains `<`, hexadecimal scan and report words, then decimal c
 Both times come from the ESP32-S3 clock in microseconds.
 Timing starts before the first pair and ends when the bridge accepts a pair, before USB formatting.
 
-[The analyzer](compact.py) counts the first observation of each scan number, even if the coordinates stay fixed.
+[The analyzer](lab/compact.py) counts the first observation of each scan number, even if the coordinates stay fixed.
 It divides the number of distinct intervals by the time between the first and last new scans.
 A gap counts as missed scan numbers. A repeated scan must carry the same report.
 The time fraction sums all poll durations over the span from the first poll start to the last completion.
@@ -515,7 +515,7 @@ Times are microseconds on the reader clock. The GPIO9 ISR queues both edges, inc
 Each request waits up to 100 ms for an edge, reads the report and drains queued edges into the record.
 Queue overflow fails the run. An attempt count of zero means none of four read pairs agreed.
 
-[Replay](irq.py) measures high time between adjacent rising and falling events, even across records.
+[Replay](lab/irq.py) measures high time between adjacent rising and falling events, even across records.
 It associates reports only with stable reads whose batch contains a single rise at or before read start.
 A delayed read can see a newer report. The ISR timestamps include interrupt latency.
 
@@ -531,7 +531,7 @@ The [missing-release test](firmware/irq_missing.s) runs the normal scan loop and
 It reports (320, 448) for the first four scans of each 32-scan group and zero for the rest.
 Only the four contact scans trigger GPIO9. The bridge uses the same reader logic in every mode.
 
-[Reader logs](reader.py) start with the mode. Each `&` line starts with the request time on the ESP32-S3 in microseconds.
+[Reader logs](lab/reader.py) start with the mode. Each `&` line starts with the request time on the ESP32-S3 in microseconds.
 An idle line ends with the time the wait expired. A read line gives the rising edge time (zero for a timeout)
 followed by the [compact record](#compact-report-timing). A queued edge can predate the USB request.
 Startup and final checks of the controller signature and heartbeat fall outside the recording.
@@ -556,7 +556,7 @@ The [build](bridge/main/CMakeLists.txt) compiles the SDK sources that provide th
 Each `$` reply records wake cause, GPIO9 level on return, pre-sleep scan in hex, elapsed microseconds in
 `esp_light_sleep_start` and a [compact report](#compact-report-timing).
 Here the read interval starts on return from sleep and includes the pin and wake cause checks.
-[Replay](wake.py) distinguishes GPIO alone (`G`), timer alone (`T`), rejected sleep (`R`) and other or combined causes (`?`).
+[Replay](lab/wake.py) distinguishes GPIO alone (`G`), timer alone (`T`), rejected sleep (`R`) and other or combined causes (`?`).
 
 ## Fixed baseline diagnostic
 
@@ -588,7 +588,7 @@ after the transfer to catch reuse. The controller can fill three more blocks bef
 Each `/` reply records the reader time in microseconds before transfer, B4 and the block as hex bytes in little-endian word order.
 The log starts with `drift` and the initial B4 and ends with `end` and the final B4, both in decimal.
 
-[Replay](drift.py) checks consecutive blocks, checksums, advancing clocks, scan index steps modulo four and agreement
+[Replay](lab/drift.py) checks consecutive blocks, checksums, advancing clocks, scan index steps modulo four and agreement
 between peaks, masks and reports. A crossing starts when a channel reaches 180 after being below it in the same buffer.
 The first sample in a selected interval counts if already above threshold. The index alone cannot reveal a whole missed
 cycle of four changes. The reader timestamps apply to block observations. Individual scans carry no timestamp.
@@ -637,7 +637,7 @@ After each pair the bridge checks B0 = `47534C37` and B4 against the scan number
 The controller clears the stale report header at the warm-up marker.
 Polling includes the time to observe each change over I²C. The markers bound the phases to that precision.
 
-[Replay](boot.py) requires all 120 trials in order and increasing timestamps within each trial.
+[Replay](lab/boot.py) requires all 120 trials in order and increasing timestamps within each trial.
 A clean trial needs scans 2N + 1 and 2N + 2, both clear. Only clean trials contribute to the timing statistics.
 The total ends at Ready. The follow-up tests continuity. The 95th percentile uses nearest rank, the 29th of 30 sorted values.
 Timing excludes USB loading, the counter test and host delays between trials.
@@ -652,7 +652,7 @@ in hex, A first. The [runner](run.py) first records an untouched startup and kee
 Command `)` reads one consecutive verification slot starting with scan 65. It returns the slot scan number and B4 in decimal,
 then the point and ten packed words in hex. Each word holds two signed differences, even channel in the low half.
 The bridge checks the slot number and requires B4 to stay within six scans after the requested scan.
-[Replay](held.py) checks the scan sequence and heartbeat. Odd values of B8 plus the scan number select A.
+[Replay](lab/held.py) checks the scan sequence and heartbeat. Odd values of B8 plus the scan number select A.
 The two warm-up changes leave the parity unchanged.
 
 For each channel, add its rounded startup mean to the signed difference and subtract its rounded untouched mean.
@@ -689,7 +689,7 @@ of the slot sum inside the controller. Its low half gives the corrected positive
 that committed the correction, zero while watching or `FFFF` if the search closed without a change.
 RAM at `3000` holds 141 correction words followed by that state.
 
-[Replay](recovery.py) checks the state transitions, the peak against the recorded channels and agreement with
+[Replay](lab/recovery.py) checks the state transitions, the peak against the recorded channels and agreement with
 the report threshold. Other channels can raise the peak or contribute to the decision. In `--model` mode only
 the 20 recorded channels participate. That mode estimates detection and cannot reconstruct the full centroid.
 
@@ -721,7 +721,7 @@ overflow and only the initial entries are valid.
 
 After the follow-up scan the list stays fixed until reset. The bridge reads it once and appends
 `+ initial final words…` to that scan's `)` line. Counts are decimal and words are hexadecimal.
-[Replay](held.py) checks both groups against the raw differences in channels 60–79.
+[Replay](lab/held.py) checks both groups against the raw differences in channels 60–79.
 For the remaining channels we know the applied amounts but lack the samples to recompute them.
 
 ## Five-scan lift recovery
@@ -732,7 +732,7 @@ the newest five slots, three samples from one buffer and two from the other. The
 uses the same length with the buffer counts reversed. Both checks retain the 64-count stability
 limit and scan 1,088 deadline. The frame format is the same as for command `#`.
 
-[CI](ci.py) checks that only the first eligible scan, loop count and signature change in the assembled
+[CI](tools/ci.py) checks that only the first eligible scan, loop count and signature change in the assembled
 program. Both versions occupy 1,440 bytes before padding to 12 pages.
 
 ## Independent bezel with five-scan recovery
@@ -745,7 +745,7 @@ region closes the search. There is still only one correction group and one follo
 
 The startup reply adds the sum for channel 140 after channels 60–79 in each bank. Each `)`
 reply appends its signed difference in the low half of an extra word, with zero padding above.
-The low half of the status word now holds the corrected screen peak. [Replay](held.py) checks
+The low half of the status word now holds the corrected screen peak. [Replay](lab/held.py) checks
 the flag against the corrected bezel difference, then uses the larger of the two peaks to check
 the recovery state. A one-entry initial trace must name channel 140. The host uses the untouched
 reference to time the gestures independently of the controller's decision.
@@ -814,7 +814,7 @@ After the mode line, each `C` record holds three decimal times in microseconds
 (read completion, rise, fall), then six report words, three slot words
 (scan, strongest point with bezel flag, recovery state and peak), and four
 words at slot offset 296 (peak count and keys, remaining counter, both
-centroids in strength order). Absent edges use zero. [Replay](combined.py)
+centroids in strength order). Absent edges use zero. [Replay](lab/combined.py)
 subtracts the counter from 65,536 to count wait polls after processing.
 
 ## Continuous gesture recording
@@ -825,7 +825,7 @@ between two rows of the [combined capture](#combined-scan-timing). It streams
 each completed row immediately and sends `END` after checking the program
 signature. USB delays that cause a scan gap fail the capture.
 
-The [verifier](gestures.py) checks scan continuity from 65, both copies of the
+The [verifier](lab/gestures.py) checks scan continuity from 65, both copies of the
 report header, the diagnostic slot and the observed GPIO9 edges. It assigns IDs
 again in Python from the two strength-ordered centroids and compares the result
 with the wire records. The logs contain no raw grid, so this checks tracking
@@ -835,7 +835,7 @@ and delivery given the measured centroids. It cannot verify absolute accuracy.
 
 Experiment 52 starts from command `C`. USB commands `16` (idle) and `17`
 (touch) load the live program `47534C47`. Commands `18` and `19` run the
-same [fixed inputs](delivery.py) with normal pulses (`47534C48`) or no
+same [fixed inputs](lab/delivery.py) with normal pulses (`47534C48`) or no
 release pulses (`47534C49`). CI checks that only the signature and the
 instruction selecting the pulse condition differ between the replay images.
 
@@ -868,14 +868,14 @@ with `T` and three ESP32 timestamps in µs (reset assertion, upload start,
 upload end). The first `C` row times the completed read of scan 65. Its
 status word and those of subsequent scans give the lift state in the high
 half and the strongest screen reading in the low half. Held trials also
-return the [correction groups](held.py) from `0x3400` on a `+` line.
+return the [correction groups](lab/held.py) from `0x3400` on a `+` line.
 Each trial ends with `END`.
 
 After the full window, command `15` waits two seconds for any GPIO9 edge.
 The bridge fails on activity or queue overflow. Otherwise it confirms B0
 and B4 with consecutive matching reads and replies `H` with ESP32 time,
 hex signature and decimal scan number. The queue stays armed between
-requests. [Replay](starts.py) requires 1.99–2.5 seconds between samples
+requests. [Replay](lab/starts.py) requires 1.99–2.5 seconds between samples
 and 50–59 scans/s around the observed 54 Hz. It requires the requested
 duration and a final `DONE`. The heartbeat can detect a reset or a sustained
 stall. It cannot exclude a short pause between samples.

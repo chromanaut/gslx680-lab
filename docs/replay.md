@@ -39,63 +39,63 @@ These logs contain no heatmap data. Each command prints a summary of one recordi
 ### Report timing, interrupts and wake
 
 ```sh
-python3 compact.py examples/compact.log.gz
-python3 compact.py examples/compact-idle.log.gz
-python3 irq.py examples/irq-touch.log.gz
-python3 irq.py examples/irq-oem.log.gz
-python3 reader.py examples/reader-idle.log.gz
-python3 reader.py examples/reader-touch.log.gz
-python3 reader.py examples/reader-missing.log.gz
-python3 wake.py examples/wake-control.log.gz
-python3 wake.py examples/wake-periodic.log.gz
-python3 wake.py examples/wake-contact.log.gz
-python3 wake.py examples/wake-touch.log.gz
+python3 -m lab.compact examples/compact.log.gz
+python3 -m lab.compact examples/compact-idle.log.gz
+python3 -m lab.irq examples/irq-touch.log.gz
+python3 -m lab.irq examples/irq-oem.log.gz
+python3 -m lab.reader examples/reader-idle.log.gz
+python3 -m lab.reader examples/reader-touch.log.gz
+python3 -m lab.reader examples/reader-missing.log.gz
+python3 -m lab.wake examples/wake-control.log.gz
+python3 -m lab.wake examples/wake-periodic.log.gz
+python3 -m lab.wake examples/wake-contact.log.gz
+python3 -m lab.wake examples/wake-touch.log.gz
 ```
 
 ### Idle drift and false touches
 
 ```sh
-python3 reader.py examples/reader-idle-30m.log.gz
-python3 drift.py examples/drift-idle.log.gz
-python3 drift.py examples/drift-touch.log.gz --around 554
+python3 -m lab.reader examples/reader-idle-30m.log.gz
+python3 -m lab.drift examples/drift-idle.log.gz
+python3 -m lab.drift examples/drift-touch.log.gz --around 554
 ```
 
 ### Home presses and slides
 
 ```sh
-python3 drift.py examples/a4-bezel-idle.log.gz
-python3 drift.py examples/a4-bezel-touch.log.gz --contacts
-python3 drift.py examples/a4-independent-bezel-idle.log.gz
-python3 drift.py examples/a4-independent-bezel-touch.log.gz --contacts
-python3 home.py examples/a4-independent-bezel-touch.log.gz
-python3 home.py examples/lite-home-idle.log.gz
-python3 home.py examples/lite-home-touch.log.gz
+python3 -m lab.drift examples/a4-bezel-idle.log.gz
+python3 -m lab.drift examples/a4-bezel-touch.log.gz --contacts
+python3 -m lab.drift examples/a4-independent-bezel-idle.log.gz
+python3 -m lab.drift examples/a4-independent-bezel-touch.log.gz --contacts
+python3 -m lab.home examples/a4-independent-bezel-touch.log.gz
+python3 -m lab.home examples/lite-home-idle.log.gz
+python3 -m lab.home examples/lite-home-touch.log.gz
 ```
 
 ### Startup and lift recovery
 
 ```sh
-python3 boot.py examples/boot.log.gz
-python3 held.py examples/held-idle.log.gz
-python3 held.py examples/held-touch.log.gz
-python3 held.py examples/recovery-idle.log.gz
-python3 held.py examples/recovery-touch.log.gz
-python3 held.py examples/recovery-window.log.gz --compare
-python3 held.py examples/six-idle.log.gz
-python3 held.py examples/six-window.log.gz --compare
-python3 held.py examples/join-idle.log.gz
-python3 held.py examples/join-window.log.gz --compare
-python3 held.py examples/five-idle.log.gz
-python3 held.py examples/five-window.log.gz --compare
+python3 -m lab.boot examples/boot.log.gz
+python3 -m lab.held examples/held-idle.log.gz
+python3 -m lab.held examples/held-touch.log.gz
+python3 -m lab.held examples/recovery-idle.log.gz
+python3 -m lab.held examples/recovery-touch.log.gz
+python3 -m lab.held examples/recovery-window.log.gz --compare
+python3 -m lab.held examples/six-idle.log.gz
+python3 -m lab.held examples/six-window.log.gz --compare
+python3 -m lab.held examples/join-idle.log.gz
+python3 -m lab.held examples/join-window.log.gz --compare
+python3 -m lab.held examples/five-idle.log.gz
+python3 -m lab.held examples/five-window.log.gz --compare
 ```
 
 ### Screen and bezel recovery
 
 ```sh
-python3 held.py examples/combined-idle.log.gz
-python3 held.py examples/combined-touch.log.gz
-python3 held.py examples/lite-combined-idle.log.gz
-python3 held.py examples/lite-combined-touch.log.gz --compare
-python3 held.py examples/lite-combined-boundary.log.gz --compare
-python3 held.py examples/lite-combined-center.log.gz --compare
+python3 -m lab.held examples/combined-idle.log.gz
+python3 -m lab.held examples/combined-touch.log.gz
+python3 -m lab.held examples/lite-combined-idle.log.gz
+python3 -m lab.held examples/lite-combined-touch.log.gz --compare
+python3 -m lab.held examples/lite-combined-boundary.log.gz --compare
+python3 -m lab.held examples/lite-combined-center.log.gz --compare
 ```

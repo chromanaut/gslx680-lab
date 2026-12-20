@@ -16,7 +16,7 @@ Keep the host awake and connected over USB.
 
 ```sh
 python run.py a4lite captures/idle-30m.log --reader idle --seconds 1800
-python3 reader.py captures/idle-30m.log
+python3 -m lab.reader captures/idle-30m.log
 ```
 
 Look for zero rising edges and zero report reads. The runner also checks the controller heartbeat before and after the recording.
@@ -25,12 +25,12 @@ Look for zero rising edges and zero report reads. The runner also checks the con
 
 ```sh
 python run.py a4lite captures/drift.log --drift 60
-python3 drift.py captures/drift.log --channels
+python3 -m lab.drift captures/drift.log --channels
 ```
 
 Compare the screen and bezel peaks in each buffer with the threshold of 180.
 If there is a crossing, use `--around` with the first scan number in the summary to see the neighboring scans.
-For example, `python3 drift.py captures/drift.log --around 128` shows scans 124–132.
+For example, `python3 -m lab.drift captures/drift.log --around 128` shows scans 124–132.
 
 For a longer test, change the filename and the duration in seconds. Allow about 160 MB for eight hours.
 The diagnostic keeps the same baseline throughout. Use `--blocks FIRST LAST` to summarize just the untouched
@@ -44,7 +44,7 @@ Use the counter build without an OEM backup. Leave the screen and bezel untouche
 
 ```sh
 python run.py a4lite captures/boot.log --boot
-python3 boot.py captures/boot.log
+python3 -m lab.boot captures/boot.log
 ```
 
 The bridge resets the touch controller 120 times over USB power. Each group of four uses 32, 16, 8 and 4 baseline
@@ -95,9 +95,9 @@ include three idle runs.
 Compare the original recording with the two-row model, then check the new controller recording.
 
 ```sh
-python3 held.py examples/held-touch.log.gz
-python3 held.py examples/held-touch.log.gz --model
-python3 held.py examples/recovery-touch.log.gz
+python3 -m lab.held examples/held-touch.log.gz
+python3 -m lab.held examples/held-touch.log.gz --model
+python3 -m lab.held examples/recovery-touch.log.gz
 ```
 
 ## 29. Test quick retaps and long holds
@@ -107,7 +107,7 @@ Use the counter build without a backup. Start with the screen clear. This uses t
 
 ```sh
 python run.py a4lite captures/window.log --held-start recover-window
-python3 held.py captures/window.log --compare
+python3 -m lab.held captures/window.log --compare
 ```
 
 - **Six quick retaps.** Hold the center until **Again**. Lift and immediately tap the same spot once.
@@ -132,7 +132,7 @@ Start the next run with the panel clear and follow the [same nine gestures](#29-
 
 ```sh
 python run.py a4lite captures/six-window.log --held-start six-window
-python3 held.py captures/six-window.log --compare
+python3 -m lab.held captures/six-window.log --compare
 ```
 
 For the ten trials with a pause between lift and tap, use `--held-start six-touch` with a fresh log path.
@@ -151,7 +151,7 @@ Run the [six quick retaps and three long holds](#29-test-quick-retaps-and-long-h
 
 ```sh
 python run.py a4lite captures/join-window.log --held-start join-window
-python3 held.py captures/join-window.log --compare
+python3 -m lab.held captures/join-window.log --compare
 ```
 
 Each correction line lists the channel numbers and amounts added, first at the lift decision and again one scan
@@ -173,7 +173,7 @@ After the reader reboots, start with the panel clear. Follow the [same nine gest
 
 ```sh
 python run.py a4lite captures/five-window.log --held-start five-window
-python3 held.py captures/five-window.log --compare
+python3 -m lab.held captures/five-window.log --compare
 ```
 
 The first summary scores the controller. The last two lines compare six and five stable scans with a

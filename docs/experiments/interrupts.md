@@ -23,7 +23,7 @@ Lift between gestures. The terminal shows changes and saves every poll, includin
 To see the [timing summary](../../FINDINGS.md#21-how-fast-can-the-reader-receive-coordinates) again, run the following command.
 
 ```sh
-python3 compact.py captures/compact.log
+python3 -m lab.compact captures/compact.log
 ```
 
 For an idle comparison, run both commands with the screen clear throughout, waiting for the reader to reboot between them.

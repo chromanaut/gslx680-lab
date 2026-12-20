@@ -7,26 +7,15 @@ import subprocess
 import sys
 import time
 
-import boot
-import budget
-import combined
-import delivery
-import drift
-import dual
-import gestures
-import held
-import ids
-import irq
-import multi
-import reader
-import rollover
-import starts
-import wake
-from compact import parse_poll, summarize
-from images import LINE_READS, PERIOD_READS
-from reports import decode, decode_peaks
+from lab import (
+    boot, budget, combined, delivery, drift, dual, gestures, held,
+    ids, irq, multi, reader, rollover, starts, wake,
+)
+from lab.compact import parse_poll, summarize
+from lab.paths import ROOT
+from lab.reports import decode, decode_peaks
+from tools.images import LINE_READS, PERIOD_READS
 
-ROOT = Path(__file__).resolve().parent
 BUILD = ROOT / "build"
 
 

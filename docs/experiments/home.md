@@ -16,7 +16,7 @@ Start with the non-Lite A4 and leave it untouched for the first recording.
 ```sh
 python run.py a4 captures/a4-bezel-idle.log --drift 10
 python run.py a4 captures/a4-bezel-touch.log --drift 64
-python3 drift.py captures/a4-bezel-touch.log --contacts
+python3 -m lab.drift captures/a4-bezel-touch.log --contacts
 ```
 
 Wait for **Recording** before touching the reader. Leave a clear gap between gestures.
@@ -39,7 +39,7 @@ idle run. Start the second command with both regions clear and wait for **Record
 ```sh
 python run.py a4 captures/a4-independent-bezel-idle.log --bezel 15
 python run.py a4 captures/a4-independent-bezel-touch.log --bezel 64
-python3 drift.py captures/a4-independent-bezel-touch.log --contacts
+python3 -m lab.drift captures/a4-independent-bezel-touch.log --contacts
 ```
 
 1. Tap Home twice, then tap the glass just above Home twice. Leave gaps between taps.
@@ -67,8 +67,8 @@ middle of the screen where the A4 has its Home symbol. Leave the reader clear fo
 ```sh
 python run.py a4lite captures/lite-home-idle.log --bezel 12
 python run.py a4lite captures/lite-home-touch.log --bezel 69
-python3 drift.py captures/lite-home-touch.log --contacts
-python3 home.py captures/lite-home-touch.log
+python3 -m lab.drift captures/lite-home-touch.log --contacts
+python3 -m lab.home captures/lite-home-touch.log
 ```
 
 Wait for **Recording** on the second run. Lift fully between gestures.
@@ -79,10 +79,10 @@ Wait for **Recording** on the second run. Lift fully between gestures.
 4. Hold the bezel and add a finger at screen center. Lift the screen finger first, then the bezel finger.
 5. Hold the center and add a finger on the bezel. Lift the bezel finger first, then the screen finger.
 
-[Replay](../../home.py) shows each bezel interval and the decision on release. Expect four Home actions
+[Replay](../../lab/home.py) shows each bezel interval and the decision on release. Expect four Home actions
 (two taps and two combined holds), four cancelled slides and no actions from the screen taps.
 The [recorded results](../../FINDINGS.md#35-can-a-reader-distinguish-home-presses-from-slides) also cover
-the A4 and simulated missed reports. Run `python3 -m unittest test_home` to repeat those checks.
+the A4 and simulated missed reports. Run `python3 -m unittest tests.test_home` to repeat those checks.
 
 ## 36. Recover the bezel and screen after a held start
 
@@ -92,7 +92,7 @@ the first hold prompt in the second test. The idle check takes about two minutes
 ```sh
 python run.py a4 captures/combined-idle.log --held-start combined-idle
 python run.py a4 captures/combined-touch.log --held-start combined-touch
-python3 held.py captures/combined-touch.log
+python3 -m lab.held captures/combined-touch.log
 ```
 
 Follow the terminal prompts. Hold Home through the first restart and lift when prompted.
@@ -137,6 +137,6 @@ python run.py a4lite captures/lite-combined-center.log --held-start combined-cen
 4. The last command repeats just the screen-center startup. Aim for the center of the Home button
    area when prompted to hold Home.
 
-Run `python3 held.py captures/lite-combined-touch.log --compare` to compare the recorded Home
+Run `python3 -m lab.held captures/lite-combined-touch.log --compare` to compare the recorded Home
 decision with an offline filter. The final score always uses the original reports.
 [The Lite results](../../FINDINGS.md#37-does-the-lite-recover-both-regions) include the cancelled press and the retry.

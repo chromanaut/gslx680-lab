@@ -36,7 +36,7 @@ jobs:
           echo /usr/lib/llvm-18/bin >> "$GITHUB_PATH"
 
       - name: Check tracked files, replay captures and assemble SPARC programs
-        run: python3 ci.py
+        run: python3 -m tools.ci
 
       - name: Rebuild the A4 program from a source archive
-        run: python3 release.py v0.0.0
+        run: python3 -m tools.release v0.0.0

@@ -14,9 +14,9 @@ with either saved run. [Results](../../FINDINGS.md#49-can-one-read-carry-two-fin
 include a mixed coordinate caught during a lift.
 
 ```sh
-python3 multi.py examples/multi-a4.log.gz
-python3 multi.py examples/multi-a4lite.log.gz
-python3 -m unittest test_multi
+python3 -m lab.multi examples/multi-a4.log.gz
+python3 -m lab.multi examples/multi-a4lite.log.gz
+python3 -m unittest tests.test_multi
 ```
 
 To test the bus, run `./build.sh` and choose the command for the connected reader.
@@ -28,7 +28,7 @@ python run.py a4lite captures/multi-a4lite.log --multi
 ```
 
 Look for **2,048 verified** on each reader. Retries are expected when the controller
-updates a report during a read. Run `python3 multi.py captures/multi-a4.log` to
+updates a report during a read. Run `python3 -m lab.multi captures/multi-a4.log` to
 check a saved capture again. The verifier checks every accepted report against
 the expected contacts and confirms that every discarded burst needed a retry.
 
@@ -37,9 +37,9 @@ the expected contacts and confirms that every discarded burst needed a retry.
 Verify the saved reports, scan numbers and GPIO9 pulses with Python alone.
 
 ```sh
-python3 combined.py examples/combined-idle-a4.log.gz
-python3 combined.py examples/combined-replay-a4lite.log.gz
-python3 -m unittest test_combined_scans
+python3 -m lab.combined examples/combined-idle-a4.log.gz
+python3 -m lab.combined examples/combined-replay-a4lite.log.gz
+python3 -m unittest tests.test_combined_scans
 ```
 
 To repeat on a reader, run `./build.sh`. Keep the screen and bezel clear.
@@ -62,9 +62,9 @@ Create an offline replay from either reader's recording.
 
 ```sh
 mkdir -p build
-python3 gestures.py examples/gestures-touch-a4.log.gz --html build/a4-replay.html
-python3 gestures.py examples/gestures-touch-a4lite.log.gz --html build/lite-replay.html
-python3 -m unittest test_gestures
+python3 -m lab.gestures examples/gestures-touch-a4.log.gz --html build/a4-replay.html
+python3 -m lab.gestures examples/gestures-touch-a4lite.log.gz --html build/lite-replay.html
+python3 -m unittest tests.test_gestures
 ```
 
 Open a replay and jump to **Contact 2**. Watch the outer ring change sides as
@@ -102,9 +102,9 @@ without hardware. The checker compares every contact, ID, Home flag,
 cancellation and clear report with the scripted inputs.
 
 ```sh
-python3 delivery.py examples/delivery-normal-a4.log.gz
-python3 delivery.py examples/delivery-missing-a4lite.log.gz
-python3 -m unittest test_delivery
+python3 -m lab.delivery examples/delivery-normal-a4.log.gz
+python3 -m lab.delivery examples/delivery-missing-a4lite.log.gz
+python3 -m unittest tests.test_delivery
 ```
 
 To repeat on hardware, run `./build.sh` and substitute `a4lite` for `a4`
@@ -139,10 +139,10 @@ from either reader without hardware. The [reset protocol](../../REVERSE_ENGINEER
 explains the timing and heartbeat checks.
 
 ```sh
-python3 starts.py examples/starts-idle-a4.log.gz
-python3 starts.py examples/starts-home-a4lite.log.gz
-python3 starts.py examples/starts-center-a4lite.log.gz
-python3 -m unittest test_starts
+python3 -m lab.starts examples/starts-idle-a4.log.gz
+python3 -m lab.starts examples/starts-home-a4lite.log.gz
+python3 -m lab.starts examples/starts-center-a4lite.log.gz
+python3 -m unittest tests.test_starts
 ```
 
 To repeat, run `./build.sh`. Use `a4lite` for the Lite. Let the reader
