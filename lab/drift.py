@@ -118,10 +118,18 @@ def decode(reply, expected, previous_index=None, *, separate=False):
 
 
 class Run:
-    def __init__(self, start, first=1, last=None, *, separate=False):
-        if not 65 <= start < 128 or first < 1 or (last is not None and last < first):
+    @classmethod
+    def from_header(cls, line, first=1, last=None):
+        header = re.fullmatch(r"(drift|bezel|short-bezel) (\d+)", line.strip())
+        if not header:
+            raise ValueError("missing initial heartbeat")
+        return cls(int(header[2]), first, last, separate=header[1] == "bezel", short=header[1] == "short-bezel")
+
+    def __init__(self, start, first=1, last=None, *, separate=False, short=False):
+        self.baseline = 16 if short else 64
+        if not self.baseline < start < self.block_end(1) or first < 1 or (last is not None and last < first):
             raise ValueError("invalid start or block range")
-        self.separate = separate
+        self.separate = separate or short
         self.first, self.last = first, last
         self.heartbeat = start
         self.time = self.blocks = self.screen = self.bezel = self.both = 0
@@ -134,9 +142,17 @@ class Run:
         self.samples = [[0] * CHANNELS for _ in range(2)]
         self.crossings = [[0] * CHANNELS for _ in range(2)]
 
+    def block_end(self, block):
+        return self.baseline + block * SCANS
+
+    def block_for(self, scan):
+        if scan <= self.baseline:
+            raise ValueError("scan inside baseline")
+        return 1 + (scan - self.baseline - 1) // SCANS
+
     def add(self, reply):
         observed, heartbeat, maxima, frames, pending, copy_us = decode(
-            reply, (self.blocks + 2) * SCANS, self.index, separate=self.separate)
+            reply, self.block_end(self.blocks + 1), self.index, separate=self.separate)
         if observed <= self.time or heartbeat <= self.heartbeat:
             raise ValueError("reader or controller clock stopped or restarted")
         self.time, self.heartbeat = observed, heartbeat
@@ -180,7 +196,7 @@ class Run:
 
     def summary(self):
         stop = self.last or self.blocks
-        lines = [f"Scans {self.first * SCANS + 1}–{(stop + 1) * SCANS}  "
+        lines = [f"Scans {self.block_end(self.first - 1) + 1}–{self.block_end(stop)}  "
                  f"{self.screen} screen, {self.bezel} bezel reports",
                  f"Blocks {self.first}–{stop}  {self.span / 1e6:.3f} s between first and last observations"]
         if self.separate:
@@ -235,19 +251,16 @@ def replay(path, first=1, last=None, around=None, contacts=False, *, on_bezel_re
     contact = None
     opener = gzip.open if path.suffix == ".gz" else open
     with opener(path, "rt", encoding="ascii") as log:
-        header = re.fullmatch(r"(drift|bezel) (\d+)", log.readline().strip())
-        if not header:
-            raise ValueError("missing initial heartbeat")
-        run = Run(int(header[2]), first, last, separate=header[1] == "bezel")
+        run = Run.from_header(log.readline(), first, last)
         if on_bezel_report is not None and not run.separate:
             raise ValueError("independent bezel reports required")
-        if around is not None and (around <= first * SCANS or (last and around > (last + 1) * SCANS)):
+        if around is not None and (around <= run.block_end(first - 1) or (last and around > run.block_end(last))):
             raise ValueError("requested scan outside selected blocks")
         for line in log:
             end = re.fullmatch(r"end (\d+)", line.strip())
             if end:
                 run.finish(int(end[1]))
-                if around is not None and around > (run.blocks + 1) * SCANS:
+                if around is not None and around > run.block_end(run.blocks):
                     raise ValueError("requested scan outside selected blocks")
                 if log.read(1):
                     raise ValueError("unexpected data after final heartbeat")

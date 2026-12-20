@@ -1,7 +1,7 @@
 ! Keep all 64 reports and threshold masks in a block, plus the largest
 ! positive difference for each channel in each buffer. Four blocks rotate
-! through 1000, 2000, 3000 and 4000. Scan 65 starts the first one.
-    sub %l1, 65, %i6
+! through 1000, 2000, 3000 and 4000. Start after both means are ready.
+    sub %l1, (BASELINE_SCANS + 1), %i6
     srl %i6, 6, %i5
     and %i5, 3, %i5
     add %i5, 1, %i5

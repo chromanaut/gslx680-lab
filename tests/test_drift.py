@@ -92,6 +92,46 @@ class DriftTests(unittest.TestCase):
         self.assertEqual([c.args[1:] for c in check.call_args_list], [("J", "47534c3e"), ("S", "47534c3e")])
         self.assertEqual(log.getvalue().splitlines(), ["bezel 86", *replies, "end 545"])
 
+    def test_short_capture(self):
+        rows = [block(end, separate=True) for end in range(80, 465, 64)]
+        log = StringIO()
+        with (patch("run.check", side_effect=[35, 492]) as check,
+              patch("run.command", side_effect=rows), redirect_stdout(StringIO())):
+            capture_drift(None, log, 6, short=True)
+        self.assertEqual([c.args[1:] for c in check.call_args_list], [("\x05", "47534c4b"), ("S", "47534c4b")])
+        self.assertEqual(log.getvalue().splitlines(), ["short-bezel 35", *rows, "end 492"])
+
+    def test_short_scan_windows_and_home(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "short.log"
+            rows = ["short-bezel 35", block(80, {80: {140: 220}}, separate=True),
+                    block(144, {81: {140: 240}}, separate=True), "end 164"]
+            path.write_text("\n".join(rows))
+            home = []
+            run = drift.replay(path, on_bezel_report=lambda scan, p, h: home.append(scan) if h else None)
+            self.assertEqual(home, [80, 81])
+            self.assertEqual([run.block_for(i) for i in (17, 80, 81, 144, 145)], [1, 1, 2, 2, 3])
+            self.assertIn("Scans 17–144", run.summary())
+            with self.assertRaises(ValueError):
+                run.block_for(16)
+            with redirect_stdout(StringIO()) as out:
+                selected = drift.replay(path, 2, 2, around=81)
+            self.assertIn("81 A ", out.getvalue())
+            self.assertIn("Scans 81–144", selected.summary())
+            for scan in (80, 145):
+                with self.assertRaisesRegex(ValueError, "outside"):
+                    drift.replay(path, 2, 2, around=scan)
+
+    def test_baselines_cannot_be_interchanged(self):
+        for header in ("short-bezel 16", "short-bezel 80", "bezel 35", "drift 17"):
+            with self.subTest(header=header), self.assertRaises(ValueError):
+                drift.Run.from_header(header)
+        # A heartbeat of 70 is valid for either program. Require the right
+        # block number even when that initial check alone cannot distinguish them.
+        for header, end in (("short-bezel 70", 128), ("bezel 70", 80)):
+            with self.subTest(header=header), self.assertRaisesRegex(ValueError, "block"):
+                drift.Run.from_header(header).add(block(end, separate=True))
+
     def test_corruption(self):
         record = block(128)
         prefix, body = record.rsplit(" ", 1)
@@ -221,6 +261,16 @@ class DriftTests(unittest.TestCase):
         self.assertEqual((run.blocks, run.span), (40, 45_774_000))
         self.assertEqual((run.screen, run.bezel, run.max_lag), (0, 0, 1))
         # The Mac paused after blocks 3 and 19. Both backlogs drained.
+        for first in (4, 20):
+            self.assertEqual(drift.replay(path, first, first).max_pending, 7)
+            self.assertEqual(drift.replay(path, first + 7, first + 7).max_pending, 0)
+
+    def test_short_bezel_after_host_pauses(self):
+        path = EXAMPLES / "short-bezel-stress-a4.log.gz"
+        run = drift.replay(path)
+        self.assertEqual((run.baseline, run.blocks, run.span), (16, 40, 45_794_918))
+        self.assertEqual((run.screen, run.bezel, run.max_lag), (0, 0, 1))
+        self.assertIn("Scans 17–2576", run.summary())
         for first in (4, 20):
             self.assertEqual(drift.replay(path, first, first).max_pending, 7)
             self.assertEqual(drift.replay(path, first + 7, first + 7).max_pending, 0)

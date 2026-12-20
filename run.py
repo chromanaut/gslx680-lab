@@ -352,12 +352,17 @@ def capture_rollover(port, log):
         print(command(port, "/"), file=log)
 
 
-def capture_drift(port, log, seconds, *, separate=False):
+def capture_drift(port, log, seconds, *, separate=False, short=False):
     print("Keep the panel clear while collecting the baseline.", flush=True)
-    signature = "47534c3e" if separate else "47534c38"
-    start = check(port, "J" if separate else "+", signature)
-    print("bezel" if separate else "drift", start, file=log, flush=True)
-    run = drift.Run(start, separate=separate)
+    if short:
+        mode, op, signature = "short-bezel", "\x05", "47534c4b"
+    elif separate:
+        mode, op, signature = "bezel", "J", "47534c3e"
+    else:
+        mode, op, signature = "drift", "+", "47534c38"
+    header = f"{mode} {check(port, op, signature)}"
+    print(header, file=log, flush=True)
+    run = drift.Run.from_header(header)
     print("Recording. For idle tests leave the panel untouched.", flush=True)
     try:
         while run.span < seconds * 1_000_000:
@@ -766,6 +771,8 @@ def run():
     mode.add_argument("--reader", choices=("idle", "touch", "missing"), help="read on rising edges with release recovery")
     mode.add_argument("--irq", choices=irq.COMMANDS, help="record GPIO9 edges alongside eight-byte reports")
     mode.add_argument("--rollover", action="store_true", help="compare single and confirmed B4 reads across a carry")
+    mode.add_argument("--short-bezel", type=int, metavar="SECONDS",
+                      help="log screen and bezel with a fixed eight-sample baseline per bank")
     mode.add_argument("--bezel", type=int, metavar="SECONDS", help="log independent bezel and screen signals")
     mode.add_argument("--drift", type=int, metavar="SECONDS", help="track every scan against a fixed baseline")
     mode.add_argument("--compact", type=int, metavar="SECONDS", help="time the eight-byte coordinate report")
@@ -809,7 +816,8 @@ def run():
     diagnostic = (args.held_start or args.budget or args.boot or args.setup or args.live or args.registers or args.startup
                   or args.visibility or args.freshness or args.word_map or args.counter_read or args.line_sweep or args.period_sweep
                   or args.eviction or args.independent)
-    durations = (args.touch, args.coordinates, args.peaks, args.dual, args.dual_replay, args.compact, args.drift, args.bezel)
+    drift_seconds = (args.drift, args.bezel, args.short_bezel)
+    durations = (args.touch, args.coordinates, args.peaks, args.dual, args.dual_replay, args.compact, *drift_seconds)
     streaming = (args.delivery or args.gestures or args.combined or args.multi or args.ids or args.rollover
                  or args.wake is not None or any(n is not None for n in durations))
     startup = args.short_start or args.multi_start
@@ -885,9 +893,10 @@ def run():
                 with args.log.open("x") as log:
                     capture_rollover(port, log)
                 print(rollover.replay(args.log))
-            elif args.drift is not None or args.bezel is not None:
+            elif any(drift_seconds):
                 with args.log.open("x") as log:
-                    capture_drift(port, log, args.drift or args.bezel, separate=args.bezel is not None)
+                    capture_drift(port, log, args.drift or args.bezel or args.short_bezel,
+                                  separate=args.bezel is not None, short=args.short_bezel is not None)
             elif args.compact is not None:
                 with args.log.open("x") as log:
                     capture_compact(port, log, args.compact)
