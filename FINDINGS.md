@@ -1753,3 +1753,26 @@ The first run shows two limits of the test.
 This checks the point and Home flag before finger ID assignment.
 It does not measure reader actions. Repeat on the Lite before drawing
 a conclusion for both models.
+
+## 57. Does short calibration preserve first and edge taps?
+
+**Both programs passed all eight taps apiece on the marked A4.** Each
+round began with a gentle center tap after a clear reset, followed by
+left, right and bottom taps. All 16 presses stayed in the requested region
+with a single finger ID and a release interrupt. None triggered Home or
+a cancellation. The [two idle rounds](examples/first-taps-idle-a4.log.gz)
+had 1,025 clear scans each and peak counts of 23 and 29 against 180.
+
+| [Tap round](examples/first-taps-touch-a4.log.gz) | Samples per bank | Reset to first report (ms) | First center peak | First bottom point (x, y) |
+|---|---:|---:|---:|---|
+| 1 | 32 | 1,803.33 | 544 | 288, 833 |
+| 2 | 8 | 921.88 | 375 | 306, 848 |
+| 3 | 8 | 921.86 | 374 | 293, 849 |
+| 4 | 32 | 1,804.79 | 471 | 313, 835 |
+
+The shorter baseline saved about 0.88 s per reset. All four bottom taps
+started on the last sensor row. The [procedure](docs/experiments/startup.md#57-compare-first-and-edge-taps)
+checks controller reports and interrupts. Finger placement and pressure
+varied, so the peak differences cannot establish a change in sensitivity.
+The first contacts arrived 2.72–3.69 s after readiness. A tap during
+startup or immediately after the first report remains untested here.
