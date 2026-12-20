@@ -1,0 +1,88 @@
+# Coordinates and finger IDs
+
+[Experiment index](README.md#coordinates-and-finger-ids) · [Offline replay](../replay.md) · [Reader setup](../reader.md)
+
+Experiments 45 and 46 run offline. Use the counter build to repeat 47 and 48 on a reader.
+Run commands from the repository root.
+
+> Before a hardware run, [test the connection](../reader.md#1-test-the-connection-with-the-sparc-counter). Keep USB connected and skip the ESP-IDF flash commands.
+
+## 45. Follow two fingers through a change of strength
+
+Use the saved Lite gestures. This experiment needs only Python and a browser.
+
+```sh
+python3 view.py examples/peaks-touch.log.gz fingers.html
+python3 -m unittest test_tracking
+```
+
+Open `fingers.html` and press **Play**. Under **Markers**, switch between **Finger IDs**
+and **Signal strength**. The controller's reported point can jump to the stronger finger
+while the numbered rings follow their previous positions. At 39.94 seconds the right finger
+lifts and the left keeps ID 1. Select **Grid only** to read the numbers under the markers.
+
+[Results](../../FINDINGS.md#45-can-we-keep-finger-ids-when-the-stronger-contact-changes)
+cover seven intervals in four recordings. The IDs are calculated offline.
+
+## 46. Test crossings, merges and ambiguous lifts
+
+Run the simulation from the lab root with Python 3.10 or newer. No reader is required.
+
+```sh
+python3 crossings.py --html crossing-replay.html
+python3 -m unittest test_crossings
+```
+
+Open `crossing-replay.html` locally. Switch between **Pass through** and **Reverse**
+at sample 13. The simulated fingers end on opposite sides in the two cases, yet the
+tracker saw exactly the same input. Compare **Two rows** with **Half-row shift**
+to see how grid alignment changes the result.
+
+The terminal summarizes 144 trials per gesture. The replay offers a clean signal and
+one illustrative Lite background. [Results and assumptions](../../FINDINGS.md#46-when-do-finger-ids-become-ambiguous)
+explain the difference between a match at the end and continuous tracking.
+
+## 47. Verify both coordinates on the controller
+
+Check a saved A4 or Lite run with Python alone. Each command verifies the ordinary
+report, peak order and both screen coordinates against the signed channel readings.
+
+```sh
+python3 dual.py examples/dual-fixed-a4.log.gz
+python3 dual.py examples/dual-idle-a4lite.log.gz
+python3 -m unittest test_dual
+```
+
+To repeat on a reader, run `./build.sh` from the lab root. Keep the panel and bezel
+clear and let the reader reboot between commands. Substitute `a4` for `a4lite` on the A4.
+
+```sh
+python run.py a4lite captures/dual-fixed-a4lite.log --dual-replay 15
+python run.py a4lite captures/dual-idle-a4lite.log --dual 12
+```
+
+The first run cycles through 16 fixed grids on the chip. All 16 must appear in
+the log. The second uses live readings. Expect only **0 points** for an untouched
+screen. [Results](../../FINDINGS.md#47-can-the-controller-calculate-both-screen-coordinates)
+include the saved runs from both readers.
+
+## 48. Track finger IDs on the controller
+
+Check the saved replay with Python alone. The verifier compares the input points
+and each assignment with the offline tracker in time order.
+
+```sh
+python3 ids.py examples/ids.log.gz
+python3 -m unittest test_ids
+```
+
+To repeat on an A4 or A4 Lite, run `./build.sh` and use the matching device name.
+The controller reads fixed coordinates from RAM. No gestures are needed.
+
+```sh
+python run.py a4lite captures/ids-a4lite.log --ids
+```
+
+Expect **2,144 matches**, including seven cases where both trackers declined to
+assign IDs. [Results](../../FINDINGS.md#48-can-the-controller-keep-finger-ids) explain
+why the tracker can still swap fingers when samples are missing.

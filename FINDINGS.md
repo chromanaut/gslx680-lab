@@ -1,5 +1,7 @@
 # A4 Lite and A4 measurements · 2026-12-17 to 2026-12-18
 
+[Experiment index](docs/experiments/README.md) · [Reading the data](#reading-the-data) · [Controller reference](REVERSE_ENGINEERING.md)
+
 ## 1. Independent execution
 
 The controller executed [our SPARC program](firmware/counter.s) from page zero.
@@ -874,7 +876,7 @@ where the bezel finger landed.
 ### Checking placement
 
 We repeated three [stationary holds](examples/lite-combined-boundary.log.gz) twice, following the
-[placement diagram](README.md#37-check-the-same-recovery-program-on-the-lite). The Lite has no
+[placement diagram](docs/experiments/home.md#37-check-the-same-recovery-program-on-the-lite). The Lite has no
 Home mark. We used the center of the bottom bezel where the A4 has its symbol.
 
 | Target | First hold | Second hold |

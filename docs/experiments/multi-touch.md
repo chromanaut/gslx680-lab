@@ -1,0 +1,133 @@
+# Multi-touch reports and gestures
+
+[Experiment index](README.md#multi-touch-reports-and-gestures) · [Offline replay](../replay.md) · [Reader setup](../reader.md)
+
+Each experiment starts with an offline replay. Use the counter build to collect new data.
+Run commands from the repository root.
+
+> Before a hardware run, [test the connection](../reader.md#1-test-the-connection-with-the-sparc-counter). Keep USB connected and skip the ESP-IDF flash commands.
+
+## 49. Read two fingers and Home in one burst
+
+Check the [24-byte report](../../REVERSE_ENGINEERING.md#multi-touch-report) offline
+with either saved run. [Results](../../FINDINGS.md#49-can-one-read-carry-two-fingers-and-home)
+include a mixed coordinate caught during a lift.
+
+```sh
+python3 multi.py examples/multi-a4.log.gz
+python3 multi.py examples/multi-a4lite.log.gz
+python3 -m unittest test_multi
+```
+
+To test the bus, run `./build.sh` and choose the command for the connected reader.
+The controller cycles through fixed points in RAM. No gestures are needed.
+
+```sh
+python run.py a4 captures/multi-a4.log --multi
+python run.py a4lite captures/multi-a4lite.log --multi
+```
+
+Look for **2,048 verified** on each reader. Retries are expected when the controller
+updates a report during a read. Run `python3 multi.py captures/multi-a4.log` to
+check a saved capture again. The verifier checks every accepted report against
+the expected contacts and confirms that every discarded burst needed a retry.
+
+## 50. Time the combined touch program
+
+Verify the saved reports, scan numbers and GPIO9 pulses with Python alone.
+
+```sh
+python3 combined.py examples/combined-idle-a4.log.gz
+python3 combined.py examples/combined-replay-a4lite.log.gz
+python3 -m unittest test_combined_scans
+```
+
+To repeat on a reader, run `./build.sh`. Keep the screen and bezel clear.
+Allow the reader to reboot between commands. Substitute `a4` for `a4lite` on the A4.
+
+```sh
+python run.py a4lite captures/combined-idle-a4lite.log --combined idle
+python run.py a4lite captures/combined-replay-a4lite.log --combined replay
+```
+
+Both runs capture 134 consecutive scans. Expect zero pulses at idle and 112 in
+replay. The second run substitutes fixed inputs after baseline collection.
+Higher wait counts mean more time left until the next scan.
+[Results](../../FINDINGS.md#50-does-the-combined-touch-program-fit-in-one-scan)
+include both readers and the most demanding inputs tested.
+
+## 51. Follow live fingers and Home
+
+Create an offline replay from either reader's recording.
+
+```sh
+mkdir -p build
+python3 gestures.py examples/gestures-touch-a4.log.gz --html build/a4-replay.html
+python3 gestures.py examples/gestures-touch-a4lite.log.gz --html build/lite-replay.html
+python3 -m unittest test_gestures
+```
+
+Open a replay and jump to **Contact 2**. Watch the outer ring change sides as
+the stronger signal changes. The numbered fingers should stay on their own
+sides. Use **Contact 4** to see Home stay down as a screen finger comes and goes.
+[Results](../../FINDINGS.md#51-do-finger-ids-survive-live-gestures) include both readers.
+
+To repeat on hardware, run `./build.sh`. Substitute `a4lite` for `a4` on the Lite.
+Leave the reader clear for the first run and let it reboot before the second.
+
+```sh
+python run.py a4 captures/gestures-idle-a4.log --gestures idle
+python run.py a4 captures/gestures-touch-a4.log --gestures touch
+```
+
+Wait for **Touch now**. Allow a short clear interval between gestures.
+These times are approximate seconds after the prompt.
+
+| Seconds | Gesture |
+|---|---|
+| 0–7 | Swipe slowly left to right, then lift. |
+| 7–28 | Hold near the left edge halfway down. Add a second finger near the right edge. Shift pressure between fingers without lifting. |
+| 28–46 | Pinch slowly, leaving a finger-width gap. Spread again. Lift the left finger, wait, then lift the right. |
+| 47–61 | Hold on the right, add the left, then lift the right. Hold the left a few seconds before lifting. |
+| 62–82 | Hold Home, add a finger at screen center, lift the screen finger, then release Home. |
+
+On the Lite use the unmarked spot where the A4's Home mark would be, centered
+horizontally and halfway down the bezel below the display. Finish with both
+hands clear and wait for the summary.
+
+## 52. Read multi-touch reports on interrupt
+
+Replay the [missed releases](../../FINDINGS.md#52-can-interrupts-deliver-multi-touch-reports)
+without hardware. The checker compares every contact, ID, Home flag,
+cancellation and clear report with the scripted inputs.
+
+```sh
+python3 delivery.py examples/delivery-normal-a4.log.gz
+python3 delivery.py examples/delivery-missing-a4lite.log.gz
+python3 -m unittest test_delivery
+```
+
+To repeat on hardware, run `./build.sh` and substitute `a4lite` for `a4`
+on the Lite. Let the reader reboot between commands. Leave the screen
+and bezel clear for the first three runs.
+
+```sh
+python run.py a4 captures/delivery-idle-a4.log --delivery idle
+python run.py a4 captures/delivery-normal-a4.log --delivery normal
+python run.py a4 captures/delivery-missing-a4.log --delivery missing
+python run.py a4 captures/delivery-touch-a4.log --delivery touch
+```
+
+Expect no reads during idle, 384 interrupts in the normal replay and
+256 interrupts plus 128 timeouts with release pulses disabled.
+
+For the last run, wait for **Touch now**. You have 45 seconds.
+
+1. Tap the center and lift.
+2. Hold a finger on the left, add a second on the right, then lift the
+   left finger. Wait a few seconds and lift the right.
+3. Hold Home, add a finger at screen center, lift the screen finger and
+   then release Home. On the Lite, aim halfway down the bottom bezel at
+   its horizontal center.
+
+Pause briefly between gestures. Finish with both hands clear.
