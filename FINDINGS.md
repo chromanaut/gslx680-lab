@@ -1899,3 +1899,69 @@ of 800 counts can also create a false 200-count peak on that bank.
 Replaying held starts on the recorded rows gave the same two exceptions
 as the ordinary mean (one of 36 retaps and one screen/Home scan).
 The release still uses 32 samples per bank.
+
+## 61. How long can a touch overlap calibration?
+
+On recorded A4 and Lite noise the [second-lowest reading](firmware/boundary_second.s)
+kept both pulses intact through **12 scans of overlap**. Pairing managed
+eight. The new estimate tolerates one unusually low reading and up to
+six high readings among the eight per bank.
+
+### Marked A4 in RAM
+
+After [48 quiet reports](examples/boundary-overlap-idle-a4.log.gz), the
+[96-reset comparison](examples/boundary-overlap-touch-a4.log.gz) added
+signals to live channel 67 with the reader untouched. Each overlap got
+six trials per estimate, three at each initial strength. The repeat
+always added 220 counts.
+
+| Overlap in scans | Paired, full repeats | Second-lowest, full repeats |
+|---|---:|---:|
+| 4 and 8 | 12/12 | 12/12 |
+| 9 | 0/6 | 6/6 |
+| 10 and 12 | 0/12 | 12/12 |
+| 13 | 0/6 | 0/6 |
+| 14 and 16 | 0/12 | 0/12 |
+
+For second-lowest, all 60 pulses at the tested overlaps through 12 scans
+lasted four reports and produced one release each. At 13 scans both pulses
+split in all six trials. Trial 27 returned peaks of 222, 5, 220 and 6,
+crossing the 180-count threshold twice in each direction. At 14 and 16
+scans neither pulse registered. Pairing split all six repeats at nine scans.
+
+Median reset to first report read was 938.3 ms for pairing and 938.5 ms
+for second-lowest. At about 18.53 ms per scan, the extra four scans
+cover roughly 74 ms of overlap. Real gestures still need testing.
+
+### Replay on recorded noise
+
+The [model](docs/experiments/startup.md#61-extend-a-touch-through-calibration)
+held the first signal through four reports, then added a weak four-scan
+return after 12 clear scans. The table gives the first overlap where any
+return lost at least one active scan. Both readers gave the same cutoffs.
+
+| Estimate per bank | 220 then 220 counts | 400 then 220 counts |
+|---|---:|---:|
+| Release mean of 32 | 5 scans | 3 scans |
+| Paired eight | 9 scans | 9 scans |
+| Second-lowest of eight | 13 scans | 13 scans |
+
+For second-lowest, both pulses were full in all 14,040 comparisons at
+0–12 scans. At 13 scans one bank had only one clear sample. Its second
+reading in sorted order already included the touch. Both pulses split
+in all 1,080 comparisons. At 14–16 scans both banks included the touch
+and both pulses disappeared. The 55,080 total comparisons reuse 30 idle
+traces per reader at nine alignments. These are controlled single-electrode
+inputs. A real finger can trigger the multi-electrode lift correction.
+
+There is a cost even on clear starts. The largest absolute idle residual
+on the recorded rows and Home rose from 30 to 35 counts on A4 and from
+32 to 41 on Lite (threshold 180). Replaying held starts gave the same
+exceptions as pairing, one retap and one screen/Home scan.
+
+All 80 SPARC simulations matched the model. An injected 800-count drop
+on the last two calibration scans left the estimate intact. Extending
+it to three scans put two lows in one bank and produced false presses
+after the drop ended. This stress case gives a failure mode, with no
+evidence for its frequency on hardware. Keep the release baseline while
+testing real gestures and recovery after a held start.

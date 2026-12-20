@@ -53,10 +53,12 @@ class BaselineTests(unittest.TestCase):
                   for name in ("combined-touch", "lite-combined-touch", "lite-combined-center")
                   for index, frames in enumerate(list(baseline.runs(name))[1:], 1)]
         self.assertEqual(len(paired), 5)
-        for samples, refine, use_pairs in ((0, False, False), (32, False, False), (8, False, False),
-                                           (4, False, False), (8, True, False), (8, False, True)):
+        settings = [(n, False, baseline.bank_mean) for n in (0, 32, 8, 4)]
+        settings.extend([(8, True, baseline.bank_mean), (8, False, baseline.paired_mean),
+                         (8, False, baseline.second_lowest)])
+        for samples, refine, estimate in settings:
             failed = [label for _, label, *case in cases
-                      if not baseline.score(*case, samples, refine, paired=use_pairs)]
+                      if not baseline.score(*case, samples, refine, estimate=estimate)]
             self.assertEqual(failed, ["six-window trial 8"])
-            self.assertEqual(baseline.overlaps(paired, samples, refine, paired=use_pairs),
+            self.assertEqual(baseline.overlaps(paired, samples, refine, estimate=estimate),
                              [("combined-touch", 2, 566, (False, True), (True, True))])

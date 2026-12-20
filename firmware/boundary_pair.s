@@ -1,6 +1,7 @@
 ! Compare two four-sample halves of each bank during calibration only.
 .set BASELINE_SHIFT, 3
 .set PAIRED_BASELINE, 1
+.set LIFT_SIGNATURE, 25          ! 47534c4e
 
 ! Save scans 1..8 as words at 0x3800..0x4bff (640-byte stride).
 ! Scans 9..16 revisit the same bank. If the readings disagree by more

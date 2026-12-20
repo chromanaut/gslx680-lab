@@ -7,7 +7,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 import time
 
-from lab import boundary, boundary_model as model
+from lab import baseline, boundary, boundary_model as model
 from lab.coordinates import THRESHOLD
 from lab.paths import ROOT
 from lab.recovery import CLOSED
@@ -23,7 +23,7 @@ def assemble(out):
     coords = (fw / "coordinates.inc").read_text()
     pulse = "    mov 1, %o0\n    st %o0, [%i7 + 0x20]"
     (out / "coordinates.inc").write_text(coords.replace(pulse, pulse + "\n    st %o0, [%i7 + 36]"))
-    for name in ("boundary", "boundary8", "boundary_pair"):
+    for name in ("boundary", "boundary8", "boundary_pair", "boundary_second"):
         subprocess.run(["llvm-mc", "-triple=sparc", "-filetype=obj", "-I", fw,
                         fw / f"{name}.s", "-o", "sim.o"], cwd=out, check=True)
         subprocess.run(["llvm-objcopy", "-O", "binary", "-j", ".text", "sim.o", f"{name}.text"],
@@ -43,15 +43,18 @@ def qmp(process, command, **kwargs):
 
 def simulate(out, trial):
     start = 2 * trial.samples + 1
-    inputs = [trial.strength if trial.offset <= i < trial.offset + 4 or model.REPEAT <= i < model.REPEAT + 4
-              else 0 for i in range(-4, model.REPORTS)]
+    inputs = [trial.strength if trial.offset <= i < trial.end else
+              trial.again if model.REPEAT <= i < model.REPEAT + 4 else 0
+              for i in range(-16, model.REPORTS)]
     image = "boundary8" if trial.samples == 8 else "boundary"
-    if trial.paired:
+    if trial.method == "paired":
         image = "boundary_pair"
+    elif trial.method == "second":
+        image = "boundary_second"
     code = (out / f"{image}.text").read_bytes()
     if len(code) > 0xc00:
         raise ValueError("code overlaps input table")
-    table = struct.pack(">28i", *inputs)
+    table = struct.pack(">40i", *inputs)
     (out / "sim.bin").write_bytes(code.ljust(0xc00, b"\0") + table)
     cmd = ["qemu-system-sparc", "-M", "none", "-cpu", "LEON3", "-m", "32M",
            "-display", "none", "-nic", "none", "-qmp", "stdio",
@@ -77,8 +80,9 @@ def simulate(out, trial):
 
 
 def verify(trial, records):
-    expected = model.residuals([(0,) * 21] * 96, trial.samples, trial.offset, trial.strength,
-                               trial.strength, paired=trial.paired)
+    estimate = {"mean": baseline.bank_mean, "paired": baseline.paired_mean, "second": baseline.second_lowest}
+    expected = model.residuals([(0,) * 21] * 96, trial.samples, trial.offset, trial.strength, trial.again,
+                               estimate=estimate[trial.method], sustained=trial.sustained)
     previous = closed = False
     for scan, (words, value) in enumerate(zip(records, expected, strict=True), trial.samples * 2 + 1):
         down = value >= THRESHOLD
@@ -98,7 +102,9 @@ if __name__ == "__main__":
         assemble(out)
         trials = list(dict.fromkeys(t for mode in boundary.MODES for t in boundary.schedule(mode)))
         # Simulation only. Exercise both signs immediately around the cutoff.
-        trials.extend(boundary.Trial(8, value, -4, True) for value in (-65, -64, 64, 65))
+        trials.extend(boundary.Trial(8, value, -4, "paired") for value in (-65, -64, 64, 65))
+        # One low per bank must be ignored. A third low biases one bank.
+        trials.extend(boundary.Trial(8, -800, -n, "second", True) for n in (1, 2, 3))
         for trial in trials:
             print(trial, verify(trial, simulate(out, trial)))
         print(f"{len(trials)} cases matched the model")

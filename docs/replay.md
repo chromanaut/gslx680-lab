@@ -36,6 +36,7 @@ and [live gestures with Home](experiments/multi-touch.md#51-follow-live-fingers-
 
 Run `python3 -m lab.boundary_model` to [compare baseline lengths](experiments/startup.md#58-model-taps-during-calibration)
 on the same recorded A4 and Lite noise. Both taps are simulated.
+Use `python3 -m lab.boundary_model --overlap` to [vary how long the first touch overlaps calibration](experiments/startup.md#61-extend-a-touch-through-calibration).
 
 ## Terminal reports
 
@@ -101,6 +102,8 @@ python3 -m lab.boundary examples/boundary-idle-a4.log.gz
 python3 -m lab.boundary examples/boundary-touch-a4.log.gz
 python3 -m lab.boundary examples/boundary-paired-idle-a4.log.gz
 python3 -m lab.boundary examples/boundary-paired-touch-a4.log.gz
+python3 -m lab.boundary examples/boundary-overlap-idle-a4.log.gz
+python3 -m lab.boundary examples/boundary-overlap-touch-a4.log.gz
 ```
 
 ### Screen and bezel recovery
