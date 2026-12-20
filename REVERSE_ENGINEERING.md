@@ -114,9 +114,60 @@ The interval between these calls does not establish the touch report rate.
 
 [The startup test](#startup-write-order) isolates the write that starts the index advancing.
 
-**Hypothesis.** The early accumulation may establish a calibration baseline.
+The [startup reference](#oem-startup-reference) is subtracted during normal processing.
 Writes to `FF080000` and nearby registers appear to configure the analog front end.
 The individual fields remain unidentified.
+
+## OEM startup reference
+
+**Inferred from both V1.1.7 images.** On the path through counter zero,
+the branch at `23E8` keeps counts 0–40 out of normal dispatch. These are
+decimal counts. The following addresses are hexadecimal.
+
+| Count | Work |
+|---|---|
+| 0 | Self-check, state initialization and register setup. |
+| 2, 4, …, 20 | Ten passes through `1544` with an increasing argument. Reads and comparisons against the target at `0348` influence bit adjustments through `13A4`. |
+| 21 | Restore settings and call the self-check again. |
+| 22–24 | Clear 80 words at `6200` via `1C64`. |
+| 25–40 | Select the current buffer via `1304` and accumulate 16 times at `6200`. |
+| 40 | Scale the result in place and call the hook at `0FD8`. |
+| 41 onward | Enter the dispatch loop. The first recorded call in experiment 4 had count 41. |
+
+The indirect call through `0FC0` reaches `2750`. Each packed word holds two
+channels. On the ninth input it halves the accumulated sum with a mask to
+isolate the lanes. It also halves each incoming lane from input nine through
+sixteen. At count 40, `1C84` with divisor eight divides the two lanes
+separately for the 75 data words. This approximates a 16-scan mean with
+integer truncation. It mixes both banks.
+
+The evidence for a baseline is what happens next. In normal dispatch,
+`2B34` accumulates a new group in `6340`. The count at `0554` starts at four
+(the value at `0334` plus one). The path through `2CE8` scales the current
+grid and passes it and `6200` to `27D0` through the pointer at `0FD0`.
+That routine subtracts the reference channel by channel. Earlier exits can
+skip later dispatch stages. See [measured cadence](FINDINGS.md#54-how-often-does-the-oem-program-report).
+
+This describes one initialization path. Code in `1704` also examines
+retained markers and can set the counter to 21 or 41. We have no timing
+for those paths. The checksum at B0 alone cannot distinguish them.
+
+### Candidates for the scan interval
+
+The [seven register readings](#scan-registers) do not include all the
+settings that differ between programs. Among the writes in `1A18`:
+
+- `FF000030` receives 3 from `0338`. Its function is unknown.
+- `FF080074` receives the word at `032C`. Another path selects `0330`.
+- `1280` derives a related set of values for `FF080084`, `88` and `8C`
+  from `0374` and a condition involving `FF080054`. With the initial
+  `01FC` zero and the observed low bits `114`, the intermediate value
+  would be floor(300 × 841 / 1024) = 246.
+
+These are candidates for comparative readback. No field is established
+as a clock divider. The independent code leaves these settings alone.
+The CPU poll count and the elapsed time of the same scan are both needed
+to distinguish a change in CPU speed from a change in acquisition time.
 
 ## How the live probe works
 
