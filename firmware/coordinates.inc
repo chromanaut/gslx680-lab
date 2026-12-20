@@ -79,6 +79,9 @@ channel:
     nop
 accumulate:
     add %o5, %o4, %o5
+.ifdef PAIRED_BASELINE
+    paired_adjust
+.endif
     ba advance
     st %o5, [%o1]
 difference:

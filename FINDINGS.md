@@ -1851,3 +1851,51 @@ The [test](docs/experiments/startup.md#59-test-calibration-overlap-on-the-contro
 establishes that the controller can publish an extra press and release.
 It samples one electrode on one unit. It does not measure how often a real
 finger produces that signal or how the reader interprets it.
+
+## 60. Can paired samples prevent split taps?
+
+Yes for the four-scan pulses on the marked A4. After both
+[quiet controls](examples/boundary-paired-idle-a4.log.gz) stayed clear,
+the [72-reset comparison](examples/boundary-paired-touch-a4.log.gz)
+alternated the two estimates with eight samples per bank. Both took
+about 934 ms from reset to the first report read (median). The probe
+added signals to live channel 67 with the screen and bezel untouched.
+
+| Result per 36 resets | Ordinary mean | Paired estimate |
+|---|---:|---:|
+| Split weak repeats after calibration overlap | 11/12 | 0/12 |
+| Repeats active for all four scans | 24/36 | 36/36 |
+| First pulses split among those reaching reporting | 3/30 | 0/30 |
+| Release interrupts for 66 expected contacts | 80 | 66 |
+
+In trials 15 and 16 the first pulse started three scans before reporting.
+The ordinary mean gave return peaks of 212, 150, 209 and 147, crossing
+the 180-count threshold twice on the way down. Pairing gave 234, 203,
+233 and 199, followed by one release. All 30 first pulses reaching the
+paired reports stayed active for every visible scan. The six entirely
+inside calibration stayed invisible with both estimates.
+
+These trials used one electrode on one reader. Gentle taps, Home and
+held starts still need live checks on both models.
+
+On recorded noise the [paired estimate](firmware/boundary_pair.s) kept
+all 9,720 four-scan return pulses above threshold for all four reports.
+Each first pulse that reached reporting produced one contact. This covers
+30 idle traces per model, nine overlapping alignments, six onsets and
+three strength combinations from experiment 58. The alignments reuse
+samples. These counts describe simulated inputs.
+
+The controller pairs each electrode reading with the one eight scans
+later in the same bank. If they differ by more than 64 counts, it counts
+the lower one twice. Otherwise it keeps both. A single burst lasting up
+to eight scans can affect at most one reading of each pair. The
+[SPARC simulation](docs/experiments/startup.md#60-compare-paired-samples-with-the-ordinary-mean)
+matched the model in all 43 cases.
+
+There are limits. In a quiet model, adding 220 counts for the last nine
+calibration scans hits both members of one pair. A 220-count return
+then reads 220, 165, 220, 165 and splits again. A single downward error
+of 800 counts can also create a false 200-count peak on that bank.
+Replaying held starts on the recorded rows gave the same two exceptions
+as the ordinary mean (one of 36 retaps and one screen/Home scan).
+The release still uses 32 samples per bank.

@@ -29,8 +29,26 @@ class BoundaryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             boundary.schedule("unknown")
 
+    def test_paired_schedule(self):
+        controls = boundary.schedule("paired-idle")
+        self.assertEqual([t.command for t in controls], ["\x07A", "\x07b"])
+        self.assertEqual([t.marker for t in controls], ["B 47534c4e 0", "B 47534c4d 0"])
+        tests = boundary.schedule("paired-touch")
+        self.assertEqual(len(tests), 72)
+        self.assertEqual(Counter(t.command for t in tests if t.paired),
+                         {f"\x07{chr(c)}": 3 for c in range(ord("B"), ord("M") + 1)})
+        for a, b in zip(tests[::2], tests[1::2]):
+            self.assertEqual((a.samples, b.samples), (8, 8))
+            self.assertEqual(a.index, b.index)
+            self.assertNotEqual(a.paired, b.paired)
+
+    def test_bridge_rejects_simulation_only_settings(self):
+        for trial in (boundary.Trial(8, -65, -4, True), boundary.Trial(32, 220, -4, True)):
+            with self.assertRaises(ValueError):
+                _ = trial.command
+
     def test_capture(self):
-        for mode in ("idle", "touch"):
+        for mode in boundary.MODES:
             rows = recording(mode)
             port, log = Mock(), StringIO()
             port.readline.side_effect = [(row + "\n").encode() for row in rows[1:-1]]
@@ -52,6 +70,32 @@ class BoundaryTests(unittest.TestCase):
                 self.assertEqual((again.count(1), again.count(2)), (3 - splits, splits))
             else:
                 self.assertEqual(pairs, [(int(t.offset > -4), 1)] * 3)
+
+    def test_paired_contacts_and_releases(self):
+        self.assertEqual(list(boundary.verify(recording("paired-idle")).values()), [[(0, 0)], [(0, 0)]])
+        rows = recording("paired-touch")
+        results = boundary.verify(rows)
+        self.assertEqual(len(results), 24)
+        for trial, pairs in results.items():
+            if trial.paired or trial.strength == 400 or trial.offset >= 0:
+                self.assertEqual(pairs, [(int(trial.offset > -4), 1)] * 3)
+            else:
+                first, again = zip(*pairs)
+                self.assertEqual(first, ({-4: 0, -1: 2}.get(trial.offset, 1),) * 3)
+                splits = 2 if trial.offset == -2 else 3
+                self.assertEqual((again.count(1), again.count(2)), (3 - splits, splits))
+        # A contiguous response can still be short. Require every visible
+        # scan of both pulses, followed by the release interrupt.
+        for i, trial in enumerate(boundary.schedule("paired-touch")):
+            if not trial.paired:
+                continue
+            start = 2 + i * (boundary.REPORTS + 3)
+            frames = gestures.decode_frames(rows[start:start + boundary.REPORTS], 0, first_scan=17)
+            expected = [trial.offset <= j < trial.offset + 4 or boundary.REPEAT <= j < boundary.REPEAT + 4
+                        for j in range(boundary.REPORTS)]
+            self.assertEqual([f.active for f in frames], expected)
+            self.assertEqual([j for j, f in enumerate(frames) if f.width and not f.active],
+                             ([trial.offset + 4] if trial.offset > -4 else []) + [boundary.REPEAT + 4])
 
     def test_split_has_two_release_pulses(self):
         rows = recording("touch")

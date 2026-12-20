@@ -1,9 +1,13 @@
 ! Add a fixed scan-by-scan signal to a single electrode before calibration.
 .set BOUNDARY, 1
+.ifdef PAIRED_BASELINE
+.set LIFT_SIGNATURE, 25          ! 47534c4e, paired eight samples
+.else
 .ifdef BASELINE_SHIFT
 .set LIFT_SIGNATURE, 24          ! 47534c4d, eight samples
 .else
 .set LIFT_SIGNATURE, 23          ! 47534c4c, 32 samples
+.endif
 .endif
 
 ! Page 24 has one word for each of the last four calibration scans

@@ -14,7 +14,7 @@ STRENGTHS = ((400, 400), (220, 220), (400, 220))
 OFFSETS = range(-4, 2)
 
 
-def residuals(rows, samples, offset, first, again):
+def residuals(rows, samples, offset, first, again, *, paired=False):
     # End all calibration windows at the same point in the same idle trace.
     # Channel 67 is the eighth electrode in the two recorded rows (60–79).
     length = 2 * samples + REPORTS
@@ -29,7 +29,7 @@ def residuals(rows, samples, offset, first, again):
             value += again
         signal.append((value,))
     # A fresh integer mean per bank cancels the original integer baseline.
-    return [row[0] for row in baseline.replay(signal, samples)]
+    return [row[0] for row in baseline.replay(signal, samples, paired=paired)]
 
 
 def responses(values):

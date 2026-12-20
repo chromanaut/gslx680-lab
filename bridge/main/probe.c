@@ -200,6 +200,7 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 #define SHORT_SIGNATURE 0x47534c4a
 #define BOUNDARY_SIGNATURE 0x47534c4c
 #define BOUNDARY_SHORT_SIGNATURE 0x47534c4d
+#define BOUNDARY_PAIRED_SIGNATURE 0x47534c4e
 #define HELD_EIGHT 0x06
 
 static bool held_bezel(char tag) { return tag == 'P' || tag == HELD_EIGHT; }
@@ -979,7 +980,8 @@ static void send_combined_row(const combined_row_t* r) {
 // slots and send the completed one while the controller waits for the next scan.
 // On scan N+1 the previous slot includes the wait after the entire IRQ pulse.
 static bool combined_capture(combined_row_t* rows, uint32_t signature, unsigned count, bool stream) {
-  unsigned baseline = (signature == SHORT_SIGNATURE || signature == BOUNDARY_SHORT_SIGNATURE) ? 16 : 64;
+  unsigned baseline = (signature == SHORT_SIGNATURE || signature == BOUNDARY_SHORT_SIGNATURE ||
+                       signature == BOUNDARY_PAIRED_SIGNATURE) ? 16 : 64;
   int64_t deadline = esp_timer_get_time() + 3500000;
   uint32_t marker;
   do {
@@ -1035,6 +1037,7 @@ enum { EIGHT_LONG = 0x01, EIGHT_FULL, EIGHT_SHORT };
 enum { START_CENTER = 0x11, START_FULL, START_SHORT, START_HELD, START_WATCH };
 
 enum { BOUNDARY_CMD = 0x07, BOUNDARY_ROWS = 24 };
+enum calibration { CAL_FULL, CAL_SHORT, CAL_PAIRED };
 
 // Index 0 is a quiet control. Indices 1..12 select two signal levels
 // and six onsets relative to the first report. Repeat at report 17.
@@ -1047,7 +1050,8 @@ static void boundary_input(unsigned index, uint32_t* input) {
 
 // Every trial starts with a GPIO3 reset. Ignore reset transitions on GPIO9
 // and arm again during the new baseline, before the first usable report.
-static bool multi_start(char cmd, bool eight, unsigned index) {
+static bool multi_start(char cmd, enum calibration mode, unsigned index) {
+  bool eight = mode != CAL_FULL;
   _Static_assert(sizeof combined8 == sizeof combined, "startup images must have equal page counts");
   if (edges && gpio_intr_disable(9) != ESP_OK) return false;
   int64_t reset = esp_timer_get_time();
@@ -1056,10 +1060,16 @@ static bool multi_start(char cmd, bool eight, unsigned index) {
   uint32_t signature = eight ? SHORT_SIGNATURE : 0x47534c47;
   uint32_t input[4 + BOUNDARY_ROWS] = {0};
   if (cmd == BOUNDARY_CMD) {
-    _Static_assert(sizeof boundary == sizeof boundary8, "boundary images must have equal page counts");
+    _Static_assert(sizeof boundary == sizeof boundary8 && sizeof boundary == sizeof boundary_pair,
+                   "boundary images must have equal page counts");
     signature = eight ? BOUNDARY_SHORT_SIGNATURE : BOUNDARY_SIGNATURE;
+    const uint8_t* program = eight ? boundary8 : boundary;
+    if (mode == CAL_PAIRED) {
+      signature = BOUNDARY_PAIRED_SIGNATURE;
+      program = boundary_pair;
+    }
     boundary_input(index, input);
-    if (!upload(eight ? boundary8 : boundary, sizeof boundary) ||
+    if (!upload(program, sizeof boundary) ||
         !set(0xf0, 24, 0) || !write_reg(0, (uint8_t*)input, 64) ||
         !write_reg(64, (uint8_t*)input + 64, sizeof input - 64)) return false;
   } else if (!upload(eight ? combined8 : combined, sizeof combined)) return false;
@@ -1196,10 +1206,13 @@ void app_main(void) {
         tag = 0;
         scanning = false;
         uint8_t selector;
-        if (usb_serial_jtag_read_bytes(&selector, 1, pdMS_TO_TICKS(500)) == 1 &&
-            selector >= 'a' && selector <= 'z') {
-          unsigned trial_index = selector - 'a';
-          ok = multi_start(cmd, trial_index & 1, trial_index / 2);
+        if (usb_serial_jtag_read_bytes(&selector, 1, pdMS_TO_TICKS(500)) == 1) {
+          if (selector >= 'a' && selector <= 'z') {
+            unsigned trial_index = selector - 'a';
+            ok = multi_start(cmd, (trial_index & 1) ? CAL_SHORT : CAL_FULL, trial_index / 2);
+          } else if (selector >= 'A' && selector <= 'M') {
+            ok = multi_start(cmd, CAL_PAIRED, selector - 'A');
+          }
         }
         break;
       }
@@ -1214,7 +1227,7 @@ void app_main(void) {
         scanning = false;
         bool eight = cmd <= EIGHT_SHORT;
         char trial_mode = eight ? cmd - EIGHT_LONG + START_CENTER : cmd;
-        ok = multi_start(trial_mode, eight, 0);
+        ok = multi_start(trial_mode, eight ? CAL_SHORT : CAL_FULL, 0);
         if (ok) tag = trial_mode;
         break;
       }

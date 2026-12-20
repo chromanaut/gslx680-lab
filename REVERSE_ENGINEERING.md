@@ -966,12 +966,20 @@ stall. It cannot exclude a short pause between samples.
 
 ## Calibration overlap
 
-Command `07` (hex) takes one byte from `a` through `z`. Each adjacent
+Command `07` (hex) takes a one-byte selector. For `a` through `z`, each adjacent
 pair selects 32 then eight samples per bank (B0 `47534C4C` and `47534C4D`).
 The first pair is quiet. The next six pairs select a 400-count pulse
 starting −4 through +1 scans relative to the first report. The last six
 select 220 counts at those same offsets. Both pulses last four scans.
 The repeat begins 16 scans after the first report.
+
+Uppercase `A` through `M` select the same 13 inputs in order with the
+[paired eight-sample estimate](firmware/boundary_pair.s), B0 `47534C4E`.
+During calibration, scans 1–8 save 141 words each at `0x3800` with a
+640-byte stride. Scans 9–16 read the corresponding words. When the gap
+exceeds 64 counts, deduct its absolute value from the running sum.
+This gives twice the lower reading and keeps the same rounded division
+by eight. The scratch area ends before the bank sums at `0x4E80`.
 
 The bridge writes 28 little-endian words at `0x0C00` while the controller
 is halted. [The diagnostic](firmware/boundary.s) adds one word to channel
