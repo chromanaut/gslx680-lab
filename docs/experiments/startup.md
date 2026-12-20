@@ -249,3 +249,42 @@ return touch. A clean trial has a single uninterrupted screen response within th
 no early or trailing points and no Home reports. Replay also shows points outside the
 reference interval, including any seen when the two rows miss the tap altogether.
 [Results and limitations](../../FINDINGS.md#56-do-retaps-survive-short-calibration)
+
+## 57. Compare first and edge taps
+
+Replay the [marked A4 comparison](../../FINDINGS.md#57-does-short-calibration-preserve-first-and-edge-taps)
+with no device attached.
+
+```sh
+python3 -m lab.first_taps examples/first-taps-idle-a4.log.gz
+python3 -m lab.first_taps examples/first-taps-touch-a4.log.gz
+```
+
+Use the [counter build](../reader.md#1-test-the-connection-with-the-sparc-counter)
+without a backup for a new recording. Place the reader flat. Leave the panel and
+bezel untouched for the first command. Check for 1,025 clear scans per setting.
+
+```sh
+python run.py a4 captures/first-taps-idle.log --first-taps idle
+python run.py a4 captures/first-taps-touch.log --first-taps touch
+```
+
+The second command prints four prompts per round, about 4.5 seconds apart.
+Tap once and lift fully each time. Keep the screen clear between prompts.
+
+1. **Gentle center** — touch the middle of the display lightly.
+2. **Left** — tap a fingertip inside the left edge at mid-height.
+3. **Right** — do the same on the right.
+4. **Bottom** — tap just inside the display at bottom center, above the bezel.
+
+The bridge resets the controller before each round. The first and last use
+32 samples per bank and the middle two use eight. Each round uses the existing
+full-window command (`12` or `02` in hex). Prompts follow reports 25, 271, 517
+and 763. [Replay](../../lab/first_taps.py) checks the 24-byte reports, diagnostic
+slots, lift state and GPIO9 pulses through report 1,025. Each interval must
+begin and end clear with one continuous ID 1 touch in the target region,
+a release pulse, no cancellation and no Home event.
+
+In upright sensor units, the center spans x = 160–480 and y = 224–672.
+Side taps use the same y range with x ≤ 160 or x ≥ 480. The bottom tap
+uses the center x range with y ≥ 736.

@@ -8,7 +8,7 @@ import sys
 import time
 
 from lab import (
-    boot, budget, combined, delivery, drift, dual, gestures, held,
+    boot, budget, combined, delivery, drift, dual, first_taps, gestures, held,
     ids, irq, multi, reader, rollover, starts, wake,
 )
 from lab.compact import parse_poll, summarize
@@ -86,12 +86,26 @@ def capture_held(port, log, mode):
     print(result, flush=True)
 
 
-def capture_starts(port, log, mode, seconds, *, short=False):
-    def record(line, tag):
-        print(line, file=log, flush=True)
-        if line.split()[:1] != [tag]:
-            raise RuntimeError(f"Expected {tag}, got {line or 'no reply'}")
+def record_start(log, line, tag):
+    print(line, file=log, flush=True)
+    if line.split()[:1] != [tag]:
+        raise RuntimeError(f"Expected {tag}, got {line or 'no reply'}")
 
+
+def start_trial(port, log, commands, count, cues, *, held=False):
+    record_start(log, command(port, chr(commands[count])), "T")
+    for i in range(count):
+        line = port.readline().decode("ascii").strip()
+        record_start(log, line, "C")
+        if i in cues:
+            print(f"Action: {cues[i]}", flush=True)
+    if held:
+        record_start(log, port.readline().decode("ascii").strip(), "+")
+    record_start(log, port.readline().decode("ascii").strip(), "END")
+    return int(line.split()[1])
+
+
+def capture_starts(port, log, mode, seconds, *, short=False):
     idle = mode == "idle"
     commands = starts.SHORT_COMMANDS if short else starts.COMMANDS
     print("short-" + mode if short else mode, seconds if idle else 0, file=log, flush=True)
@@ -104,22 +118,24 @@ def capture_starts(port, log, mode, seconds, *, short=False):
     cues = {} if idle else starts.prompts(mode, short=short)
     for trial, count in enumerate(starts.trial_counts(mode, short), 1):
         print(f"Reset {trial}", flush=True)
-        record(command(port, chr(commands[count])), "T")
-        for i in range(count):
-            line = port.readline().decode("ascii").strip()
-            record(line, "C")
-            if i in cues:
-                print(f"Action: {cues[i]}", flush=True)
-        if not idle:
-            record(port.readline().decode("ascii").strip(), "+")
-        record(port.readline().decode("ascii").strip(), "END")
+        last = start_trial(port, log, commands, count, cues, held=not idle)
     if idle:
-        end = int(line.split()[1]) + seconds * 1_000_000
+        end = last + seconds * 1_000_000
         while True:
             beat = command(port, chr(starts.WATCH))
-            record(beat, "H")
+            record_start(log, beat, "H")
             if int(beat.split()[1]) >= end:
                 break
+    print("DONE", file=log, flush=True)
+
+
+def capture_first_taps(port, log, mode):
+    print("Keep the screen and bezel clear until cued.", flush=True)
+    print(mode, file=log, flush=True)
+    cues = first_taps.CUES if mode == "touch" else {}
+    for n in first_taps.SAMPLES_PER_BANK[mode]:
+        commands = starts.SHORT_COMMANDS if n == 8 else starts.COMMANDS
+        start_trial(port, log, commands, starts.FULL, cues)
     print("DONE", file=log, flush=True)
 
 
@@ -781,6 +797,8 @@ def run():
                       help="check the combined program after controller resets")
     mode.add_argument("--short-start", choices=("idle", "home", "center"),
                       help="repeat the startup checks with eight samples per bank")
+    mode.add_argument("--first-taps", choices=tuple(first_taps.SAMPLES_PER_BANK),
+                      help="compare first and edge taps after clear starts at both baseline lengths")
     mode.add_argument("--delivery", choices=delivery.COMMANDS, help="read multi-touch reports on GPIO9")
     mode.add_argument("--gestures", choices=gestures.COUNTS, help="record consecutive live multi-touch scans")
     mode.add_argument("--combined", choices=("idle", "replay"), help="time consecutive complete scans and IRQs")
@@ -819,8 +837,8 @@ def run():
                   or args.eviction or args.independent)
     drift_seconds = (args.drift, args.bezel, args.short_bezel)
     durations = (args.touch, args.coordinates, args.peaks, args.dual, args.dual_replay, args.compact, *drift_seconds)
-    streaming = (args.delivery or args.gestures or args.combined or args.multi or args.ids or args.rollover
-                 or args.wake is not None or any(n is not None for n in durations))
+    streaming = (args.first_taps or args.delivery or args.gestures or args.combined or args.multi
+                 or args.ids or args.rollover or args.wake is not None or any(n is not None for n in durations))
     startup = args.short_start or args.multi_start
     timed = startup == "idle" or args.irq is not None or args.reader is not None
     if args.seconds is not None and not timed and (diagnostic or args.handoff or streaming or startup):
@@ -854,6 +872,10 @@ def run():
                 with args.log.open("x") as log:
                     capture_starts(port, log, startup, args.seconds, short=bool(args.short_start))
                 print(starts.replay(args.log))
+            elif args.first_taps:
+                with args.log.open("x") as log:
+                    capture_first_taps(port, log, args.first_taps)
+                print(first_taps.replay(args.log))
             elif args.delivery:
                 with args.log.open("x") as log:
                     capture_delivery(port, log, args.delivery)
