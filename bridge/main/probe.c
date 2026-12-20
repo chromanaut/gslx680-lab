@@ -204,13 +204,16 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 #define BOUNDARY_PAIRED_SIGNATURE 0x47534c4e
 #define BOUNDARY_SECOND_SIGNATURE 0x47534c4f
 #define HELD_EIGHT 0x06
+#define HELD_SECOND 0x08
 
-static bool held_bezel(char tag) { return tag == 'P' || tag == HELD_EIGHT; }
-static unsigned held_first(char tag) { return tag == HELD_EIGHT ? 17 : 65; }
+static bool held_short(char tag) { return tag == HELD_EIGHT || tag == HELD_SECOND; }
+static bool held_bezel(char tag) { return tag == 'P' || held_short(tag); }
+static unsigned held_first(char tag) { return held_short(tag) ? 17 : 65; }
 
 // All held-start images save the original differences for the middle two sensor rows.
 static uint32_t held_signature(char tag) {
   if (tag == HELD_EIGHT) return SHORT_SIGNATURE;
+  if (tag == HELD_SECOND) return SECOND_SIGNATURE;
   if (tag == 'P') return 0x47534c3f;
   if (tag == '.') return 0x47534c3d;
   if (tag == '#') return 0x47534c3c;
@@ -225,13 +228,14 @@ static bool held_start(char tag) {
     case '(': if (!upload(irq_touch, sizeof irq_touch)) return false; break;
     case '{': if (!upload(recovery, sizeof recovery)) return false; break;
     case HELD_EIGHT: if (!upload(combined8, sizeof combined8)) return false; break;
+    case HELD_SECOND: if (!upload(combined_second, sizeof combined_second)) return false; break;
     case 'P': if (!upload(bezel5, sizeof bezel5)) return false; break;
     case '.': if (!upload(recovery5, sizeof recovery5)) return false; break;
     case '#': if (!upload(recovery_join, sizeof recovery_join)) return false; break;
     case '|': if (!upload(recovery6, sizeof recovery6)) return false; break;
     default: return false;
   }
-  if (!set(0xe0, 0, tag == HELD_EIGHT ? 200 : 1100)) return false;
+  if (!set(0xe0, 0, held_short(tag) ? 200 : 1100)) return false;
   uint32_t state[3], sums[2][21];
   int64_t deadline = esp_timer_get_time() + 500000;
   do {
@@ -247,7 +251,8 @@ static bool held_start(char tag) {
     if (held_bezel(tag) && !memory(base + 4 * 140, (uint8_t*)&sums[bank][20], 4)) return false;
   }
   char line[400];
-  int pos = snprintf(line, sizeof line, "%c %lu", tag == HELD_EIGHT ? '8' : tag, state[2]);
+  char label = tag == HELD_SECOND ? 'S' : tag == HELD_EIGHT ? '8' : tag;
+  int pos = snprintf(line, sizeof line, "%c %lu", label, state[2]);
   for (unsigned bank = 0; bank < 2; ++bank)
     for (unsigned i = 0; i < (held_bezel(tag) ? 21 : 20); ++i)
       pos += snprintf(line + pos, sizeof line - pos, " %08lx", sums[bank][i]);
@@ -1215,6 +1220,7 @@ void app_main(void) {
         send_line("A4");
         continue;
       case HELD_EIGHT:
+      case HELD_SECOND:
       case 'P':
       case '.':
       case '#':

@@ -522,3 +522,52 @@ For both held starts require a clear startup, a lift correction in the
 right region, a continuous overlap and the remaining contact keeping its
 ID. Replay checks every reported touch and release interrupt, plus the
 [program signature](../../REVERSE_ENGINEERING.md#multi-touch-reset-trials).
+
+## 63. Retap after second-lowest calibration
+
+[Results](../../FINDINGS.md#63-does-second-lowest-calibration-preserve-quick-retaps)
+
+### Replay the marked A4 recordings
+
+```sh
+python3 -m lab.held examples/second-idle-a4.log.gz
+python3 -m lab.held examples/second-retaps-a4.log.gz
+```
+
+Read the **Before reset** lines separately from the retap score. They
+describe the last 16 consecutive contact scans in the reference rows
+before each reset. Look for 16 screen points in one run without Home.
+The first hold uses the untouched startup. Each subsequent hold tests
+what the previous lift correction left behind.
+
+### Run on a reader
+
+Use the [counter build](../reader.md#1-test-the-connection-with-the-sparc-counter).
+This loads the same controller program as experiment 62. The bridge now
+records the center two rows and Home alongside the screen point so the
+lift and return can be timed even when the controller misses the tap.
+
+Place the reader flat with the entire bottom edge clear. Leave it untouched
+through the first command and until the first **Hold** prompt in the second.
+
+```sh
+python run.py a4 captures/second-idle-a4.log --held-start second-idle
+python run.py a4 captures/second-retaps-a4.log --held-start second-retaps
+```
+
+1. Check that the idle reference stays clear to scan 1,041 and that all
+   30 resets pass. The next command takes its own untouched reference.
+2. On **Hold**, press the center of the visible screen. The bridge waits
+   for 16 consecutive contact scans before resetting under the finger.
+3. On **Again** (trials 1–6), lift and immediately tap the same spot once.
+4. For trials 7–10, hold through the longer pause. Lift on **Lift**, then
+   wait for **Tap** before tapping once. Keep clear between trials.
+
+Apply the [same criteria as experiment 56](#56-test-retaps-after-short-calibration).
+A clean trial has no early points and one uninterrupted screen contact
+within the reference tap, with no Home flags. The reference measures
+the two center rows relative to the untouched startup. A point just
+outside this interval needs inspection because other rows can see the
+finger too. This probe checks the point before tracking. Use
+[experiment 62](#62-test-second-lowest-calibration-with-real-touches)
+for finger IDs and release interrupts.

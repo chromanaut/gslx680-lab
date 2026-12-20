@@ -105,6 +105,8 @@ python3 -m lab.held examples/five-window.log.gz --compare
 python3 -m lab.held examples/short-idle-a4.log.gz
 python3 -m lab.held examples/short-retaps-a4.log.gz
 python3 -m lab.held examples/short-retaps-a4-repeat.log.gz
+python3 -m lab.held examples/second-idle-a4.log.gz
+python3 -m lab.held examples/second-retaps-a4.log.gz
 python3 -m lab.first_taps examples/first-taps-idle-a4.log.gz
 python3 -m lab.first_taps examples/first-taps-touch-a4.log.gz
 python3 -m lab.boundary examples/boundary-idle-a4.log.gz

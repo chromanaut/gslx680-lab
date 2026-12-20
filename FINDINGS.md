@@ -1996,3 +1996,43 @@ finger left the other contact active with the same ID until release.
 These were single trials per region on one A4. The Lite, rapid retaps
 after lift and extended idle stability still need checking. The release
 continues to average 32 samples per bank.
+
+## 63. Does second-lowest calibration preserve quick retaps?
+
+All ten retaps registered once, but **one subsequent hold split** on the
+marked A4. The [experiment](docs/experiments/startup.md#63-retap-after-second-lowest-calibration)
+used the same controller image as experiment 62. The [idle reference and
+30 resets](examples/second-idle-a4.log.gz) yielded 3,905 clear scans.
+The highest screen peak was 39 against a threshold of 180.
+
+| [Center retaps](examples/second-retaps-a4.log.gz) | Clear scans before return | Clean trials |
+|---|---:|---:|
+| Immediate | 6–8 | 6/6 |
+| After a long hold | 109–112 | 4/4 |
+
+Each retap gave one continuous response within the reference contact.
+No points came early and Home stayed clear. Trial two lasted one scan.
+Trial six registered on three of four reference scans, starting one
+scan late. Gaps shorter than six scans remain untested in this run.
+
+### The next hold exposed an incomplete correction
+
+Before each reset the recorder waits for 16 consecutive contact scans
+on the two center rows. Eight holds had a screen point on every scan.
+Hold six missed the first scan. **Hold five** produced only seven points
+in two runs. The reference peak stayed between 363 and 538, while the
+controller first reported at scan 259. Its screen peaks went 189, 185,
+169, 180 across scans 259–262, dropping below threshold for one scan.
+
+The controller was still using trial four's correction. At scan 129 it
+corrected channels 63 and 77. Channel 67 had started 604 counts high in
+both banks. Its differences on scans 125–129 were −623, −645, −647,
+−624 and −582. Their span of 65 narrowly exceeded the 64-count stability
+limit. The retap on scan 130 closed the one-scan opportunity to add
+channels, leaving 67 biased for the following hold.
+
+Both earlier eight-sample mean runs had continuous points through all
+ten holds each. The gestures differed, so this comparison cannot isolate
+the baseline method. The probe samples points before ID assignment and
+cannot establish whether a reader would act twice. Check the following
+hold when evaluating changes to lift recovery. The release is unchanged.

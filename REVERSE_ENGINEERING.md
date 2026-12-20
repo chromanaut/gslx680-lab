@@ -822,6 +822,14 @@ The bridge begins polling after 200 ms and requires scan 17. The last eligible c
 is at scan 1,040. The verification slot at offset 4 holds the original point and Home flag
 before two-finger tracking. Use the [multi-touch report](#multi-touch-report) to check IDs.
 
+Command `08` (hex) uses the same timing and layout with
+[combined_second.s](firmware/combined_second.s), signature `47534C50`.
+The log tag is `S`. Each baseline word is the second-lowest reading
+multiplied by eight. Replay rejects any word with nonzero low three
+bits, then divides by eight. Adding the difference between the held
+and untouched estimates to each raw delta recovers the signal relative
+to the untouched startup, separately for each bank.
+
 ## Multi-touch report
 
 The live [combined program](firmware/combined.s) uses signature `47534C47`.

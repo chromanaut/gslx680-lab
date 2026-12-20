@@ -45,11 +45,29 @@ class HeldTests(unittest.TestCase):
             start.frame(") 65 65" + " 00000000" * 13)
         self.assertEqual(start.frame(") 17 17" + " 00000000" * 13).scan, 17)
 
+    def test_second_start(self):
+        header = "S 0" + " 00001f40" * 21 + " 00001f48" * 21
+        start = held.Start(header, tag="S")
+        self.assertEqual(start.means, ([1000] * 21, [1001] * 21))
+        self.assertEqual(start.rule.last_scan, 1040)
+        self.assertEqual(start.frame(") 17 17" + " 00000000" * 13).scan, 17)
+        with self.assertRaisesRegex(ValueError, "scaled"):
+            held.Start(header.replace("00001f48", "00001f47", 1), tag="S")
+        for original, expected in (("8", "S"), ("S", "8")):
+            with self.assertRaisesRegex(ValueError, "startup sums"):
+                held.Start(original + header[1:], tag=expected)
+
     def test_short_idle(self):
         messages = []
         result = held.replay(EXAMPLES / "short-idle-a4.log.gz", messages.append)
         self.assertEqual(messages[0], "Idle reference stayed clear through scan 1041")
         self.assertEqual(result, "short baseline idle  30/30 clean trials")
+
+    def test_second_idle(self):
+        messages = []
+        result = held.replay(EXAMPLES / "second-idle-a4.log.gz", messages.append)
+        self.assertEqual(messages[0], "Idle reference stayed clear through scan 1041")
+        self.assertEqual(result, "second-lowest idle  30/30 clean trials")
 
     def test_invalid_samples(self):
         for bad in (sums(index=4), sums()[:-1], sums(65536)):
