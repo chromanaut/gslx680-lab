@@ -42,6 +42,8 @@ Use `python3 -m lab.boundary_model --overlap` to [vary how long the first touch 
 
 Run `python3 -m lab.lift_replay` to [compare stability limits](experiments/startup.md#64-replay-lift-recovery)
 on recorded retaps and the holds that follow them.
+Run `python3 -m lab.lift_rebound` to [retry after release](experiments/startup.md#65-retry-after-a-retap)
+and simulate a late rebound on one electrode.
 
 ## Terminal reports
 

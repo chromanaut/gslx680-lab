@@ -2082,3 +2082,44 @@ If two neighbors stay at −500 while a third alternates between −500 and
 −420 for five scans and then returns to zero, local 96 gives it a false
 356-count contact. Test how to reject that rebound before adopting a
 wider limit. These traces do not establish an optimal cutoff.
+
+## 65. Can a second check reject a rebound?
+
+**A delayed check recovered the split hold. It needed a second signal
+to reject a later rebound.** The [replay](docs/experiments/startup.md#65-retry-after-a-retap)
+changed the correction in one of 71 recorded starts. It preserved every
+previously active screen scan, every initial recovery decision and all
+Home activity. The same 63/65 retaps passed and the existing screen miss
+under Home at scan 566 remained.
+
+In [A4 trial four](examples/second-retaps-a4.log.gz), channel 77 already
+reported the retap at scan 130. The model left the tap alone. After
+release, channel 67 failed the first stability check but passed on scans
+135–139. The model kept the smaller of the two proposed corrections,
+518 counts. On the first scan of the following hold, 77 reached 56.
+Applying the correction to 67 raised the screen peak from 56 to 277.
+
+To simulate a late rebound, we replaced 67's difference with zero on
+scans 140–250, leaving the other recorded channels alone. The last
+column counts consecutive false scans in this single injected interval.
+The hold counts use the unmodified recordings.
+
+| Minimum corrected neighbor reading | Split hold recovered | Complete holds | False scans during rebound |
+|---|---:|---:|---:|
+| No check | 16/16 | 58/59 | 111/111 |
+| 0 or 32 | 16/16 | 58/59 | 0/111 |
+| 64 | 15/16 | 57/59 | 0/111 |
+| 180 | 7/16 | 57/59 | 0/111 |
+
+The [synthetic tests](tests/test_lift_rebound.py) also reject the
+immediate rebound from experiment 64. **A correlated rise can still
+produce a false contact.** A confirmed 356-count correction on a
+channel returning to zero passes the 32-count check if one neighbor
+also reaches 32. The two recorded rows give us only one example where
+the retry applied. Check correlated changes and weak touches on
+independent recordings before choosing a threshold. Firmware is unchanged.
+
+The 15/16 hold after trial five has a different cause. Channel 67
+already had a 429-count correction. At scan 257 its difference was
+−286, giving 143 against a threshold of 180. The untouched reference
+gave 232. Retrying a missing channel cannot recover that first scan.

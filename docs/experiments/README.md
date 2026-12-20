@@ -130,3 +130,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [62. Test second-lowest calibration with real touches](startup.md#62-test-second-lowest-calibration-with-real-touches) | [Does second-lowest calibration survive real starts?](../../FINDINGS.md#62-does-second-lowest-calibration-survive-real-starts) |
 | [63. Retap after second-lowest calibration](startup.md#63-retap-after-second-lowest-calibration) | [Does second-lowest calibration preserve quick retaps?](../../FINDINGS.md#63-does-second-lowest-calibration-preserve-quick-retaps) |
 | [64. Replay lift recovery](startup.md#64-replay-lift-recovery) | [Can nearby electrodes help recover a split hold?](../../FINDINGS.md#64-can-nearby-electrodes-help-recover-a-split-hold) |
+| [65. Retry after a retap](startup.md#65-retry-after-a-retap) | [Can a second check reject a rebound?](../../FINDINGS.md#65-can-a-second-check-reject-a-rebound) |
