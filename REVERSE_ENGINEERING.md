@@ -752,7 +752,9 @@ reference to time the gestures independently of the controller's decision.
 
 ## Multi-touch report
 
-Experiment 49 uses signature `47534C46` and a 24-byte burst from `80`.
+The live [combined program](firmware/combined.s) uses signature `47534C47`.
+Read 24 bytes from `80` in a single burst. Experiment 49's replay uses
+the same report with a different signature (`47534C46`).
 All words are little-endian. This lab protocol keeps the GSL contact layout
 and adds an explicit cancellation flag and two consistency checks.
 
@@ -784,7 +786,8 @@ assumes the scan number advances with each publication.
 USB command `1E` selects the replay. Each `R` returns `M`, elapsed microseconds
 and all attempted bursts in wire order as 48 hex digits each. The last burst
 passed the checks. This protocol needs a reader that understands its flags and
-trailer. The released eight-byte report is unchanged.
+trailer. A reader expecting the eight-byte report from v0.1.0 must
+[update its loader and decoder](docs/development.md#upgrade-from-v010) together.
 
 ## Combined scan timing
 

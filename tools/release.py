@@ -13,16 +13,18 @@ from tools import images
 
 
 # Only the tested entry point, its includes and the license may ship.
-PROGRAM = "recovery5"
+PROGRAM = "combined"
+PAGES = images.INDEPENDENT_PAGES[PROGRAM]
 SOURCES = (
-    "recovery5.s", "irq_touch.s", "independent_coordinates.s", "independent_touch.s",
-    "independent.s", "coordinates.inc", "sequence.inc", "recovery.inc", "drift.inc",
+    "combined.s", "dual.s", "live_peaks.s", "independent_coordinates.s",
+    "independent_touch.s", "independent.s", "sequence.inc", "coordinates.inc",
+    "recovery.inc", "drift.inc", "tracking.inc", "multi.inc",
 )
 
 
 def version(text):
     if not re.fullmatch(r"v(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", text):
-        raise ValueError("expected a release version like v0.1.1")
+        raise ValueError("expected a release version like v0.2.0")
     return text
 
 
@@ -46,10 +48,10 @@ def verify(source, tag):
                        cwd=root, check=True)
         code = (root / "program.text").read_bytes()
         packed = images.assemble(out, PROGRAM)
-        if len(packed) != 12 * 129 or packed[::129] != bytes(range(12)):
+        if len(packed) != PAGES * 129 or packed[::129] != bytes(range(PAGES)):
             raise ValueError("unexpected A4 program pages")
         decoded = b"".join(struct.pack(">32I", *page[1:]) for page in struct.iter_unpack("<B32I", packed))
-        if code != (out / f"{PROGRAM}.text").read_bytes() or decoded != code.ljust(1536, b"\0"):
+        if code != (out / f"{PROGRAM}.text").read_bytes() or decoded != code.ljust(PAGES * 128, b"\0"):
             raise ValueError("release sources and tested program differ")
         return hashlib.sha256(packed).hexdigest()
 
@@ -66,19 +68,31 @@ def main():
     name = f"gslx680-a4-{tag}.tar.gz"
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / name).write_bytes(source)
-    notes = f"""Independent single-finger touch firmware for the Eegoread A4 and A4 Lite.
+    root = f"https://github.com/chromanaut/gslx680-lab/blob/{tag}"
+    notes = f"""Independent touch firmware for the Eegoread A4 and A4 Lite.
+It tracks up to two screen fingers and reports the bottom-center Home sensor independently.
 
-Download `{name}` for the assembly sources and MIT license.
-Assemble `firmware/{PROGRAM}.s` with LLVM's SPARC target.
-The reader loads twelve numbered pages into controller RAM at startup.
-No manufacturer firmware image is needed.
+**Breaking change for v0.1.0 readers.** Keep the old release pinned until
+the loader and report decoder are updated together.
+
+- Assemble `firmware/{PROGRAM}.s` from `{name}` with LLVM's SPARC target.
+  The archive includes the MIT license and needs no manufacturer firmware.
+- Load {PAGES} numbered pages and check for signature `0x47534C47` at `0xB0`
+  and an advancing scan counter at `0xB4`.
+- Read [24 bytes from `0x80`]({root}/REVERSE_ENGINEERING.md#multi-touch-report)
+  per report. Validate both headers and the scan number before acting.
+  A cancellation must never complete a tap. Home can remain active independently.
 
 | SHA-256 | Digest |
 | --- | --- |
 | Source asset | `{source_hash}` |
-| Packed program (1,548 bytes) | `{program_hash}` |
+| Packed program ({PAGES * 129:,} bytes) | `{program_hash}` |
 
-See [hardware results](https://github.com/chromanaut/gslx680-lab/blob/{tag}/FINDINGS.md) for the scope of the device tests.
+See [gesture tests]({root}/FINDINGS.md#51-do-finger-ids-survive-live-gestures),
+[interrupt delivery]({root}/FINDINGS.md#52-can-interrupts-deliver-multi-touch-reports)
+and [startup results]({root}/FINDINGS.md#53-does-multi-touch-survive-a-controller-reset).
+Finger identity can be ambiguous when peaks merge. The idle test on this program
+covered two minutes per reader. Overnight stability remains unverified.
 """
     (args.out / "notes.md").write_text(notes)
     print(notes, end="")
