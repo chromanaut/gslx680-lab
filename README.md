@@ -1309,3 +1309,27 @@ Look for **2,048 verified** on each reader. Retries are expected when the contro
 updates a report during a read. Run `python3 multi.py captures/multi-a4.log` to
 check a saved capture again. The verifier checks every accepted report against
 the expected contacts and confirms that every discarded burst needed a retry.
+
+### 50. Time the combined touch program
+
+Verify the saved reports, scan numbers and GPIO9 pulses with Python alone.
+
+```sh
+python3 combined.py examples/combined-idle-a4.log.gz
+python3 combined.py examples/combined-replay-a4lite.log.gz
+python3 -m unittest test_combined_scans
+```
+
+To repeat on a reader, run `./build.sh`. Keep the screen and bezel clear.
+Allow the reader to reboot between commands. Substitute `a4` for `a4lite` on the A4.
+
+```sh
+python run.py a4lite captures/combined-idle-a4lite.log --combined idle
+python run.py a4lite captures/combined-replay-a4lite.log --combined replay
+```
+
+Both runs capture 134 consecutive scans. Expect zero pulses at idle and 112 in
+replay. The second run substitutes fixed inputs after baseline collection.
+Higher wait counts mean more time left until the next scan.
+[Results](FINDINGS.md#50-does-the-combined-touch-program-fit-in-one-scan)
+include both readers and the most demanding inputs tested.

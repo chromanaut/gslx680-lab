@@ -30,6 +30,11 @@ peak_cell:
     sll %o2, 1, %o4
     xor %o4, 2, %o4
     ldsh [%o1 + %o4], %o5
+.ifdef COMBINED
+    sll %o2, 2, %o6
+    ld [%l2 + %o6], %o6
+    add %o5, %o6, %o5
+.endif
     cmp %o5, 180
     bl peak_next
     sll %o3, 3, %o4
@@ -121,6 +126,9 @@ peak_advance:
     bl peak_seed
     nop
 peak_done:
+.ifdef COMBINED
+    sethi %hi(0x3000), %l2       ! restore corrections after the neighbor walk
+.endif
     sll %i2, 16, %i2
     and %i0, 255, %i0
     sll %i0, 8, %i0

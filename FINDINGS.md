@@ -1428,3 +1428,41 @@ The host polled continuously and often read the same publication more than
 once. The A4 covered 360 distinct scans and the Lite 358, with no gaps.
 The 11.7% retry rate describes this fixed loop. Live scanning and reads
 triggered by IRQ still need separate timing measurements.
+
+## 50. Does the combined touch program fit in one scan?
+
+**Yes. Two recorded fingers left about 88% of the scan interval free on both
+readers.** Even the slowest synthetic scan left 75.4%, including the time
+spent pulsing GPIO9. The [live program](firmware/combined.s) uses 2,696 bytes
+of code, or 22 packed pages (2,838 bytes). The released program is unchanged.
+
+| Reader | Live idle | Fixed inputs | Mean period in replay | Median pulse |
+|---|---:|---:|---:|---:|
+| A4 | [134 clear](examples/combined-idle-a4.log.gz) | [134 verified](examples/combined-replay-a4.log.gz) | 18.33 ms | 1.010 ms |
+| Lite | [134 clear](examples/combined-idle-a4lite.log.gz) | [134 verified](examples/combined-replay-a4lite.log.gz) | 18.50 ms | 1.019 ms |
+
+Each run covered scans 65–198 without a gap. Neither live idle run produced
+an interrupt. Each replay produced all 112 expected pulses, including eight
+release pulses. The next clear scan was silent every time.
+
+| Work in one interval | Scans per reader | Median wait polls, A4 / Lite | Interval left |
+|---|---:|---:|---:|
+| Live idle | 134 | 17,926.5 / 17,926 | 96.1–96.2% |
+| Two recorded screen contacts | 32 | 16,397.5 / 16,398 | 88.0% |
+| Two corner contacts and Home | 8 | 16,529 / 16,529 | 88.7% |
+| All 140 screen cells tied | 8 | 14,110.5 / 14,110.5 | 75.7% |
+| All 140 active with two stronger peaks | 8 | 14,062.5 / 14,062.5 | 75.4% |
+
+We divide the wait count by the [experiment 42 calibration](#42-do-the-two-contact-calculations-fit-in-one-scan)
+of 18,644 polls. The shortest wait on either reader was 14,057 polls. These
+are measured examples. Other inputs could take longer.
+
+The [replay](firmware/combined_replay.s) runs the scan engine and substitutes
+signed differences before lift recovery. The correction took effect after
+scan 69 and added the late channel after scan 70. At scan 77 the stronger
+finger changed sides. ID 2 survived alone on scan 78. Both fingers and Home
+appeared together on scan 81. Three peaks cancelled tracking on scan 84.
+
+The bridge polls for a complete report while measuring GPIO9 independently.
+The program uses raw centroids. Live finger motion, interrupt-driven reads
+and end-to-end gesture latency still need testing.

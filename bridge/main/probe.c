@@ -753,6 +753,10 @@ static bool ids_page(unsigned row) {
 
 enum { MULTI_REPLAY = 0x1e };
 
+static bool multi_ready(const uint32_t words[6]) {
+  return words[0] == words[5] && (words[0] & 0x8000) && words[0] >> 16 == (words[4] & 0xffff);
+}
+
 // Log every burst so a replay can check both the retry decision and the payload.
 static bool multi_read(void) {
   uint32_t reads[4][6];
@@ -760,7 +764,7 @@ static bool multi_read(void) {
   for (unsigned attempt = 0; attempt < 4; ++attempt) {
     uint32_t* words = reads[attempt];
     if (!read_reg(0x80, words, sizeof reads[0])) return false;
-    if (words[0] != words[5] || !(words[0] & 0x8000) || words[0] >> 16 != (words[4] & 0xffff)) continue;
+    if (!multi_ready(words)) continue;
     int64_t duration = esp_timer_get_time() - start;
     char line[232];
     int pos = snprintf(line, sizeof line, "M %" PRId64, duration);
@@ -779,6 +783,95 @@ static bool multi_read(void) {
   }
   strcpy(error, "ERROR unstable multi-touch report");
   return false;
+}
+
+enum { COMBINED_LIVE = 0x1c, COMBINED_REPLAY = 0x1f, COMBINED_ROWS = 134 };
+
+typedef struct {
+  uint32_t report[6], slot[3], peaks[4];
+  int64_t end, rise, fall;
+} combined_row_t;
+
+static bool combined_start(char cmd) {
+  _Static_assert(sizeof combined_inputs == 40 * 129, "unexpected combined inputs");
+  uint32_t marker;
+  if (!read_reg(0xb0, &marker, 4) || marker != 0x47534c31 || !halt()) return false;
+  if (cmd == COMBINED_REPLAY) {
+    if (!upload(combined_replay, sizeof combined_replay) ||
+        !upload(combined_inputs, sizeof combined_inputs)) return false;
+  } else if (!upload(combined, sizeof combined)) {
+    return false;
+  }
+  // Arm during baseline collection, after the controller initializes GPIO9.
+  if (!set(0xe0, 0, 800) || !listen_gpio9(GPIO_INTR_ANYEDGE)) return false;
+  send_line("BASELINE");
+  return true;
+}
+
+// Collect on the ESP32 before streaming over USB. The first report is scan 65.
+// On scan N+1 the previous slot includes the wait after the entire IRQ pulse.
+static bool combined_capture(combined_row_t* rows, uint32_t signature) {
+  int64_t deadline = esp_timer_get_time() + 3500000;
+  uint32_t marker;
+  do {
+    if (esp_timer_get_time() >= deadline) {
+      strcpy(error, "ERROR combined startup timeout");
+      return false;
+    }
+    if (!read_reg(0xb0, &marker, 4)) return false;
+  } while (marker != signature);
+
+  for (unsigned i = 0; i <= COMBINED_ROWS; ++i) {
+    uint32_t words[6];
+    do {
+      if (esp_timer_get_time() >= deadline) {
+        snprintf(error, sizeof error, "ERROR timeout waiting for scan %u", 65 + i);
+        return false;
+      }
+      if (!read_reg(0x80, words, sizeof words)) return false;
+    } while (!multi_ready(words) || words[4] == 64 + i);
+    if (words[4] != 65 + i) {
+      snprintf(error, sizeof error, "ERROR expected scan %u, read %lu", 65 + i, words[4]);
+      return false;
+    }
+    if (i < COMBINED_ROWS) {
+      combined_row_t* r = &rows[i];
+      r->end = esp_timer_get_time();
+      memcpy(r->report, words, sizeof words);
+      r->rise = r->fall = 0;
+      edge_t edge;
+      while (xQueueReceive(edges, &edge, 0) == pdTRUE) {
+        if (edge.level && !r->rise) r->rise = edge.time;
+        else if (!edge.level && r->rise && !r->fall) r->fall = edge.time;
+        else {
+          strcpy(error, "ERROR unexpected GPIO9 edge");
+          return false;
+        }
+      }
+      if (overflow) return false;
+    }
+    if (i) {
+      combined_row_t* r = &rows[i - 1];
+      unsigned base = 0x5400 + 320 * ((64 + i) & 7);
+      if (!memory(base + 296, (uint8_t*)r->peaks, sizeof r->peaks) ||
+          !memory(base, (uint8_t*)r->slot, sizeof r->slot) || r->slot[0] != 64 + i) return false;
+    }
+  }
+  return read_reg(0xb0, &marker, 4) && marker == signature;
+}
+
+static bool combined_row(unsigned row, char tag) {
+  static combined_row_t rows[COMBINED_ROWS];
+  uint32_t signature = tag == COMBINED_LIVE ? 0x47534c47 : 0x47534c48;
+  if (row >= COMBINED_ROWS || (!row && !combined_capture(rows, signature))) return false;
+  const combined_row_t* r = &rows[row];
+  char line[208];
+  int pos = snprintf(line, sizeof line, "C %" PRId64 " %" PRId64 " %" PRId64, r->end, r->rise, r->fall);
+  for (unsigned i = 0; i < 6; ++i) pos += snprintf(line + pos, sizeof line - pos, " %08lx", r->report[i]);
+  for (unsigned i = 0; i < 3; ++i) pos += snprintf(line + pos, sizeof line - pos, " %08lx", r->slot[i]);
+  for (unsigned i = 0; i < 4; ++i) pos += snprintf(line + pos, sizeof line - pos, " %08lx", r->peaks[i]);
+  send_line(line);
+  return true;
 }
 
 void app_main(void) {
@@ -821,6 +914,14 @@ void app_main(void) {
       case ')':
         ok = held_signature(tag) && held_frame(row, tag);
         if (ok) ++row;
+        break;
+      case COMBINED_LIVE:
+      case COMBINED_REPLAY:
+        tag = 0;
+        scanning = false;
+        row = 0;
+        ok = combined_start(cmd);
+        if (ok) tag = cmd;
         break;
       case MULTI_REPLAY: {
         _Static_assert(sizeof multi_inputs == 2 * 129, "unexpected multi-touch inputs");
@@ -1023,7 +1124,10 @@ void app_main(void) {
         ok = tag == '>' && coordinates(cmd);
         break;
       case 'R':
-        if (tag == MULTI_REPLAY) {
+        if (tag == COMBINED_LIVE || tag == COMBINED_REPLAY) {
+          ok = combined_row(row, tag);
+          if (ok) ++row;
+        } else if (tag == MULTI_REPLAY) {
           ok = multi_read();
         } else if (tag == IDS_REPLAY) {
           ok = ids_page(row);

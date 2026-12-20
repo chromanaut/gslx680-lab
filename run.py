@@ -9,6 +9,7 @@ import time
 
 import boot
 import budget
+import combined
 import drift
 import dual
 import held
@@ -77,6 +78,14 @@ def capture_held(port, log, mode):
     result = held.experiment(mode, read, lambda message: print(message, flush=True))
     print("end", file=log, flush=True)
     print(result, flush=True)
+
+
+def capture_combined(port, log, mode):
+    if command(port, chr(0x1c if mode == "idle" else 0x1f)) != "BASELINE":
+        raise RuntimeError("Combined scan startup failed")
+    print(mode, file=log)
+    for _ in range(combined.COUNT):
+        print(command(port, "R"), file=log)
 
 
 def capture_multi(port, log):
@@ -676,6 +685,7 @@ def run():
     mode.add_argument("--bezel", type=int, metavar="SECONDS", help="log independent bezel and screen signals")
     mode.add_argument("--drift", type=int, metavar="SECONDS", help="track every scan against a fixed baseline")
     mode.add_argument("--compact", type=int, metavar="SECONDS", help="time the eight-byte coordinate report")
+    mode.add_argument("--combined", choices=("idle", "replay"), help="time consecutive complete scans and IRQs")
     mode.add_argument("--multi", action="store_true", help="verify 24-byte multi-touch reports across updates")
     mode.add_argument("--ids", action="store_true", help="verify controller IDs on recorded and synthetic points")
     mode.add_argument("--dual", type=int, metavar="SECONDS", help="verify two live screen coordinates")
@@ -710,7 +720,7 @@ def run():
                   or args.visibility or args.freshness or args.word_map or args.counter_read or args.line_sweep or args.period_sweep
                   or args.eviction or args.independent)
     durations = (args.touch, args.coordinates, args.peaks, args.dual, args.dual_replay, args.compact, args.drift, args.bezel)
-    streaming = args.multi or args.ids or args.rollover or args.wake is not None or any(n is not None for n in durations)
+    streaming = args.combined or args.multi or args.ids or args.rollover or args.wake is not None or any(n is not None for n in durations)
     if args.seconds is not None and (diagnostic or args.handoff or streaming):
         parser.error("--seconds only applies to OEM scans, --irq and --reader")
     if args.seconds is None:
@@ -738,6 +748,10 @@ def run():
             if args.held_start:
                 with args.log.open("x") as log:
                     capture_held(port, log, args.held_start)
+            elif args.combined:
+                with args.log.open("x") as log:
+                    capture_combined(port, log, args.combined)
+                print(combined.replay(args.log))
             elif args.multi:
                 with args.log.open("x") as log:
                     capture_multi(port, log)
