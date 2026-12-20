@@ -121,3 +121,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 |---|---|
 | [54. Compare counter and report cadence](startup.md#54-compare-counter-and-report-cadence) | [How often does the OEM program report?](../../FINDINGS.md#54-how-often-does-the-oem-program-report) |
 | [55. Replay short baselines](startup.md#55-replay-short-baselines) | [How short a baseline should we try?](../../FINDINGS.md#55-how-short-a-baseline-should-we-try) |
+| [56. Test retaps after short calibration](startup.md#56-test-retaps-after-short-calibration) | [Do retaps survive short calibration?](../../FINDINGS.md#56-do-retaps-survive-short-calibration) |

@@ -9,11 +9,11 @@ CLOSED = 0xffff
 
 
 class Recovery:
-    def __init__(self, channels, *, stable=8, window=512, join=False, bezel=None):
+    def __init__(self, channels, *, stable=8, window=512, join=False, bezel=None, baseline=64):
         self.bezel = bezel  # index within the recorded channels, if independently recoverable
         self.join = join
         self.history = deque(maxlen=stable)
-        self.last_scan = 64 + window
+        self.last_scan = baseline + window
         self.shift = [0] * channels
         self.state = 0
 

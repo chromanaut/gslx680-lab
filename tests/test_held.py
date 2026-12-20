@@ -34,6 +34,23 @@ class HeldTests(unittest.TestCase):
         self.assertEqual(other.frame(frame(65, -421)).peak, 179)
         self.assertTrue(other.frame(frame(66, -520)).down)
 
+    def test_short_start(self):
+        header = "8 0" + " 00001f43" * 21 + " 00001f44" * 21
+        start = held.Start(header, tag="8")
+        self.assertEqual(start.means, ([1000] * 21, [1001] * 21))
+        self.assertEqual(start.rule.last_scan, 1040)
+        with self.assertRaisesRegex(ValueError, "baseline sum"):
+            held.Start(header.replace("00001f44", "0007fff9", 1), tag="8")
+        with self.assertRaisesRegex(ValueError, "stale"):
+            start.frame(") 65 65" + " 00000000" * 13)
+        self.assertEqual(start.frame(") 17 17" + " 00000000" * 13).scan, 17)
+
+    def test_short_idle(self):
+        messages = []
+        result = held.replay(EXAMPLES / "short-idle-a4.log.gz", messages.append)
+        self.assertEqual(messages[0], "Idle reference stayed clear through scan 1041")
+        self.assertEqual(result, "short baseline idle  30/30 clean trials")
+
     def test_invalid_samples(self):
         for bad in (sums(index=4), sums()[:-1], sums(65536)):
             with self.assertRaises(ValueError):
@@ -46,6 +63,12 @@ class HeldTests(unittest.TestCase):
         start.frame(frame(65, 0).replace("65 65", "65 67"))
         with self.assertRaisesRegex(ValueError, "stale"):
             start.frame(frame(66, 0))
+
+    def test_home_during_screen_tap(self):
+        start = held.Start("8 0" + " 00000000" * 42, tag="8")
+        both = start.frame(") 17 17 814001c0 ffff00b4 000000b4" + " 00000000" * 9 + " 000000b4")
+        self.assertTrue(both.down and both.home)
+        self.assertEqual(held.score_tap([], [both]), (False, 0, 1))
 
     def test_score(self):
         screen = 0x014001c0

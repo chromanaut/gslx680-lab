@@ -87,6 +87,9 @@ python3 -m lab.held examples/join-idle.log.gz
 python3 -m lab.held examples/join-window.log.gz --compare
 python3 -m lab.held examples/five-idle.log.gz
 python3 -m lab.held examples/five-window.log.gz --compare
+python3 -m lab.held examples/short-idle-a4.log.gz
+python3 -m lab.held examples/short-retaps-a4.log.gz
+python3 -m lab.held examples/short-retaps-a4-repeat.log.gz
 ```
 
 ### Screen and bezel recovery

@@ -815,6 +815,13 @@ the flag against the corrected bezel difference, then uses the larger of the two
 the recovery state. A one-entry initial trace must name channel 140. The host uses the untouched
 reference to time the gestures independently of the controller's decision.
 
+Command `06` (hex) loads [combined8.s](firmware/combined8.s) with signature `47534C4A`.
+It returns the same fields as `P`, tagged `8` in the log. The printable byte `8` on the
+wire already selects a sweep. Each bank has eight samples, rounded as `(sum + 4) >> 3`.
+The bridge begins polling after 200 ms and requires scan 17. The last eligible correction
+is at scan 1,040. The verification slot at offset 4 holds the original point and Home flag
+before two-finger tracking. Use the [multi-touch report](#multi-touch-report) to check IDs.
+
 ## Multi-touch report
 
 The live [combined program](firmware/combined.s) uses signature `47534C47`.
