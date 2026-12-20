@@ -38,6 +38,22 @@ part of a run with gestures at either end. Blocks start at 1 and cover 64 scans 
 Check the elapsed time in the summary. A missing block or final heartbeat invalidates the recording.
 [Our results](../../FINDINGS.md#25-does-the-fixed-baseline-stay-clear-at-idle) distinguish the two tests.
 
+### Check the recorder before a long run
+
+Rebuild the RAM bridge and use the matching runner for both `--drift` and `--bezel`.
+Starting with the first block request, the ESP32 copies and checks each completed block
+independently of USB. It can hold 16 blocks, about 19 seconds at 54 scans per second.
+The log records the reader time when the block became available to copy, the heartbeat,
+`q` for the number of other blocks waiting at send time and `t` for copy time in microseconds.
+Replay also accepts older logs without these fields.
+
+For a short stress check, start a 60-second capture. After several blocks arrive, suspend
+only the host recorder for ten seconds, then resume it. In a POSIX shell use Ctrl+Z,
+then `sleep 10 && fg`. Repeat once after the queue drains. Replay the complete log.
+Expect a nonzero maximum pending count, continuous scans and a final heartbeat.
+A full queue that cannot accept the next block invalidates the run. Start a fresh capture
+after any error. Keep the computer awake for the entire experiment.
+
 ## 26. Time controller startup
 
 Use the counter build without an OEM backup. Leave the screen and bezel untouched for about two minutes.

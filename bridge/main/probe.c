@@ -1,5 +1,6 @@
 // USB commands only access fixed programs and the two candidate scan buffers.
 #include <inttypes.h>
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -315,17 +316,29 @@ static bool rollover_sample(void) {
   return true;
 }
 
-// The bridge can read one completed block while the controller fills the next.
-// A slot remains valid for three more blocks. Never silently skip an overwrite.
-static bool drift_block(uint32_t expected, uint32_t signature) {
-  static uint32_t words[2 + 2 * 141 + 64 * 8];
+// Only the producer touches I2C and error while recording. Keep acquiring
+// even when the host pauses between requests or mid-USB transfer.
+#define DRIFT_DEPTH 16
+
+typedef struct {
+  int64_t observed;
+  uint32_t heartbeat, copy_us;
+  uint32_t words[2 + 2 * 141 + 64 * 8];
+} drift_record_t;
+
+static QueueHandle_t drift_queue;
+static atomic_bool drift_cancel, drift_done;
+static bool drift_ok;
+static uint32_t drift_signature;
+
+static bool drift_block(drift_record_t* record, uint32_t expected) {
   unsigned address = 0x1000 + ((expected / 64 - 2) & 3) * 0x1000;
   uint32_t state[2], again;
   int64_t deadline = esp_timer_get_time() + 2500000;
   for (;;) {
-    if (!read_reg(0xb0, state, sizeof state)) return false;
-    if (!confirm_heartbeat(state)) return false;
-    if (state[0] != signature || state[1] < expected - 64 || esp_timer_get_time() >= deadline) {
+    if (drift_cancel) return true;
+    if (!read_reg(0xb0, state, sizeof state) || !confirm_heartbeat(state)) return false;
+    if (state[0] != drift_signature || state[1] < expected - 64 || esp_timer_get_time() >= deadline) {
       snprintf(error, sizeof error, "ERROR drift stopped or restarted before %lu, B0 %08lx B4 %lu",
                expected, state[0], state[1]);
       return false;
@@ -333,30 +346,90 @@ static bool drift_block(uint32_t expected, uint32_t signature) {
     if (state[1] >= expected) break;
     wait_ms(20);
   }
-  int64_t observed = esp_timer_get_time();
-  if (!memory(address, (uint8_t*)words, sizeof words) ||
+  record->observed = esp_timer_get_time();
+  record->heartbeat = state[1];
+  if (!memory(address, (uint8_t*)record->words, sizeof record->words) ||
       !memory(address, (uint8_t*)&again, sizeof again)) return false;
-  if (words[0] != expected || again != expected) {
-    snprintf(error, sizeof error, "ERROR drift block %lu overwritten (%lu, %lu)", expected, words[0], again);
+  record->copy_us = esp_timer_get_time() - record->observed;
+  if (record->words[0] != expected || again != expected) {
+    snprintf(error, sizeof error, "ERROR drift block %lu overwritten (%lu, %lu)", expected, record->words[0], again);
     return false;
   }
+  uint32_t sum = expected;
+  for (unsigned i = 2; i < sizeof record->words / sizeof record->words[0]; ++i) sum += record->words[i];
+  if (sum != record->words[1]) {
+    snprintf(error, sizeof error, "ERROR drift checksum at %lu", expected);
+    return false;
+  }
+  return true;
+}
+
+static void drift_producer(void* unused) {
+  static drift_record_t record;
+  for (uint32_t end = 128; ; end += 64) {
+    if (!drift_block(&record, end)) break;
+    if (drift_cancel) {
+      drift_ok = true;
+      break;
+    }
+    if (!xQueueSend(drift_queue, &record, 0)) {
+      snprintf(error, sizeof error, "ERROR drift queue full at %lu (%u blocks)", end, DRIFT_DEPTH);
+      break;
+    }
+  }
+  drift_done = true;
+  vTaskDelete(NULL);
+}
+
+static bool drift_begin(uint32_t signature) {
+  drift_cancel = false;
+  drift_done = false;
+  drift_ok = false;
+  drift_signature = signature;
+  drift_queue = xQueueCreate(DRIFT_DEPTH, sizeof(drift_record_t));
+  if (drift_queue && xTaskCreate(drift_producer, "drift", 4096, NULL, 3, NULL) == pdPASS) return true;
+  if (drift_queue) vQueueDelete(drift_queue);
+  drift_queue = NULL;
+  strcpy(error, "ERROR allocating drift queue or task");
+  return false;
+}
+
+// Join before final status, reset or reporting errors. A failed producer
+// invalidates the run even if the host never requested the failed block.
+static bool drift_stop(void) {
+  drift_cancel = true;
+  while (!drift_done) wait_ms(1);
+  vQueueDelete(drift_queue);
+  drift_queue = NULL;
+  return drift_ok;
+}
+
+static bool drift_send(void) {
+  static drift_record_t record;
+  while (!xQueueReceive(drift_queue, &record, pdMS_TO_TICKS(50))) {
+    if (drift_done) return false;
+  }
+  if (drift_done) return false;
+  unsigned pending = uxQueueMessagesWaiting(drift_queue);
 
   // One logical line, in pieces smaller than the USB transmit ring.
   char chunk[256];
-  int n = snprintf(chunk, sizeof chunk, "/ %" PRId64 " %lu ", observed, state[1]);
-  if (usb_serial_jtag_write_bytes(chunk, n, pdMS_TO_TICKS(200)) != n) return false;
+  int n = snprintf(chunk, sizeof chunk, "/ %" PRId64 " %lu q%u t%lu ",
+                   record.observed, record.heartbeat, pending, record.copy_us);
+  const TickType_t wait = pdMS_TO_TICKS(20000);
+  if (usb_serial_jtag_write_bytes(chunk, n, wait) != n) return false;
   const char hex[] = "0123456789abcdef";
   n = 0;
-  for (unsigned i = 0; i < sizeof words; ++i) {
-    uint8_t byte = ((uint8_t*)words)[i];
+  for (unsigned i = 0; i < sizeof record.words; ++i) {
+    uint8_t byte = ((uint8_t*)record.words)[i];
     chunk[n++] = hex[byte >> 4];
     chunk[n++] = hex[byte & 15];
-    if (n == sizeof chunk || i + 1 == sizeof words) {
-      if (usb_serial_jtag_write_bytes(chunk, n, pdMS_TO_TICKS(200)) != n) return false;
+    if (n == sizeof chunk || i + 1 == sizeof record.words) {
+      if (usb_serial_jtag_write_bytes(chunk, n, wait) != n) return false;
       n = 0;
     }
   }
-  return usb_serial_jtag_write_bytes("\n", 1, pdMS_TO_TICKS(200)) == 1;
+  return usb_serial_jtag_write_bytes("\n", 1, wait) == 1;
 }
 
 static bool status(void) {
@@ -1009,7 +1082,15 @@ void app_main(void) {
   char tag = 0;
   for (;;) {
     char cmd;
-    if (usb_serial_jtag_read_bytes(&cmd, 1, pdMS_TO_TICKS(120000)) != 1 || cmd == 'Q') {
+    bool quit = usb_serial_jtag_read_bytes(&cmd, 1, pdMS_TO_TICKS(120000)) != 1 || cmd == 'Q';
+    if (drift_queue && (quit || cmd != '/')) {
+      tag = 0;
+      if (!drift_stop() && !quit) {
+        send_line(error);
+        continue;
+      }
+    }
+    if (quit) {
       if (edges) gpio_intr_disable(9);
       if (ready) gpio_set_level(3, 0);
       send_line("STOP");
@@ -1021,7 +1102,7 @@ void app_main(void) {
       continue;
     }
     bool ok = false;
-    strcpy(error, "ERROR");
+    if (!drift_queue) strcpy(error, "ERROR");
     switch (cmd) {
       case '?':
         send_line("A4");
@@ -1173,7 +1254,6 @@ void app_main(void) {
         } else if (cmd == '\'') {
           ok = upload(rollover, sizeof rollover) && set(0xe0, 0, 50);
         } else if (cmd == '+' || cmd == 'J') {
-          row = 128;  // first complete block covers scans 65 through 128
           ok = cmd == 'J' ? upload(bezel, sizeof bezel) : upload(drift, sizeof drift);
           ok = ok && set(0xe0, 0, 1400);
         } else if (cmd == '!') {
@@ -1251,8 +1331,14 @@ void app_main(void) {
           ok = rollover_sample();
           break;
         }
-        ok = (tag == '+' || tag == 'J') && drift_block(row, tag == 'J' ? 0x47534c3e : 0x47534c38);
-        if (ok) row += 64;
+        if (tag != '+' && tag != 'J') break;
+        if (drift_queue || drift_begin(tag == 'J' ? 0x47534c3e : 0x47534c38)) {
+          ok = drift_send();
+          if (!ok) {
+            if (drift_stop()) strcpy(error, "ERROR drift USB timeout");
+            tag = 0;
+          }
+        }
         break;
       case '^':
         ok = (scanning || tag == '>' || tag == '[' || tag == ']') && irq_sample();

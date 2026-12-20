@@ -1,5 +1,5 @@
 from contextlib import redirect_stdout
-from io import StringIO
+from io import BytesIO, StringIO
 from pathlib import Path
 import struct
 from tempfile import TemporaryDirectory
@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from lab import drift
 from lab.paths import EXAMPLES
-from run import capture_drift
+from run import capture_drift, read_drift_reply
 
 
 def pack(words):
@@ -202,6 +202,58 @@ class DriftTests(unittest.TestCase):
             drift.replay(path, around=554)
         self.assertIn("553 A ", trace.getvalue())
         self.assertIn("554 B ", trace.getvalue())
+
+    def test_bulk_read_framing(self):
+        old = block(128)
+        new = block(192).replace(" 192 ", " 193 q11 t425000 ")
+        lines = [old, new, "ERROR drift queue full at 1280 (16 blocks)"]
+        port = BytesIO("".join(line + "\n" for line in lines).encode())
+        for line in lines:
+            self.assertEqual(read_drift_reply(port).decode(), line + "\n")
+        for partial in (b"", b"/ short", new.encode()):
+            with self.assertRaisesRegex(RuntimeError, "incomplete"):
+                read_drift_reply(BytesIO(partial))
+
+    def test_a4_paused_host(self):
+        path = EXAMPLES / "drift-stress-a4.log.gz"
+        run = drift.replay(path)
+        self.assertTrue(run.separate)
+        self.assertEqual((run.blocks, run.span), (40, 45_774_000))
+        self.assertEqual((run.screen, run.bezel, run.max_lag), (0, 0, 1))
+        # The Mac paused after blocks 3 and 19. Both backlogs drained.
+        for first in (4, 20):
+            self.assertEqual(drift.replay(path, first, first).max_pending, 7)
+            self.assertEqual(drift.replay(path, first + 7, first + 7).max_pending, 0)
+
+    def test_buffered_capture_and_replay(self):
+        # The host drains ten waiting blocks immediately. Elapsed time
+        # comes from acquisition on the ESP32, even while catching up.
+        lines = [block(n).replace(f" {n} ", f" {n + 1} q{10-i} t{400000+i} ")
+                 for i, n in enumerate(range(128, 769, 64))]
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "test.log"
+            with (patch("run.check", side_effect=[86, 801]), patch("run.command", side_effect=lines) as cmd,
+                  path.open("w") as log, redirect_stdout(StringIO())):
+                capture_drift(None, log, 11)
+            self.assertEqual(cmd.call_count, 11)
+            self.assertTrue(all(c.kwargs["drift_block"] for c in cmd.call_args_list))
+            run = drift.replay(path)
+            self.assertEqual((run.blocks, run.span), (11, 11840000))
+            self.assertEqual((run.max_pending, run.max_copy_us, run.max_lag), (10, 400010, 1))
+            self.assertIn("Max pending 10 blocks", run.summary())
+            self.assertEqual(drift.replay(path, 8, 11).max_pending, 3)
+        for timing in ("q17 t1", "q0 t0", "q2", "t400000", "q-1 t2"):
+            with self.subTest(timing=timing), self.assertRaises(ValueError):
+                drift.Run(86).add(lines[0].replace("q10 t400000", timing))
+
+    def test_queue_overflow_invalidates_even_final_status(self):
+        log = StringIO()
+        rows = [block(n) for n in range(128, 513, 64)]
+        with (patch("run.check", side_effect=[86, RuntimeError("drift queue full")]),
+              patch("run.command", side_effect=rows), redirect_stdout(StringIO()),
+              self.assertRaisesRegex(RuntimeError, "queue full")):
+            capture_drift(None, log, 6)
+        self.assertTrue(log.getvalue().endswith("error drift queue full\n"))
 
     def test_capture(self):
         log = StringIO()

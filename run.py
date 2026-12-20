@@ -35,9 +35,22 @@ def locate(name, config):
     return ports[0]
 
 
-def command(port, op):
+def read_drift_reply(port):
+    # pySerial's readline reads one byte at a time. Only a successful drift
+    # response is guaranteed to have a full hex payload. Keep short errors fast.
+    prefix = port.read(2)
+    if prefix == b"/ ":
+        prefix += port.read(drift.WORDS * 8)
+    reply = prefix + port.readline(96)
+    if not reply.endswith(b"\n"):
+        raise RuntimeError("incomplete drift reply")
+    return reply
+
+
+def command(port, op, *, drift_block=False):
     port.write(op.encode())
-    reply = port.readline().decode("ascii").strip()
+    data = read_drift_reply(port) if drift_block else port.readline()
+    reply = data.decode("ascii").strip()
     if not reply or reply.startswith(("ERROR", "NOT_A4")):
         raise RuntimeError(f"{op} failed with {reply or 'no reply'}")
     return reply
@@ -347,7 +360,7 @@ def capture_drift(port, log, seconds, *, separate=False):
     print("Recording. For idle tests leave the panel untouched.", flush=True)
     try:
         while run.span < seconds * 1_000_000:
-            reply = command(port, "/")
+            reply = command(port, "/", drift_block=True)
             print(reply, file=log, flush=True)
             frames = run.add(reply)
             if run.blocks % 50 == 0 or any(f.mask for f in frames):
