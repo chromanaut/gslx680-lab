@@ -3088,3 +3088,58 @@ reports made the current rule register the same four. Resuming recovery
 extends an existing risk to starts where a prior contact would have
 closed the search. The recordings do not establish how often a signal
 of this size occurs without a finger.
+
+## 87. Can a real bottom tap interfere with a center retap?
+
+**Yes on the A4 Lite.** The controller detected all three matched
+control retaps and two of three after a bottom-screen tap. The
+[distance rule](#86-does-distance-protect-recovery-from-a-second-touch)
+restored the missed retap in offline replay. The reader ran the
+existing five-scan recovery program throughout.
+
+All 11 [untouched bands](examples/second-contact-idle-a4lite.log.gz)
+passed, with a maximum of 39 against 180. In the [gesture recording](examples/second-contact-a4lite.log.gz),
+each bottom tap closed recovery on its first report while the center
+finger was still down. No trial reported Home.
+
+| Matched pair | Control and bottom trials | Control scans | After bottom tap | After bottom tap in replay |
+|---|---|---:|---:|---:|
+| 1 | 1 and 2 | 12/12 | 4/4 | 4/4 |
+| 3 | 5 and 6 | 3/3 | 0/5 | 5/5 |
+| 4 | 8 and 7 | 4/4 | 4/5 | 4/5 |
+
+Counts are active scans within the reference retap. The replay kept
+all three control responses and changed no other screen or Home
+reports in these pairs. The two detected retaps after a bottom tap
+peaked on a neighbor of the original electrode. The missed one peaked
+on the original electrode.
+
+### Trial 6 lost sensitivity at the original spot
+
+Bottom reports occupied scans 197–201. The center cleared at 381.
+After 134 clear scans, the retap peaked on electrode 62, the same
+one that was strongest at startup.
+
+| Reading by scan | 515 | 516 | 517 | 518 | 519 |
+|---|---:|---:|---:|---:|---:|
+| Untouched reference | 403 | 417 | 475 | 504 | 461 |
+| Controller screen peak | 8 | 7 | 6 | 30 | 35 |
+| Proposed replay peak | 320 | 339 | 392 | 426 | 378 |
+
+The replay corrected electrode 62 by 561 counts on scan 385. Omitting
+the bottom reports while keeping the same center readings gave the
+current rule the same correction and the same five tap peaks.
+
+### Why pair 2 is separate
+
+Trial 4's control retap reached 527 on electrode 62 and then 527 on
+67. The [pairing rule](docs/experiments/startup.md#87-pair-center-retaps-with-a-second-contact)
+requires a unique strongest electrode. Its partner, trial 3, also
+missed a retap on the original electrode. The controller peaked at
+175 against a reference of 649. Replay recovered all three scans.
+Neither trial enters the matched totals.
+
+This is one Lite and a small number of gestures. The probe recorded
+four center rows and bottom reports. It lacked the raw bottom waveform.
+The proposed correction still needs hardware validation and the
+distant false-press risk from experiment 86 remains open.

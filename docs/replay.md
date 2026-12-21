@@ -77,6 +77,9 @@ Run `python3 -m lab.pause_recovery` to [pause recovery during contact](experimen
 and compare retaps, lift controls and simulated false presses.
 Run `python3 -m lab.distant_recovery` to [exclude nearby electrodes](experiments/startup.md#86-exclude-the-area-around-a-contact)
 and compare disturbances near and far from the earlier press.
+Run `python3 -m lab.second_contact examples/second-contact-a4lite.log.gz` to
+[score paired center retaps](experiments/startup.md#87-pair-center-retaps-with-a-second-contact)
+with and without a bottom-screen tap on the Lite.
 
 ## Terminal reports
 
