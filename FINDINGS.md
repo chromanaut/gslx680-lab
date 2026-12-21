@@ -3710,3 +3710,52 @@ In the last two recordings that neighbor cleared 64 later, when
 the rise was already too small. The checks never passed together.
 These are repeated perturbations of three gestures. They cannot
 estimate the probability of a missed tap in use.
+
+## 101. Can simultaneous rises replace the raw neighbor cutoff?
+
+**Removing the cutoff recovered all 16 missed placements and admitted
+six new false reports in simulation.** Keep the firmware unchanged.
+
+The [offline replay](docs/experiments/startup.md#101-remove-the-raw-neighbor-cutoff)
+kept the threshold of 180 and the three-neighbor rise check at onset
+and throughout contact. Only the nearby correction changed. It could
+now report a tap without an uncorrected neighbor above 64.
+
+| Replay | With cutoff, taps | Rises alone, taps | Active scans with cutoff → without |
+|---|---:|---:|---:|
+| Lite, original full grids | 12/12 | 12/12 | 63 → 69 of 70 |
+| Lite, nearby pulse | 92/108 | 108/108 | 495 → 621 of 630 |
+| Marked A4, early bottom pulse | 12/14 | 12/14 | 44 → 44 of 52 |
+
+One- and three-scan nearby pulses gave the same totals. The 108 cases
+per duration come from nine placements on each of twelve recorded
+retaps. All gains were inside the retap windows. Neither rule split
+a tap. The 97 original starts agreed scan for scan and the shortened
+one-scan tap survived.
+
+### What the cutoff protected
+
+Repeat the center pulse in the three recordings that lost taps in
+[experiment 100](#100-can-home-or-a-nearby-contact-still-hide-a-retap).
+On a single scan, return corrected electrodes to raw zero. Test
+once after the correction settles and separately on the first scan
+after the reference tap.
+
+| Recording | New false press before tap | New report after tap |
+|---|---:|---|
+| [90, round 6](examples/grid-lifts-a4lite.log.gz) | 391 | 632, delayed release |
+| [94, round 3](examples/distant-lifts-a4lite.log.gz) | 379 | 596, delayed release |
+| [96, round 6](examples/distant-movement-a4lite.log.gz) | 395 | 599, new press |
+
+Both rules rejected all 76 one- to three-electrode cases. Returning
+52, 57, 62 and 67 together supplied the peak and all three rising
+neighbors. The cutoff rejected all six cases. Rises alone accepted
+all six. In round 6 of experiment 96 the screen had already reported
+clear on scan 598, so scan 599 started a separate press.
+
+Both rules still rejected the [33 delayed releases](#99-can-a-retap-end-on-time-after-a-rebound)
+with up to three disturbed cells, including the three-scan repeats.
+Both retained the earlier four triggers at scan 526, the four-cell
+false press at scan 407 and the two four-cell release failures.
+These injections show a failure mode. Its frequency on a reader is
+unknown.

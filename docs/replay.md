@@ -108,6 +108,8 @@ Run `python3 -m lab.retap_release` to
 [check delayed releases against the last clear scan](experiments/startup.md#99-check-retaps-against-the-last-clear-scan).
 Run `python3 -m lab.retap_home` to
 [check Home and nearby contacts during recovery](experiments/startup.md#100-check-home-and-nearby-contacts).
+Run `python3 -m lab.retap_rise_only` to
+[compare retaps and rebounds without the raw neighbor cutoff](experiments/startup.md#101-remove-the-raw-neighbor-cutoff).
 
 ## Terminal reports
 

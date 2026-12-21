@@ -1912,3 +1912,36 @@ python3 -m unittest tests.test_retap_home
    onset under the nearby correction. Record the strongest uncorrected
    neighbor and check simultaneous rises independently. A missing
    result means the corrected screen peak stayed below 180.
+
+## 101. Remove the raw neighbor cutoff
+
+Reproduce the [results](../../FINDINGS.md#101-can-simultaneous-rises-replace-the-raw-neighbor-cutoff)
+without a reader. The command runs the full sweep. The tests focus
+on the missed gestures and disturbance controls.
+
+```sh
+python3 -m lab.retap_rise_only
+python3 -m unittest tests.test_retap_rise_only
+```
+
+1. Replay [experiment 100](#100-check-home-and-nearby-contacts)
+   alongside a variant that omits the independent raw neighbor check
+   for nearby corrections. Keep ordinary reports, give distant recovery
+   priority and verify Home on every scan. Use each rule's own last
+   clear scan for the three-neighbor test. Apply corrections only
+   after scoring the current scan.
+2. Repeat the one- and three-scan nearby pulses on all 18 Lite
+   recordings. Keep the original retap windows. Check for losses,
+   splits and changes outside the tap. Include the marked A4 pulse,
+   earlier bottom and lift controls and all 97 historical starts.
+3. Repeat the shortened tap and false presses from experiment 98
+   and the release injections from experiment 99. Check the fourth
+   reading at scan 524 with 0, 6 and 7 added counts.
+4. For each recovered center placement, keep the one-scan pulse.
+   Independently set groups of one to four corrected electrodes to
+   zero on the second scan after the correction decision, then on
+   the first scan after the reference tap. Use groups around a
+   corrected peak that can reach 180 at raw zero. Replay the complete
+   history each time and verify every other report stays unchanged.
+   Distinguish a new press from a delayed release by the preceding
+   screen report. Score screen presence only.
