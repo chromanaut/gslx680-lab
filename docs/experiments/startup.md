@@ -1191,3 +1191,58 @@ cue. Reconstruct the cue from the 576 initial frames and the first
 5. Separately replay the +142 and +143 injections from centered trial 8.
    Recompute the reference from the modified samples using the matching
    bank on scan 129. Exclude both injections from the recorded counts.
+
+## 83. Hold and lift without retapping
+
+Replay the [marked A4 results](../../FINDINGS.md#83-can-a-lift-alone-look-like-a-retap)
+without a reader.
+
+```sh
+python3 -m lab.held examples/lift-control-idle-a4.log.gz
+python3 -m lab.lift_control examples/lift-control-a4.log.gz
+python3 -m lab.lift_control examples/lift-control-repeat-a4.log.gz
+python3 -m unittest tests.test_lift_control
+```
+
+To repeat on a reader, build with `./build.sh`. Run the idle sweep
+untouched. Wait for all 11 bands to pass and the reader to reboot
+before starting the second command.
+
+```sh
+python run.py a4 captures/lift-control-idle-a4.log --held-start follow-idle
+python run.py a4 captures/lift-control-a4.log --held-start follow-lifts
+```
+
+Watch the terminal for eight rounds. Leave the reader clear during
+calibration. Lay it flat and keep the bottom edge clear.
+At **Hold center**, hold one finger still in the middle of the display.
+At **Lift**, lift completely and wait for the next hold cue. Do not
+retap. Give any spoken instructions before starting the recording
+so the first hold begins only after calibration.
+
+Each round uses a fresh untouched reference. Sixteen consecutive
+screen points select four rows around the hold. After the held reset,
+record 80 scans before the lift cue and exactly 288 scans after it.
+The recorder keeps that entire window even if the screen never clears
+or appears to register a second contact.
+
+Check the held reference, full-screen reports and Home throughout.
+Count reference returns after the first clear scan following the cue.
+A missing lift remains unresolved. Independently check the first scan
+after a four-scan proposal using [experiment 82](#82-measure-the-first-scan-after-a-proposal).
+Report incomplete coverage and missing proposals separately. The
+two-neighbor rule runs only in replay.
+
+Read the replay table in scans. `Held` counts reference touches in
+the 80 scans before the cue. `Delay` counts scans until the recorded
+rows first fall below 180. From that scan onward, `Returns` counts
+reference touches, `RefPeak` gives the maximum reference reading and
+`After` counts actual screen reports. These are undefined if the hold
+never clears.
+
+`Screen`, its `Bottom` subset (y ≥ 832) and `Home` cover the whole
+held start. `Closed` marks recovery closed without a correction.
+`LocalTwo` counts simulated screen reports using the four recorded
+rows. `First`, `Rise`, `Peak` and `Coverage` describe the first scan
+after the local proposal. The replay cannot see electrodes outside
+the band, even when the controller reports a point there.

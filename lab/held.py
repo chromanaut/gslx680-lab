@@ -25,7 +25,7 @@ MODES = {
     "combined-idle": "P", "combined-touch": "P", "combined-edge": "P", "combined-center": "P",
     "short-idle": "8", "short-retaps": "8",
     "second-idle": "S", "second-retaps": "S",
-    "follow-idle": "n", "follow-touch": "n", "follow-retaps": "n",
+    "follow-idle": "n", "follow-touch": "n", "follow-retaps": "n", "follow-lifts": "n",
     "neighborhood-idle": "n", "neighborhood-touch": "n",
     "five-idle": ".", "five-window": ".",
     "join-idle": "#", "join-window": "#",
@@ -513,6 +513,26 @@ def follow_idle(read, cue):
     return f"follow idle  {passed}/11 clear bands"
 
 
+LIFT_TRIALS = 8
+HOLD_SCANS = 80
+AFTER_LIFT = 288
+
+
+def follow_lifts(read, cue):
+    """Keep recording after the lift cue, including any apparent returns."""
+    for trial in range(1, LIFT_TRIALS + 1):
+        reference = clear_start(read)
+        cue(f"{trial}/{LIFT_TRIALS} Hold center")
+        first = select_band(reference, read)
+        start = follow_start(reference, first, read)
+        for _ in range(HOLD_SCANS):
+            start.frame(read(")"))
+        cue("Lift")
+        for _ in range(AFTER_LIFT):
+            start.frame(read(")"))
+    return f"Recorded {LIFT_TRIALS} lifts, {AFTER_LIFT} scans per trial after the cue"
+
+
 def follow_retaps(read, cue):
     """Center each short retap independently, with a fresh untouched reference."""
     clean = 0
@@ -615,6 +635,8 @@ def experiment(mode, read, cue, *, model=False, compare=False):
         raise ValueError("use the model with an original held-start recording")
     if mode == "follow-idle":
         return follow_idle(read, cue)
+    if mode == "follow-lifts":
+        return follow_lifts(read, cue)
     if mode == "follow-retaps":
         return follow_retaps(read, cue)
     if mode == "follow-touch":
