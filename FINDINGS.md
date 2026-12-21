@@ -2546,3 +2546,49 @@ cannot reproduce how the panel settles during a faster physical lift.
 The five-scan and four-scan groups also use different gestures. Use
 the centered recorder to check a real short return before changing
 the firmware.
+
+## 75. What did the A4 report on real short retaps?
+
+**The marked A4 reported six of eight retaps.** It missed one after
+five clear scans and one after four. The [gesture recording](examples/centered-retaps-a4.log.gz)
+covered all eight neighbors at every starting and returning peak.
+The ordinary replay agreed with the controller on every screen
+threshold decision across the eight held starts.
+
+| Clear scans | Taps reported | Controller and Five | Pair | Away | Sustained |
+|---|---:|---:|---:|---:|---:|
+| 6 | 1/1 | 3/3 | 3/3 | 3/3 | 3/3 |
+| 5 | 5/6 | 17/21 | 20/21 | 18/21 | 18/21 |
+| 4 | 0/1 | 0/4 | 0/4 | 0/4 | 0/4 |
+
+The last four columns count active scans within the untouched
+reference's tap interval. Only the controller column includes device
+reports. No screen points fell outside those intervals, and the A4
+reported no Home presses. These are eight gestures on one reader.
+
+### Three different losses
+
+- **Trial 4, missed tap.** The peak moved from electrode 52 to 62.
+  Scans 130–132 reached 441, 436 and 444 against the untouched reference.
+  The controller saw 173, 173 and 176, all below 180. It corrected at
+  scan 138. Pair proposed shifts of 328 on 52 and 195 on 57 after scan
+  129, bringing the three peaks to 254, 277 and 307 in replay.
+- **Trial 6, early release.** The controller reported three of four
+  scans. The last reached 245 against the reference and 51 on the
+  controller. Every replay rule also dropped that scan.
+- **Trial 8, missed tap.** The finger returned after only four clear
+  scans. The five-scan check had no opportunity to correct before
+  the return. The controller peaked at 177 and corrected at scan 137,
+  after the tap ended at 132.
+
+In trial 4 the [rebound check](#70-can-the-return-confirm-an-early-correction)
+accepted the onset, then dropped the rest. Before correction, channel
+52 was 99, 53.5 and 47 counts from the background. Only the first
+cleared the 64-count requirement. This is a physical example of the
+tradeoff seen in [simulation](#74-what-if-a-centered-retap-returns-sooner).
+Simply removing that check still admits false rebounds. Keep the
+firmware unchanged.
+
+The [idle sweep](examples/centered-idle-a4.log.gz) passed all 11
+positions with 1,408 clear scans. Maximum recorder lag was four scans
+in each log. See the [replay procedure](docs/experiments/startup.md#75-measure-centered-retaps).
