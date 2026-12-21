@@ -2509,3 +2509,40 @@ at scan 140. All four were below threshold. Those are real missed
 scans, but we still lack three neighbors at each location to check
 the proposed fix. Keep the firmware unchanged and capture a short
 retap with the complete neighborhood in view.
+
+## 74. What if a centered retap returns sooner?
+
+**In replay, the rebound check can reject a returning finger even
+when all eight neighbors are visible.** We shortened the clear gaps
+in [six marked A4 retaps](examples/follow-touch-a4.log.gz) from
+experiment 68. Only the first row uses the original timing. The other
+rows reuse the same readings at simulated times.
+
+| Clear scans | Trials | Five | Pair | Away | Sustained |
+|---|---:|---:|---:|---:|---:|
+| 8 or 9, recorded | 6 | 24/24 | 24/24 | 24/24 | 24/24 |
+| 6 or 7, simulated | 6 | 24/24 | 24/24 | 24/24 | 24/24 |
+| 5, simulated | 3 | 4/11 | 11/11 | 5/11 | 4/11 |
+| 4, simulated | 3 | 1/13 | 1/13 | 1/13 | 1/13 |
+
+The table counts active scans within the reference tap. No replay
+added screen points outside that interval. The original A4 reports
+covered all 24 scans. All six starting peaks and every returning
+reference peak had eight neighbors in view. The strongest electrode
+changed from 92 to 82 in trial five and from 42 to 46 in trial six.
+
+### Where the five-scan returns went
+
+The ordinary rule kept trial two. In trials one and five the
+[Pair check](#70-can-the-return-confirm-an-early-correction) recovered
+all seven remaining scans. Away requires both electrodes to be more
+than 64 counts from the background before correction. It rejected
+both onsets. [Sustained](#71-can-timing-separate-a-returning-finger-from-a-rebound)
+then had no confirmed onset to carry forward. Dropping the check
+would reopen the false-touch case where two electrodes return to zero.
+
+This [timing experiment](docs/experiments/startup.md#74-shorten-centered-retaps)
+cannot reproduce how the panel settles during a faster physical lift.
+The five-scan and four-scan groups also use different gestures. Use
+the centered recorder to check a real short return before changing
+the firmware.

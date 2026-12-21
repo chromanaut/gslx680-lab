@@ -57,6 +57,8 @@ Run `python3 -m lab.idle_rises` to [measure local rises](experiments/startup.md#
 in untouched recordings and around retaps.
 Run `python3 -m lab.retap_coverage` to [hide a row of neighbors](experiments/startup.md#73-hide-one-row-of-neighbors)
 and compare the result with the A4's recorded corrections.
+Run `python3 -m lab.centered_retaps` to [shorten the clear gap](experiments/startup.md#74-shorten-centered-retaps)
+in six retaps with complete neighborhoods.
 
 ## Terminal reports
 
