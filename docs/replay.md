@@ -75,6 +75,8 @@ Run `python3 -m lab.early_contact` to [replay an early edge report](experiments/
 and check later retaps at the original spot.
 Run `python3 -m lab.pause_recovery` to [pause recovery during contact](experiments/startup.md#85-pause-recovery-during-contact)
 and compare retaps, lift controls and simulated false presses.
+Run `python3 -m lab.distant_recovery` to [exclude nearby electrodes](experiments/startup.md#86-exclude-the-area-around-a-contact)
+and compare disturbances near and far from the earlier press.
 
 ## Terminal reports
 
