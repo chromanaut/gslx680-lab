@@ -82,5 +82,25 @@ def main():
             verify(out, f"Lite round {n}", [f.samples for f in frames])
 
 
+def sweep():
+    from lab.nearby import trials
+
+    with TemporaryDirectory() as tmp:
+        out = Path(tmp)
+        assemble(out)
+        for level in (THRESHOLD - 1, THRESHOLD):
+            for trial in trials():
+                for channel in range(141):
+                    name = f"Lite round {trial.number}, channel {channel} at {level}"
+                    verify(out, name, trial.pulse(channel, level))
+
+
 if __name__ == "__main__":
-    main()
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sweep", action="store_true", help="move one pre-lift pulse across all 141 channels")
+    if parser.parse_args().sweep:
+        sweep()
+    else:
+        main()

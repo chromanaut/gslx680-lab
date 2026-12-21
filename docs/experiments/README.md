@@ -157,3 +157,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [89. Lift after a bottom tap](startup.md#89-lift-after-a-bottom-tap) | [Does a bottom tap cause a false press after lift?](../../FINDINGS.md#89-does-a-bottom-tap-cause-a-false-press-after-lift) |
 | [90. Record the full grid through lift](startup.md#90-record-the-full-grid-through-lift) | [Does distant recovery work across the full grid?](../../FINDINGS.md#90-does-distant-recovery-work-across-the-full-grid) |
 | [91. Test distant recovery on the controller](startup.md#91-test-distant-recovery-on-the-controller) | [Does the SPARC implementation match distant recovery?](../../FINDINGS.md#91-does-the-sparc-implementation-match-distant-recovery) |
+| [92. Move one reading before lift](startup.md#92-move-one-reading-before-lift) | [Can a nearby contact prevent recovery?](../../FINDINGS.md#92-can-a-nearby-contact-prevent-recovery) |

@@ -3301,3 +3301,43 @@ peak and interrupt decision on each scan and all 141 final corrections.
 The live program grows from 2,752 to 3,004 bytes (22 to 24 pages)
 relative to the second-lowest calibration probe. The release program
 is unchanged. Actual scan timing and live behavior still need a reader.
+
+## 92. Can a nearby contact prevent recovery?
+
+**Yes. A single reading at the detection threshold could erase the
+recovered tap in Lite round 6.** Only four screen electrodes did that
+in this recording. Home also prevented recovery, as designed.
+
+The [sweep](docs/experiments/startup.md#92-move-one-reading-before-lift)
+changes one reading on the last held scan in each of the three
+[recorded Lite retaps](examples/grid-lifts-a4lite.log.gz). It keeps
+the bottom tap, release and retap intact. At 179, no change affected
+the correction or the retap. At 180, the result depended on location.
+
+| Round | Retap scans without added contact | Screen locations shortening the retap | Screen locations losing the tap | Retap scans after a Home pulse |
+|---|---:|---:|---:|---:|
+| 2 | 5 | 8 | 0 | 4 |
+| 3 | 5 | 0 | 0 | 5 |
+| 6 | 3 | 0 | 4 | 0 |
+
+In round 6, the four electrodes normally corrected form a two-by-two
+square on the upright grid. A report from any one excludes all four
+from correction because they are physical neighbors. A report one
+cell outside the square leaves at least two eligible, enough to
+restore the tap. The numbers below are electrode IDs.
+
+```text
+62 67
+52 57
+```
+
+In round 2, the affected locations were 52, 53, 57, 62, 63, 67, 72
+and 77. Each cost only the fifth scan. In round 3, four locations
+delayed correction from scan 395 to 409 without losing a tap scan.
+
+QEMU and Python agreed across 846 cases and 867,150 scans. There
+were no extra screen or Home reports after lift outside the retap.
+These are controlled changes to three recordings. A real finger can
+affect several electrodes across multiple scans, so these counts
+cannot predict how often readers will miss a tap. Keep the exclusion
+rule unchanged pending live checks.
