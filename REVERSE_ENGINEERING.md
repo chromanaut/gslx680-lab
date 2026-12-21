@@ -937,6 +937,14 @@ checks the first complete report, including its scan and both headers.
 Gaps are allowed between gestures. Live logs cannot reveal a gesture
 whose every edge was lost.
 
+Experiment 77 uses the same images with a second set of fixed inputs.
+Commands `09`, `20` and `7F` select normal pulses, suppressed release
+pulses and skipped first reads respectively. In the last mode the bridge
+records `K` and the GPIO9 timestamp in µs for the first edge of each
+press. It leaves the bus and the active flag alone. The next edge can
+therefore deliver a clear while idle. Replay permits that only at the
+one-scan tap's scheduled release.
+
 ## Multi-touch reset trials
 
 Experiment 53 loads the unchanged `47534C47` program after each GPIO3

@@ -919,7 +919,10 @@ static bool multi_read(int64_t rise, bool* active) {
   return false;
 }
 
-enum { DELIVERY_IDLE = 0x16, DELIVERY_TOUCH, DELIVERY_NORMAL, DELIVERY_MISSING };
+enum {
+  DELIVERY_IDLE = 0x16, DELIVERY_TOUCH, DELIVERY_NORMAL, DELIVERY_MISSING,
+  DELIVERY_TAPS = 0x09, DELIVERY_TAPS_MISSING = 0x20, DELIVERY_TAPS_SKIP = 0x7f
+};
 
 // Check the program and its advancing scan counter outside the timed interval.
 static bool delivery_marker(uint32_t signature, bool start) {
@@ -938,16 +941,18 @@ static bool delivery_marker(uint32_t signature, bool start) {
 }
 
 static bool delivery_capture(char cmd) {
-  bool fixed = cmd == DELIVERY_NORMAL || cmd == DELIVERY_MISSING;
-  bool missing = cmd == DELIVERY_MISSING;
+  bool taps = cmd == DELIVERY_TAPS || cmd == DELIVERY_TAPS_MISSING || cmd == DELIVERY_TAPS_SKIP;
+  bool fixed = taps || cmd == DELIVERY_NORMAL || cmd == DELIVERY_MISSING;
+  bool missing = cmd == DELIVERY_MISSING || cmd == DELIVERY_TAPS_MISSING;
   uint32_t signature = missing ? 0x47534c49 : fixed ? 0x47534c48 : 0x47534c47;
   uint32_t marker;
   if (!read_reg(0xb0, &marker, 4) || marker != 0x47534c31 || !halt()) return false;
   if (fixed) {
     _Static_assert(sizeof combined_replay == sizeof combined_missing &&
-                   sizeof delivery_inputs == 40 * 129, "unexpected delivery image size");
+                   sizeof delivery_inputs == 40 * 129 && sizeof tap_inputs == sizeof delivery_inputs,
+                   "unexpected delivery image size");
     if (!upload(missing ? combined_missing : combined_replay, sizeof combined_replay) ||
-        !upload(delivery_inputs, sizeof delivery_inputs)) return false;
+        !upload(taps ? tap_inputs : delivery_inputs, sizeof delivery_inputs)) return false;
   } else if (!upload(combined, sizeof combined)) {
     return false;
   }
@@ -956,7 +961,7 @@ static bool delivery_capture(char cmd) {
 
   // The ESP32 owns the deadline. An idle wait returns no report and does no I2C.
   bool active = false;
-  unsigned reports = 0;
+  unsigned events = 0;
   int64_t deadline = esp_timer_get_time() + (fixed ? 13000000 : cmd == DELIVERY_IDLE ? 10000000 : 45000000);
   while (esp_timer_get_time() < deadline) {
     edge_t edge;
@@ -966,10 +971,17 @@ static bool delivery_capture(char cmd) {
       return false;
     }
     if (!fired && !active) continue;
-    if (!multi_read(fired ? edge.time : 0, &active)) return false;
-    // 32 cycles with four groups of two active reports and one clear each.
-    ++reports;
-    if (fixed && reports == 32 * 4 * 3) break;
+    // Each tap pair produces six edges: down, clear, down, down, down, clear.
+    // Discard the first edge of each press without reading or arming a timeout.
+    if (cmd == DELIVERY_TAPS_SKIP && fired && (events % 6 == 0 || events % 6 == 2)) {
+      char line[32];
+      snprintf(line, sizeof line, "K %" PRId64, edge.time);
+      send_line(line);
+    } else if (!multi_read(fired ? edge.time : 0, &active)) {
+      return false;
+    }
+    ++events;
+    if (fixed && events == 32 * 12) break;
   }
   return delivery_marker(signature, false);
 }
@@ -1344,6 +1356,9 @@ void app_main(void) {
       case DELIVERY_TOUCH:
       case DELIVERY_NORMAL:
       case DELIVERY_MISSING:
+      case DELIVERY_TAPS:
+      case DELIVERY_TAPS_MISSING:
+      case DELIVERY_TAPS_SKIP:
         tag = 0;
         scanning = false;
         ok = delivery_capture(cmd);

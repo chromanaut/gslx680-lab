@@ -111,6 +111,7 @@ def build(out, image):
         (out / f"{name}.bin").write_bytes(data)
     programs["combined_inputs"] = combined.input_pages()
     programs["delivery_inputs"] = combined.input_pages(delivery.grids())
+    programs["tap_inputs"] = combined.input_pages(delivery.tap_grids())
     programs["dual_inputs"] = dual.fixture_pages()
     programs["ids_inputs"] = ids.input_pages()
     programs["multi_inputs"] = multi.input_pages()

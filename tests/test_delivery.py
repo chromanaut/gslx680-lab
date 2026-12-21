@@ -1,9 +1,44 @@
 import gzip
 from itertools import groupby
+import struct
 import unittest
 
 from lab import combined, delivery
 from lab.paths import EXAMPLES
+
+
+def tap_sequence(mode):
+    """Generate a synthetic wire trace from the independent Python controller model."""
+    signature = "47534c49" if mode == "taps-missing" else "47534c48"
+    yield f"B 100000 {signature} 65"
+    active = False
+    end = 100000
+    sequence = list(combined.reference(delivery.tap_grids()))[6:22]
+    for i, (report, *_) in enumerate(sequence * delivery.CYCLES):
+        scan = 71 + i
+        edge = 210000 + i * 18500
+        contacts, home, cancel = report
+        if home or cancel:
+            raise ValueError("unexpected Home or cancellation")
+        down = bool(contacts)
+        if not (down or active):
+            continue
+        if mode == "taps-skip" and down and not active:
+            yield f"K {edge}"
+        else:
+            rise, start = edge, edge + 30
+            if not down and mode == "taps-missing":
+                rise, start = 0, end + 30000
+            end = start + 2650
+            header = scan << 16 | 0x8000 | len(contacts)
+            slot = 0
+            if down:
+                [(ident, (x, y))] = contacts
+                slot = ident << 28 | (896 - y) << 16 | x
+            burst = struct.pack("<6I", header, slot, 0, 0, scan, header)
+            yield f"D {rise} {start} {end} {burst.hex()}"
+        active = down
+    yield f"E {edge} {signature} {scan}"
 
 
 class DeliveryTests(unittest.TestCase):
@@ -56,6 +91,35 @@ class DeliveryTests(unittest.TestCase):
             delivery.verify(mode, lines[:-1])
         with self.assertRaises(ValueError):
             delivery.verify(mode, lines[:-2] + lines[-1:])
+
+    def test_tap_delivery(self):
+        for mode in delivery.TAPS:
+            with self.subTest(mode=mode):
+                events = delivery.verify(mode, list(tap_sequence(mode)))
+                skipped = mode == "taps-skip"
+                self.assertEqual(len(events), 256 if skipped else 384)
+                self.assertEqual(sum(not r.rise for r in events), 128 if mode == "taps-missing" else 0)
+                complete = [b.scan for a, b in zip(events, events[1:]) if a.active and not b.active]
+                self.assertEqual(sum((scan - 71) % 8 == 1 for scan in complete), 0 if skipped else 64)
+                self.assertEqual(sum((scan - 71) % 8 == 6 for scan in complete), 64)
+
+    def test_reject_wrong_tap_sequence(self):
+        mode = "taps-skip"
+        lines = list(tap_sequence(mode))
+        for i, replacement in (
+            (1, "K 0"),                         # missing edge
+            (1, lines[3]),                      # skipped edge after the next read
+            (2, lines[1]),                      # skipped clear
+            (3, lines[2]),                      # read instead of skipping
+            (4, lines[5]),                      # lost the second active scan
+            (6, lines[6].replace("D ", "K ")),  # lost release
+        ):
+            changed = lines.copy()
+            changed[i] = replacement
+            with self.subTest(i=i), self.assertRaises(ValueError):
+                delivery.verify(mode, changed)
+        with self.assertRaises(ValueError):
+            delivery.verify("taps", lines)
 
     def test_live_gestures(self):
         expected = [
