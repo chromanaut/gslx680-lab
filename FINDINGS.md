@@ -3228,3 +3228,39 @@ increased three readings by 278, 158 and 149 in one sample. Even the
 largest shared rise here was much smaller. The [comparison](docs/experiments/startup.md#89-lift-after-a-bottom-tap)
 covers four recorded rows on one Lite. It leaves slower drift and rare
 disturbances open. The proposed correction still needs a controller test.
+
+## 90. Does distant recovery work across the full grid?
+
+**The controller missed one of three center retaps. Full-grid replay
+with distant recovery detected all three.** All 32 bottom-tap scans
+were preserved. Neither rule produced any Home reports or screen
+reports after lift outside the cued taps.
+
+The [Lite recording](examples/grid-lifts-a4lite.log.gz) includes all
+140 screen electrodes and Home on every scan. Each round started with
+a finger held through calibration. A second finger tapped near the
+bottom before the first lifted. The current rule closed recovery on
+that first report in every round.
+
+| Round | Bottom scans | Center retap scans against untouched baseline | Current | Distant replay |
+|---|---:|---:|---:|---:|
+| 1 | 5 | — | 0 | 0 |
+| 2 | 6 | 5 | 4 | 5 |
+| 3 | 4 | 5 | 5 | 5 |
+| 4 | 5 | — | 0 | 0 |
+| 5 | 5 | — | 0 | 0 |
+| 6 | 7 | 3 | 0 | 3 |
+
+In round 6, scans 629–631 peaked at 412, 421 and 365 against the
+untouched reference. The controller saw 99, 97 and 67, all below
+180. Replay corrected four center electrodes and reached 362, 360
+and 316. Round 1 had an additional center report during the hold
+on scan 259. Electrode 57 reached exactly 180. Distant recovery
+left the baseline unchanged in that round.
+
+Hiding ten rows and substituting a bottom pulse as in
+[experiment 89](#89-does-a-bottom-tap-cause-a-false-press-after-lift)
+gave the same decisions, shifts and screen and Home activity on all
+six rounds. Both [idle trials](examples/grid-idle-a4lite.log.gz)
+stayed clear. These [checks](docs/experiments/startup.md#90-record-the-full-grid-through-lift)
+cover one Lite. Distant recovery still runs only in replay.

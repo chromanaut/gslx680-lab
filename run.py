@@ -47,9 +47,24 @@ def read_drift_reply(port):
     return reply
 
 
-def command(port, op, *, drift_block=False):
+def read_grid_reply(port):
+    # Bulk read the fixed hex payload. A byte-at-a-time readline can miss the next slot.
+    prefix = port.read(2)
+    size = {b"g ": 282 * 9, b") ": 71 * 9}.get(prefix, 0)
+    reply = prefix + port.read(size) + port.readline(256)
+    if not reply.endswith(b"\n"):
+        raise RuntimeError("incomplete grid reply")
+    return reply
+
+
+def command(port, op, *, drift_block=False, grid=False):
     port.write(op.encode())
-    data = read_drift_reply(port) if drift_block else port.readline()
+    if grid:
+        data = read_grid_reply(port)
+    elif drift_block:
+        data = read_drift_reply(port)
+    else:
+        data = port.readline()
     reply = data.decode("ascii").strip()
     if not reply or reply.startswith(("ERROR", "NOT_A4")):
         raise RuntimeError(f"{op} failed with {reply or 'no reply'}")
@@ -74,7 +89,7 @@ def check(port, op, expected):
 
 def capture_held(port, log, mode):
     def read(op):
-        reply = command(port, held.SHORT_COMMANDS.get(op, op))
+        reply = command(port, held.SHORT_COMMANDS.get(op, op), grid=held.MODES[mode] == "g")
         print(reply, file=log, flush=True)
         return reply
 
