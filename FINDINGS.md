@@ -2217,3 +2217,53 @@ showed five points moving up the left edge during reset 25. Contact
 was possible. On the [repeat](examples/neighborhood-idle-a4.log.gz)
 all 30 resets passed and all 3,905 scans were clear. The highest
 screen peak was 39. The controller image is unchanged.
+
+## 68. Can the recorder follow a held touch?
+
+**All six starting touches had complete neighborhoods** on the marked
+A4, up from 3/12 with fixed rows in experiment 67. The [recorder](docs/experiments/startup.md#68-follow-the-starting-touch)
+used the reported height to select four rows for each round. All six
+retaps registered once after 8–9 clear scans. All 24 reference tap scans
+had screen points. Neither recording showed Home activity.
+
+| [Gesture run](examples/follow-touch-a4.log.gz) | Channels | Startup peak channel | Gentle hold points / reference scans |
+|---|---|---:|---:|
+| Middle, same spot | 40–79 | 62 | 158/158 |
+| Upper, left | 80–119 | 92 | 166/166 |
+| Lower, right | 20–59 | 46 | 171/171 |
+| Middle, same spot | 40–79 | 52 | 170/170 |
+| Upper, left | 70–109 | 92 | 170/171 |
+| Lower, right | 20–59 | 42 | 175/175 |
+
+Five holds matched throughout. Round five ended one scan early. At
+scan 466 the four-row reference peaked at 195 and the controller at
+166, below the 180 threshold.
+
+### Support can be absent at onset
+
+In round one, channel 62 needed its 503-count correction to be the
+only active electrode in the four rows on 144 hold scans. On 143 of
+them, an initially corrected neighbor reached 32 and at least two of
+the eight neighbors reached 32. **Both checks failed on the first scan.**
+At scan 320 the reference reached 291, the controller reported 247
+and the strongest neighbor read 30. Both checks passed at 321.
+
+Experiment 67 showed this at lift. Checking only at onset would still
+delay acceptance of this electrode by one scan. The other five holds
+had no scans meeting the sole-electrode criterion. These are comparisons
+on an ordinary correction before tracking. The controller program
+remains unchanged.
+
+### Recorder checks
+
+The [idle sweep](examples/follow-idle-a4.log.gz) covered all 11 positions.
+All 1,408 scans were clear. The maximum lag was four scans in both logs.
+
+An earlier attempt stalled waiting for release. With channels 40–79,
+the read of 56 and 57 began at page offset `0x7C` on even scans.
+Channel 57 alternated between a clear reading and an apparent contact
+relative to the untouched baseline. The controller had already released.
+The bridge now starts one word earlier and discards that word, so the
+last transfer on the page starts at `0x78`. Both middle rounds then
+showed clear releases on both scan parities. The logs above contain
+the completed repeat. The underlying bus behavior remains unconfirmed.

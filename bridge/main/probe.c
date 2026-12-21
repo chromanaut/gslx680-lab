@@ -203,6 +203,8 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 #define BOUNDARY_SHORT_SIGNATURE 0x47534c4d
 #define BOUNDARY_PAIRED_SIGNATURE 0x47534c4e
 #define BOUNDARY_SECOND_SIGNATURE 0x47534c4f
+#define HELD_REFERENCE 0x0b
+#define HELD_FOLLOW 0x0c
 #define HELD_NEIGHBORHOOD 0x04
 #define HELD_EIGHT 0x06
 #define HELD_SECOND 0x08
@@ -214,7 +216,7 @@ static unsigned held_width(char tag) { return tag == HELD_NEIGHBORHOOD ? 40 : 20
 static bool held_bezel(char tag) { return tag == 'P' || held_short(tag); }
 static unsigned held_first(char tag) { return held_short(tag) ? 17 : 65; }
 
-// All held-start images save the original differences for the middle two sensor rows.
+// The verification slots retain original differences across the screen.
 static uint32_t held_signature(char tag) {
   if (tag == HELD_EIGHT) return SHORT_SIGNATURE;
   if (held_second(tag)) return SECOND_SIGNATURE;
@@ -226,7 +228,26 @@ static uint32_t held_signature(char tag) {
   return tag == '(' ? 0x47534c37 : 0;
 }
 
-static bool held_start(char tag) {
+static bool held_sums(char tag, unsigned first, uint32_t index, char phase) {
+  unsigned width = held_width(tag);
+  uint32_t sums[2][41];
+  for (unsigned bank = 0; bank < 2; ++bank) {
+    unsigned base = 0x4e80 + 640 * bank;
+    if (!memory(base + 4 * first, (uint8_t*)sums[bank], 4 * width)) return false;
+    if (held_bezel(tag) && !memory(base + 4 * 140, (uint8_t*)&sums[bank][width], 4)) return false;
+  }
+  char line[768];
+  char label = tag == HELD_NEIGHBORHOOD ? 'n' : tag == HELD_SECOND ? 'S' : tag == HELD_EIGHT ? '8' : tag;
+  int pos = phase ? snprintf(line, sizeof line, "%c %u ", phase, first) : 0;
+  pos += snprintf(line + pos, sizeof line - pos, "%c %lu", label, index);
+  for (unsigned bank = 0; bank < 2; ++bank)
+    for (unsigned i = 0; i < width + held_bezel(tag); ++i)
+      pos += snprintf(line + pos, sizeof line - pos, " %08lx", sums[bank][i]);
+  send_line(line);
+  return true;
+}
+
+static bool held_start(char tag, unsigned first, char phase) {
   if (!prepare()) return false;
   switch (tag) {
     case '(': if (!upload(irq_touch, sizeof irq_touch)) return false; break;
@@ -241,8 +262,7 @@ static bool held_start(char tag) {
     default: return false;
   }
   if (!set(0xe0, 0, held_short(tag) ? 200 : 1100)) return false;
-  unsigned width = held_width(tag);
-  uint32_t state[3], sums[2][41];
+  uint32_t state[3];
   int64_t deadline = esp_timer_get_time() + 500000;
   do {
     if (!read_reg(0xb0, state, sizeof state)) return false;
@@ -251,28 +271,16 @@ static bool held_start(char tag) {
       return false;
     }
   } while (state[0] != held_signature(tag) || state[1] != held_first(tag));
-  for (unsigned bank = 0; bank < 2; ++bank) {
-    unsigned base = 0x4e80 + 640 * bank;
-    if (!memory(base + 4 * (70 - width / 2), (uint8_t*)sums[bank], 4 * width)) return false;
-    if (held_bezel(tag) && !memory(base + 4 * 140, (uint8_t*)&sums[bank][width], 4)) return false;
-  }
-  char line[768];
-  char label = tag == HELD_NEIGHBORHOOD ? 'n' : tag == HELD_SECOND ? 'S' : tag == HELD_EIGHT ? '8' : tag;
-  int pos = snprintf(line, sizeof line, "%c %lu", label, state[2]);
-  for (unsigned bank = 0; bank < 2; ++bank)
-    for (unsigned i = 0; i < width + held_bezel(tag); ++i)
-      pos += snprintf(line + pos, sizeof line - pos, " %08lx", sums[bank][i]);
-  send_line(line);
-  return true;
+  return held_sums(tag, first, state[2], phase);
 }
 
 // Four rows exceed one scan interval at 100 kHz. Only the neighborhood
 // recorder uses faster reads. Keep uploads and other probes at 100 kHz.
 static i2c_master_dev_handle_t neighborhood_reader;
 
-static bool held_frame(unsigned scan, char tag) {
+static bool held_frame(unsigned scan, char tag, unsigned first) {
   unsigned width = held_width(tag);
-  uint32_t state[2], header[3], values[20], bezel_delta;
+  uint32_t state[2], header[3], values[21], bezel_delta;
   bool recover = tag != '(';
   uint32_t signature = held_signature(tag);
   int64_t deadline = esp_timer_get_time() + 100000;
@@ -284,8 +292,12 @@ static bool held_frame(unsigned scan, char tag) {
     }
   } while (state[1] < scan);
   unsigned addr = 0x5400 + 320 * (scan & 7);
+  // At channel 40 the second read can start at page offset 0x7c.
+  // Include the previous word so that the page ends with an 8-byte read.
+  unsigned begin = addr + 12 + 2 * first;
+  unsigned skip = begin % 128 == 0x5c ? 1 : 0;
   if (!memory(addr, (uint8_t*)header, recover ? 12 : 8) ||
-      !memory(addr + 12 + 2 * (70 - width / 2), (uint8_t*)values, 2 * width) ||
+      !memory(begin - 4 * skip, (uint8_t*)values, 2 * width + 4 * skip) ||
       (held_bezel(tag) && !memory(addr + 12 + 2 * 140, (uint8_t*)&bezel_delta, 4)) ||
       !read_reg(0xb0, state, sizeof state)) return false;
   // Leave one scan of margin for the controller invalidating the next slot.
@@ -296,7 +308,7 @@ static bool held_frame(unsigned scan, char tag) {
   char line[384];
   int pos = snprintf(line, sizeof line, ") %u %lu %08lx", scan, state[1], header[1]);
   if (recover) pos += snprintf(line + pos, sizeof line - pos, " %08lx", header[2]);
-  for (unsigned i = 0; i < width / 2; ++i) pos += snprintf(line + pos, sizeof line - pos, " %08lx", values[i]);
+  for (unsigned i = 0; i < width / 2; ++i) pos += snprintf(line + pos, sizeof line - pos, " %08lx", values[i + skip]);
   if (held_bezel(tag)) pos += snprintf(line + pos, sizeof line - pos, " %08lx", bezel_delta);
   // After the follow-up scan the list is immutable until the next reset.
   if ((tag == '#' || tag == '.' || held_bezel(tag)) && (header[2] >> 16) + 1 == scan) {
@@ -1201,7 +1213,7 @@ void app_main(void) {
   usb_serial_jtag_driver_config_t cfg = {.tx_buffer_size = 2048, .rx_buffer_size = 256};
   ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&cfg));
   bool ready = board(), scanning = false;
-  unsigned row = 16, trial = 0;
+  unsigned row = 16, trial = 0, first = 0;
   char tag = 0;
   for (;;) {
     char cmd;
@@ -1242,8 +1254,30 @@ void app_main(void) {
         tag = 0;
         scanning = false;
         row = held_first(cmd);
-        ok = held_start(cmd);
+        first = 70 - held_width(cmd) / 2;
+        ok = held_start(cmd, first, 0);
         if (ok) tag = cmd;
+        break;
+      case HELD_REFERENCE: {
+        // The untouched startup sums are immutable. Read the selected rows
+        // before resetting, then retire this ring rather than skipping scans.
+        char band;
+        uint32_t state[3];
+        if (usb_serial_jtag_read_bytes(&band, 1, pdMS_TO_TICKS(200)) != 1 ||
+            band < 'A' || band > 'K' || tag != HELD_NEIGHBORHOOD) break;
+        tag = 0;
+        first = 10 * (band - 'A');
+        ok = read_reg(0xb0, state, sizeof state) && state[0] == SECOND_SIGNATURE &&
+             held_sums(HELD_NEIGHBORHOOD, first, state[2], 'r');
+        if (ok) tag = HELD_REFERENCE;
+        break;
+      }
+      case HELD_FOLLOW:
+        if (tag != HELD_REFERENCE) break;
+        tag = 0;
+        row = held_first(HELD_NEIGHBORHOOD);
+        ok = held_start(HELD_NEIGHBORHOOD, first, 'f');
+        if (ok) tag = HELD_NEIGHBORHOOD;
         break;
       case ')': {
         i2c_master_dev_handle_t normal = touch;
@@ -1254,7 +1288,7 @@ void app_main(void) {
           }
           touch = neighborhood_reader;
         }
-        ok = held_signature(tag) && held_frame(row, tag);
+        ok = held_signature(tag) && held_frame(row, tag, first);
         touch = normal;
         if (ok) ++row;
         break;

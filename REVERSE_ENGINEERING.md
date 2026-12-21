@@ -1016,6 +1016,26 @@ It inverts each consumed word in place. The bridge checks all 40 on
 readback before sending `B <signature> <pair index>` and `END` after the
 usual `T` and 24 `C` lines. Pair indices start at zero.
 
+## Selecting the four recorded rows
+
+[Experiment 68](docs/experiments/startup.md#68-follow-the-starting-touch)
+uses the same second-lowest controller image. Bridge command `04` starts
+an untouched reference with channels 50–89 plus 140. The median y of
+16 consecutive points selects a first channel from 0 to 100 in steps
+of ten. Higher screen coordinates correspond to lower channel numbers.
+
+Command `0B` followed by ASCII `A` through `K` selects that range and
+reads the two saved startup banks before resetting. The reply prefixes
+the usual `n` startup record with `r <first channel>`. The host verifies
+the bank index and both banks of all overlapping channels, including
+Home. The bridge stops serving the old scan slots at this transition.
+
+Command `0C` restarts under the finger. The reply begins with
+`f <first channel>` followed by the new `n` startup record. Each
+`)` frame contains the same 40 channels in increasing channel order
+and Home, using that reset's own bank index. Only frame reads use
+200 kHz. Earlier two-row and fixed four-row logs keep their formats.
+
 ## Sources
 
 - Silead GSL1680/1688 datasheets, [English A1.6](https://www.cl.cam.ac.uk/teaching/1617/ECAD+Arch/files/pcb/lcd/GSL1680.pdf) and Chinese V3.2, for the bus, reset and IRQ behavior.

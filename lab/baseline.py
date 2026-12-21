@@ -75,7 +75,8 @@ def starts(name):
     path = EXAMPLES / f"{name}.log.gz"
     held.replay(path, cue=lambda _: None)
     with gzip.open(path, "rt") as log:
-        tag = held.MODES[next(log).strip()]
+        mode = next(log).strip()
+        tag = held.MODES[mode]
         reference = None
         frames = []
         for line in log:
@@ -85,7 +86,16 @@ def starts(name):
             if frames:
                 yield start, frames
                 frames = []
-            if line.strip() != "end":
+            if line.strip() == "end":
+                break
+            if mode.startswith("follow-"):
+                if line.startswith("r "):
+                    first = int(line.split()[1])
+                    reference = held.selected_start(line.strip(), "r", first).means
+                    start = held.selected_start(next(log).strip(), "f", first, reference)
+                else:
+                    start = held.Start(line.strip(), tag=tag)
+            else:
                 start = held.Start(line.strip(), reference, tag=tag)
                 if reference is None:
                     reference = start.means
