@@ -44,6 +44,8 @@ Run `python3 -m lab.lift_replay` to [compare stability limits](experiments/start
 on recorded retaps and the holds that follow them.
 Run `python3 -m lab.lift_rebound` to [retry after release](experiments/startup.md#65-retry-after-a-retap)
 and simulate a late rebound on one electrode.
+Run `python3 -m lab.lift_support` to [test neighbor support](experiments/startup.md#66-test-neighbor-support)
+on light holds and simulated disturbances.
 
 ## Terminal reports
 

@@ -66,6 +66,12 @@ def replay(rows, samples, *, refine=False, estimate=bank_mean):
 
 
 def runs(name):
+    for _, frames in starts(name):
+        yield frames
+
+
+def starts(name):
+    """Yield the startup calibration alongside each verified scan sequence."""
     path = EXAMPLES / f"{name}.log.gz"
     held.replay(path, cue=lambda _: None)
     with gzip.open(path, "rt") as log:
@@ -77,7 +83,7 @@ def runs(name):
                 frames.append(start.frame(line.strip()))
                 continue
             if frames:
-                yield frames
+                yield start, frames
                 frames = []
             if line.strip() != "end":
                 start = held.Start(line.strip(), reference, tag=tag)

@@ -2123,3 +2123,44 @@ The 15/16 hold after trial five has a different cause. Channel 67
 already had a 429-count correction. At scan 257 its difference was
 −286, giving 143 against a threshold of 180. The untouched reference
 gave 232. Retrying a missing channel cannot recover that first scan.
+
+## 66. Can two neighbors distinguish a light touch from a rebound?
+
+**Keep the retry offline.** In this [simulation](docs/experiments/startup.md#66-test-neighbor-support),
+the strongest neighbor reached −78 on an untouched panel and fell to
+−87 during a light hold. No fixed minimum on that reading separates
+all the cases. Subtracting the background separated the two ranges by
+13 counts (−89 to −76), but a local rise could still pass the check.
+
+We applied the remaining calibration errors from [A4 trial four](examples/second-retaps-a4.log.gz)
+to independent full-screen recordings. We counted how often each rule
+would allow the extra correction on one electrode. Acceptance helps on
+a light hold and creates a false point on a simulated idle rebound.
+Other electrodes can still detect a real touch.
+
+| Input | Cases | One neighbor | Both | One after median subtraction | Both after subtraction |
+|---|---:|---:|---:|---:|---:|
+| Light holds | 1,064 | 798 | 498 | 798 | 404 |
+| Idle rebound alone | 4,896 | 0 | 0 | 0 | 0 |
+| Screen-wide +128 | 4,896 | 2,395 | 2,395 | 0 | 0 |
+| First neighbor +128 | 4,896 | 2,392 | 0 | 520 | 0 |
+| Second neighbor +128 | 4,896 | 1,354 | 0 | 18 | 0 |
+| Both neighbors +128 | 4,896 | 2,395 | 2,395 | 535 | 535 |
+
+The [A4](examples/common-touch.log.gz) and [Lite](examples/local-touch.log.gz)
+light holds both peaked at 72. With the two neighbors above and left
+of 72, neither reached the 32-count cutoff in any of the 266 cases.
+The other three orientations passed every time under the one-neighbor
+rule. Requiring the weaker neighbor to reach −64 rejected more real
+samples, even though the original split hold would pass that check.
+
+The [A4](examples/common-idle.log.gz) and two Lite recordings
+([first](examples/two-finger-idle.log.gz), [repeat](examples/local-idle.log.gz))
+supplied 612 idle samples. All four rules rejected every injected
+64-count rise. The 128-count rises were deliberate stress tests.
+The counts reuse samples across rotations and both banks and cannot
+predict how often a reader would see a false touch.
+
+Next, record the whole neighborhood during held starts and gentle
+retaps. Check whether the remaining neighbors distinguish a real touch
+from a local disturbance across placements. Firmware is unchanged.
