@@ -1553,3 +1553,53 @@ and Home flag against the recorded differences.
    Compare the decision scan, every correction amount and screen
    and Home activity on every scan. This checks detection before
    finger tracking.
+
+## 91. Test distant recovery on the controller
+
+Start with the [offline results](../../FINDINGS.md#91-does-the-sparc-implementation-match-distant-recovery).
+The second command needs LLVM and `qemu-system-sparc` on your path.
+
+```sh
+python3 -m unittest tests.test_distant_probe
+python3 -m tools.distant_sim
+```
+
+The simulator runs two SPARC programs. The fixed variant reads 14 grids
+from a table and repeats the last one through expiry. The live variant
+gets each recorded difference added to a constant seed in the simulated
+buffers after calibration. Temporary code advances the index and latches
+the GPIO pulse. This checks the report logic without measuring time or
+reproducing analog settling.
+
+For the hardware check, follow the [reader setup](../reader.md), rebuild
+with `./build.sh` and leave the display and bezel untouched. These RAM
+tests use the same two programs. Wait for the reader to reboot between
+commands.
+
+```sh
+python run.py a4lite captures/distant-replay-a4lite.log --held-start distant-replay
+python run.py a4lite captures/distant-idle-a4lite.log --held-start distant-idle
+```
+
+1. Check all eight fixed cases. The recorder compares each of the
+   14 grids per start to the selected inputs. The first case keeps
+   scans 188, 194, 383–390 and 629–632 from Lite round 6, shortening
+   the gaps around release and retap.
+2. Require two clean idle starts through scan 1041. Each timed read
+   waits for the next scan to complete the poll count. A positive
+   count indicates spare time waiting for the next index change.
+   The recorder rejects missing or stale slots and checks the
+   strongest point, Home, decisions and correction trace against
+   Python using all channels.
+3. Run the [same six rounds](#90-record-the-full-grid-through-lift)
+   as experiment 90. Compare the live distant rule with ordinary
+   recovery replayed on the same readings. Check all bottom contacts,
+   retaps, releases and any unexpected screen or Home activity.
+
+```sh
+python run.py a4lite captures/distant-lifts-a4lite.log --held-start distant-lifts
+python3 -m lab.grid_recovery --distant captures/distant-lifts-a4lite.log
+```
+
+The hardware logs check the strongest screen point before tracking.
+Use the simulator for the complete two-finger reports and GPIO decisions.

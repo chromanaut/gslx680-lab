@@ -207,6 +207,9 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 #define BOUNDARY_SHORT_SIGNATURE 0x47534c4d
 #define BOUNDARY_PAIRED_SIGNATURE 0x47534c4e
 #define BOUNDARY_SECOND_SIGNATURE 0x47534c4f
+#define HELD_DISTANT 0x0a
+// Keep the internal tag outside the printable sweep commands, including 't'.
+#define HELD_INJECTED ((char)0x80)
 #define HELD_GRID 0x0d
 #define HELD_REFERENCE 0x0b
 #define HELD_FOLLOW 0x0c
@@ -215,14 +218,18 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 #define HELD_SECOND 0x08
 
 // HELD_NEIGHBORHOOD uses the second-lowest image with two more rows from the same scan slot.
-static bool held_second(char tag) { return tag == HELD_SECOND || tag == HELD_NEIGHBORHOOD || tag == HELD_GRID; }
+static bool held_distant(char tag) { return tag == HELD_DISTANT || tag == HELD_INJECTED; }
+static bool held_grid(char tag) { return tag == HELD_GRID || held_distant(tag); }
+static bool held_second(char tag) { return tag == HELD_SECOND || tag == HELD_NEIGHBORHOOD || held_grid(tag); }
 static bool held_short(char tag) { return tag == HELD_EIGHT || held_second(tag); }
-static unsigned held_width(char tag) { return tag == HELD_GRID ? 140 : tag == HELD_NEIGHBORHOOD ? 40 : 20; }
+static unsigned held_width(char tag) { return held_grid(tag) ? 140 : tag == HELD_NEIGHBORHOOD ? 40 : 20; }
 static bool held_bezel(char tag) { return tag == 'P' || held_short(tag); }
 static unsigned held_first(char tag) { return held_short(tag) ? 17 : 65; }
 
 // The verification slots retain original differences across the screen.
 static uint32_t held_signature(char tag) {
+  if (tag == HELD_DISTANT) return 0x47534c51;
+  if (tag == HELD_INJECTED) return 0x47534c52;
   if (tag == HELD_EIGHT) return SHORT_SIGNATURE;
   if (held_second(tag)) return SECOND_SIGNATURE;
   if (tag == 'P') return 0x47534c3f;
@@ -241,7 +248,7 @@ static bool held_sums(char tag, unsigned first, uint32_t index, char phase) {
   static uint32_t sums[2][141];
   for (unsigned bank = 0; bank < 2; ++bank) {
     unsigned base = 0x4e80 + 640 * bank;
-    if (tag == HELD_GRID) {
+    if (held_grid(tag)) {
       if (!read_pages(base, (uint8_t*)sums[bank], sizeof sums[bank], 64)) return false;
       continue;
     }
@@ -252,6 +259,8 @@ static bool held_sums(char tag, unsigned first, uint32_t index, char phase) {
   static char line[2560];
   char label = tag;
   if (tag == HELD_GRID) label = 'g';
+  if (tag == HELD_DISTANT) label = 'd';
+  if (tag == HELD_INJECTED) label = 't';
   if (tag == HELD_NEIGHBORHOOD) label = 'n';
   if (tag == HELD_SECOND) label = 'S';
   if (tag == HELD_EIGHT) label = '8';
@@ -264,12 +273,22 @@ static bool held_sums(char tag, unsigned first, uint32_t index, char phase) {
   return true;
 }
 
-static bool held_start(char tag, unsigned first, char phase) {
+static bool held_start(char tag, unsigned first, char phase, unsigned fixture) {
   if (!prepare()) return false;
   switch (tag) {
     case '(': if (!upload(irq_touch, sizeof irq_touch)) return false; break;
     case '{': if (!upload(recovery, sizeof recovery)) return false; break;
     case HELD_EIGHT: if (!upload(combined8, sizeof combined8)) return false; break;
+    case HELD_DISTANT:
+      if (!upload(distant, sizeof distant)) return false;
+      break;
+    case HELD_INJECTED: {
+      enum { BYTES = 32 * 129 };
+      _Static_assert(sizeof distant_inputs == 8 * BYTES, "unexpected distant replay bank");
+      if (fixture >= 8 || !upload(distant_replay, sizeof distant_replay) ||
+          !upload(distant_inputs + fixture * BYTES, BYTES)) return false;
+      break;
+    }
     case HELD_GRID:
     case HELD_NEIGHBORHOOD:
     case HELD_SECOND: if (!upload(combined_second, sizeof combined_second)) return false; break;
@@ -291,7 +310,7 @@ static bool held_start(char tag, unsigned first, char phase) {
   } while (state[0] != held_signature(tag) || state[1] != held_first(tag));
   // Fetch both full banks before scan 17 leaves the eight-slot ring.
   i2c_master_dev_handle_t normal = touch;
-  if (tag == HELD_GRID) touch = grid_reader;
+  if (held_grid(tag)) touch = grid_reader;
   bool ok = held_sums(tag, first, state[2], phase);
   touch = normal;
   return ok;
@@ -309,16 +328,19 @@ static bool held_frame(unsigned scan, char tag, unsigned first) {
       strcpy(error, "ERROR held scan stopped");
       return false;
     }
-  } while (state[1] < scan);
+  } while (state[1] < scan + held_distant(tag));
+  uint32_t left = 0;
   unsigned addr = 0x5400 + 320 * (scan & 7);
   // At channel 40 the second read can start at page offset 0x7c.
   // Include the previous word so that the page ends with an 8-byte read.
   unsigned begin = addr + 12 + 2 * first;
   unsigned skip = begin % 128 == 0x5c ? 1 : 0;
-  if (tag == HELD_GRID) {
+  if (held_grid(tag)) {
     // Aligned reads include the slot header, all screen cells, Home and padding.
-    uint32_t slot[74];
-    if (!read_pages(addr, (uint8_t*)slot, sizeof slot, 64)) return false;
+    // The next index change fills word 75 with the previous scan's poll budget.
+    uint32_t slot[76];
+    if (!read_pages(addr, (uint8_t*)slot, held_distant(tag) ? 304 : 296, 64)) return false;
+    if (held_distant(tag)) left = slot[75];
     memcpy(header, slot, sizeof header);
     memcpy(values, slot + 3, 2 * width);
     bezel_delta = slot[73];
@@ -334,6 +356,7 @@ static bool held_frame(unsigned scan, char tag, unsigned first) {
   char line[832];
   int pos = snprintf(line, sizeof line, ") %u %lu %08lx", scan, state[1], header[1]);
   if (recover) pos += snprintf(line + pos, sizeof line - pos, " %08lx", header[2]);
+  if (held_distant(tag)) pos += snprintf(line + pos, sizeof line - pos, " %08lx", left);
   for (unsigned i = 0; i < width / 2; ++i) pos += snprintf(line + pos, sizeof line - pos, " %08lx", values[i + skip]);
   if (held_bezel(tag)) pos += snprintf(line + pos, sizeof line - pos, " %08lx", bezel_delta);
   // After the follow-up scan the list is immutable until the next reset.
@@ -1280,6 +1303,7 @@ void app_main(void) {
       case '?':
         send_line("A4");
         continue;
+      case HELD_DISTANT:
       case HELD_GRID:
       case HELD_EIGHT:
       case HELD_SECOND:
@@ -1289,18 +1313,29 @@ void app_main(void) {
       case '#':
       case '|':
       case '{':
-      case '(':
+      case '(': {
         tag = 0;
         scanning = false;
-        if (cmd == HELD_GRID && !grid_reader) {
+        unsigned fixture = 0;
+        if (cmd == HELD_DISTANT) {
+          char selection;
+          if (usb_serial_jtag_read_bytes(&selection, 1, pdMS_TO_TICKS(200)) != 1) break;
+          if (selection != 'L') {
+            if (selection < 'A' || selection > 'H') break;
+            fixture = selection - 'A';
+            cmd = HELD_INJECTED;
+          }
+        }
+        if (held_grid(cmd) && !grid_reader) {
           i2c_device_config_t cfg = {.device_address = 0x40, .scl_speed_hz = 400000};
           if (i2c_master_bus_add_device(bus, &cfg, &grid_reader) != ESP_OK) break;
         }
         row = held_first(cmd);
         first = 70 - held_width(cmd) / 2;
-        ok = held_start(cmd, first, 0);
+        ok = held_start(cmd, first, 0, fixture);
         if (ok) tag = cmd;
         break;
+      }
       case HELD_REFERENCE: {
         // The untouched startup sums are immutable. Read the selected rows
         // before resetting, then retire this ring rather than skipping scans.
@@ -1319,7 +1354,7 @@ void app_main(void) {
         if (tag != HELD_REFERENCE) break;
         tag = 0;
         row = held_first(HELD_NEIGHBORHOOD);
-        ok = held_start(HELD_NEIGHBORHOOD, first, 'f');
+        ok = held_start(HELD_NEIGHBORHOOD, first, 'f', 0);
         if (ok) tag = HELD_NEIGHBORHOOD;
         break;
       case ')': {
@@ -1331,7 +1366,7 @@ void app_main(void) {
           }
           touch = neighborhood_reader;
         }
-        if (tag == HELD_GRID) touch = grid_reader;
+        if (held_grid(tag)) touch = grid_reader;
         ok = held_signature(tag) && held_frame(row, tag, first);
         touch = normal;
         if (ok) ++row;

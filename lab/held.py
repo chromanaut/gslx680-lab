@@ -18,7 +18,8 @@ from lab.reports import unpack_point
 
 
 # Printable tags already select other probes on the wire.
-SHORT_COMMANDS = {"g": "\x0d", "n": "\x04", "8": "\x06", "S": "\x08"}
+GRID_TAGS = ("g", "d", "t")
+SHORT_COMMANDS = {"d": "\x0aL", "g": "\x0d", "n": "\x04", "8": "\x06", "S": "\x08"}
 MODES = {
     "idle": "(", "touch": "(",
     "recover-idle": "{", "recover-touch": "{", "recover-window": "{",
@@ -27,6 +28,7 @@ MODES = {
     "second-idle": "S", "second-retaps": "S",
     "follow-idle": "n", "follow-touch": "n", "follow-retaps": "n", "follow-lifts": "n",
     "grid-idle": "g", "grid-lifts": "g",
+    "distant-idle": "d", "distant-lifts": "d", "distant-replay": "t",
     "follow-pairs": "n", "follow-second-lifts": "n",
     "neighborhood-idle": "n", "neighborhood-touch": "n",
     "five-idle": ".", "five-window": ".",
@@ -54,6 +56,7 @@ class Frame:
     bezel: int = 0            # channel 140 relative to the untouched reference
     home: bool = False        # reported flag in the combined format
     screen_peak: int | None = None  # corrected screen peak, excluding the bezel
+    polls: int | None = None  # completed wait iterations before the next scan
 
     @property
     def down(self):
@@ -79,11 +82,12 @@ def lift_groups(trace, *, separate=False):
 class Start:
     def __init__(self, reply, reference=None, *, tag="(", model=False, first=None):
         self.tag = tag
-        short = tag in SHORT_COMMANDS
+        self.distant = tag in ("d", "t")
+        short = tag in SHORT_COMMANDS or self.distant
         self.separate = tag == "P" or short
         samples = 8 if short else 32
         self.scan = self.heartbeat = 2 * samples
-        self.width = 140 if tag == "g" else 40 if tag == "n" else 20
+        self.width = 140 if tag in GRID_TAGS else 40 if tag == "n" else 20
         if first is None:
             first = 70 - self.width // 2
         elif tag != "n" or first not in range(0, 101, 10):
@@ -96,7 +100,10 @@ class Start:
         self.model = model
         self.rule = None
         self.groups = None
-        if tag in STABLE_SCANS:
+        if self.distant:
+            from lab.distant_recovery import Distant
+            self.rule = Distant(self.channels, self.scan)
+        elif tag in STABLE_SCANS:
             self.rule = Recovery(count, stable=STABLE_SCANS[tag], window=1024, join=tag in ("#", ".") or self.separate,
                                  bezel=self.width if self.separate else None, baseline=self.scan)
         elif self.recover or model:
@@ -109,7 +116,7 @@ class Start:
         if max(sums) > samples * 65535:
             raise ValueError("invalid baseline sum")
         # The second-lowest program stores the selected reading times eight.
-        if tag in ("S", "n", "g") and any(value % samples for value in sums):
+        if tag in ("S", "n", *GRID_TAGS) and any(value % samples for value in sums):
             raise ValueError("invalid scaled second-lowest reading")
         means = [(value + samples // 2) // samples for value in sums]
         self.means = (means[:count], means[count:])
@@ -119,7 +126,7 @@ class Start:
 
     def frame(self, reply):
         reply, marker, trace = reply.partition(" + ")
-        size = 1 + self.width // 2 + self.recover + self.separate
+        size = 1 + self.width // 2 + self.recover + self.separate + self.distant
         if not re.fullmatch(rf"\) \d+ \d+( [0-9a-f]{{8}}){{{size}}}", reply):
             raise ValueError("invalid held frame")
         _, scan, live, point, *words = reply.split()
@@ -130,6 +137,9 @@ class Start:
         # B8 is the index before two warm-up changes. Odd indices select A.
         bank = 0 if (self.index + scan) & 1 else 1
         status = int(words.pop(0), 16) if self.recover else None
+        polls = 65536 - int(words.pop(0), 16) if self.distant else None
+        if self.distant and (not 0 < polls < 65536 or live <= scan):
+            raise ValueError("incomplete scan timing")
         data = struct.pack(f"<{len(words)}I", *(int(w, 16) for w in words))
         delta = struct.unpack(f"<{len(words) * 2}h", data)
         peak = max(d + offset for d, offset in zip(delta[:self.width], self.offsets[bank]))
@@ -149,7 +159,7 @@ class Start:
             if home != (corrected >= THRESHOLD) or bool(point) != (screen >= THRESHOLD):
                 raise ValueError("independent report disagrees with corrected peaks")
             levels = [d + s for d, s in zip(delta[:self.width], self.rule.shift)]
-            if self.tag == "g":
+            if self.tag in GRID_TAGS:
                 if screen != max(0, max(levels)):
                     raise ValueError("full grid disagrees with screen peak")
                 if point and unpack_point(point) != centroid(levels, levels.index(screen)):
@@ -174,7 +184,15 @@ class Start:
             if self.rule.shift != [initial.get(c, 0) for c in self.channels]:
                 raise ValueError("initial corrections disagree with recorded channels")
             self.groups = initial, late, overflow
-        effective = self.rule.step(scan, delta, status, overflow=overflow) if self.rule else max(delta)
+        if self.distant:
+            # All channels are present. Never feed the device decision back into the model.
+            effective = self.rule.step(scan, delta)
+            if follow and self.rule.overflow != overflow:
+                raise ValueError("distant follow-up overflow disagrees with trace")
+            if self.rule.state != status >> 16:
+                raise ValueError(f"distant recovery disagrees at scan {scan}")
+        else:
+            effective = self.rule.step(scan, delta, status, overflow=overflow) if self.rule else max(delta)
         if follow:
             combined = initial | late
             if self.rule.shift != [combined.get(c, 0) for c in self.channels]:
@@ -187,7 +205,7 @@ class Start:
             # Project detection only. The unrecorded rows preclude a full centroid.
             report = "screen" if effective >= THRESHOLD else None
         return Frame(scan, report, peak, effective, min(delta), max(delta), delta,
-                     status & 0xffff if self.recover else None, bezel, home, screen)
+                     status & 0xffff if self.recover else None, bezel, home, screen, polls)
 
 
 def wait_for(start, read, down, count):
@@ -554,15 +572,16 @@ GRID_RETAPS = (False, True, True, False, False, True)
 GRID_TAP_DELAY = 192
 
 
-def grid_trials(read, cue, idle):
+def grid_trials(read, cue, idle, tag):
     """Capture the entire grid through expiry, even if a touch returns."""
     schedule = (False,) * 2 if idle else GRID_RETAPS
     for trial, retap in enumerate(schedule, 1):
-        clear = clear_start(read, "g")
+        clear = clear_start(read, tag)
         if not idle:
             cue(f"{trial}/{len(schedule)} Hold center")
             select_band(clear, read)  # Same 16 consecutive screen reports as the four-row test.
-        start = Start(read("g"), clear.means, tag="g")
+        start = Start(read(tag), clear.means, tag=tag)
+        waits = []
         for i in range(start.rule.last_scan + 1 - start.scan):
             if not idle:
                 if i == BEFORE_SECOND:
@@ -572,9 +591,13 @@ def grid_trials(read, cue, idle):
                 if retap and i == BEFORE_SECOND + SECOND_WINDOW + GRID_TAP_DELAY:
                     cue("Tap center")
             frame = start.frame(read(")"))
+            if frame.polls is not None:
+                waits.append(frame.polls)
             if idle and (frame.point is not None or max(frame.peak, frame.bezel) >= THRESHOLD
                          or (start.rule.state and frame.scan <= start.rule.last_scan)):
                 raise ValueError(f"activity during idle scan {frame.scan}")
+        if waits:
+            cue(f"{trial}/{len(schedule)} minimum wait {min(waits)} polls")
         if idle:
             cue(f"{trial}/{len(schedule)} grid clear through scan {start.scan}")
     return f"Recorded {len(schedule)} full-grid trials through expiry"
@@ -718,8 +741,11 @@ def experiment(mode, read, cue, *, model=False, compare=False):
     op = MODES[mode]
     if op != "(" and model:
         raise ValueError("use the model with an original held-start recording")
-    if op == "g":
-        return grid_trials(read, cue, mode == "grid-idle")
+    if op == "t":
+        from lab.distant_probe import fixed_trials
+        return fixed_trials(read, cue)
+    if op in GRID_TAGS:
+        return grid_trials(read, cue, mode.endswith("-idle"), op)
     if mode == "follow-idle":
         return follow_idle(read, cue)
     if mode == "follow-lifts":

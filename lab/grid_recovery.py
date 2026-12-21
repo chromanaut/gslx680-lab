@@ -36,10 +36,11 @@ def verify(start, frames):
     if start.channels != tuple(range(141)):
         raise ValueError("need the complete grid and Home")
     current, _, candidate = compare(start.channels, frames)
-    if (current.peaks != tuple(f.screen_peak for f in frames)
-            or current.home != tuple(f.home for f in frames)
-            or current.state != start.rule.state or current.shifts != tuple(start.rule.shift)):
-        raise ValueError("ordinary replay disagrees with controller")
+    observed = candidate if start.distant else current
+    if (observed.peaks != tuple(f.screen_peak for f in frames)
+            or observed.home != tuple(f.home for f in frames)
+            or observed.state != start.rule.state or observed.shifts != tuple(start.rule.shift)):
+        raise ValueError("replay disagrees with controller")
     return current, candidate
 
 
@@ -92,7 +93,7 @@ def analyze(start, frames, retap, placement):
     lift = down.index(False)
     reports = [i for i, f in enumerate(frames[:lift]) if isinstance(f.point, tuple)]
     bottom = [i for i in reports if frames[i].point[1] >= BOTTOM]
-    issue = bottom_issue(start, frames, lift, reports)
+    issue = bottom_issue(start, frames, lift, reports, require_closure=not start.distant)
     if lift < BEFORE_SECOND + SECOND_WINDOW:
         issue = "early lift"
     if any(f.home or f.bezel >= THRESHOLD for f in frames[:lift]):
@@ -119,8 +120,8 @@ def analyze(start, frames, retap, placement):
                  matches_band(candidate, placement, frames, bottom))
 
 
-def trials(path):
-    segments = list(starts_from_log(path, expected="grid-lifts"))
+def trials(path, *, distant=False):
+    segments = list(starts_from_log(path, expected="distant-lifts" if distant else "grid-lifts"))
     if len(segments) != 2 * len(GRID_RETAPS):
         raise ValueError("expected one untouched reference per held start")
     return [analyze(start, frames, retap, placement)
@@ -130,8 +131,11 @@ def trials(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("log", type=Path)
-    print("Pairs show current and distant recovery. Decision", CLOSED, "means closed.")
-    for n, row in enumerate(trials(parser.parse_args().log), 1):
+    parser.add_argument("--distant", action="store_true", help="verify a distant-lifts controller recording")
+    args = parser.parse_args()
+    print("Pairs show ordinary and distant recovery. Decision", CLOSED, "means closed.")
+    print("Controller used", "distant" if args.distant else "ordinary", "recovery")
+    for n, row in enumerate(trials(args.log, distant=args.distant), 1):
         print(n, row)
 
 

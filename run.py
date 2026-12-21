@@ -50,7 +50,9 @@ def read_drift_reply(port):
 def read_grid_reply(port):
     # Bulk read the fixed hex payload. A byte-at-a-time readline can miss the next slot.
     prefix = port.read(2)
-    size = {b"g ": 282 * 9, b") ": 71 * 9}.get(prefix, 0)
+    size = 71 * 9 if prefix == b") " else 0
+    if prefix in (b"g ", b"d ", b"t "):
+        size = 282 * 9
     reply = prefix + port.read(size) + port.readline(256)
     if not reply.endswith(b"\n"):
         raise RuntimeError("incomplete grid reply")
@@ -89,7 +91,7 @@ def check(port, op, expected):
 
 def capture_held(port, log, mode):
     def read(op):
-        reply = command(port, held.SHORT_COMMANDS.get(op, op), grid=held.MODES[mode] == "g")
+        reply = command(port, held.SHORT_COMMANDS.get(op, op), grid=held.MODES[mode] in held.GRID_TAGS)
         print(reply, file=log, flush=True)
         return reply
 
