@@ -1453,3 +1453,52 @@ python3 -m unittest tests.test_recovery_rebounds
 The model scores screen activity before finger tracking. It uses
 the four recorded rows and a proxy for the earlier bottom reports.
 No additional sensor samples are inferred.
+
+## 89. Lift after a bottom tap
+
+Check for false presses after a bottom tap with no intentional retap.
+Replay the [Lite results](../../FINDINGS.md#89-does-a-bottom-tap-cause-a-false-press-after-lift)
+without a reader.
+
+```sh
+python3 -m lab.held examples/second-lift-idle-a4lite.log.gz
+python3 -m lab.second_lift examples/second-lift-a4lite.log.gz
+python3 -m unittest tests.test_second_lift
+```
+
+For a new recording, follow the [reader setup](../reader.md). Leave the
+display and bezel untouched for the first command. Wait for 11/11 clear
+bands and a reboot before starting the second.
+
+```sh
+python run.py a4lite captures/second-lift-idle-a4lite.log --held-start follow-idle
+python run.py a4lite captures/second-lift-a4lite.log --held-start follow-second-lifts
+python3 -m lab.second_lift captures/second-lift-a4lite.log
+```
+
+Lay the reader flat. Repeat these cues six times.
+
+| Cue | Action |
+|---|---|
+| Hold center | Hold a fingertip still at the center of the visible display. |
+| Tap bottom | Keep holding. With your other hand, tap once about 1 cm above the bottom of the visible display. |
+| Lift | Lift both hands. Leave the reader clear until the next cue or completion. |
+
+Each round uses the [paired test](#87-pair-center-retaps-with-a-second-contact)
+through the lift cue. Continue recording through scan 1041 even if
+contact returns. Count device reports and returns above the untouched
+reference threshold from the first clear center scan onward.
+
+For replay, require a continuous hold through the lift cue and one
+uninterrupted bottom tap that closes recovery at least 24 clear scans
+before lift. Keep any later activity in the results. Represent the
+bottom reports with one remote electrode. Check that ordinary replay
+reproduces the device's screen and Home flags and final correction
+before comparing distant recovery.
+
+Count projected reports from lift. Measure signal changes only after
+the follow-up scan, when the final shifts apply. For each consecutive
+pair of scans, take the smaller rise on each physically adjacent pair
+in the four screen rows, then the largest across pairs. Repeat after
+subtracting the median change across the 40 screen electrodes on that
+transition. Never compare scans across resets.

@@ -3198,3 +3198,33 @@ Even a partial rebound can pass. In Lite trial 6, on scan 387, set
 the raw differences on 62, 52 and 67 to −381, −306 and −156. The
 current replay peaks at 3. Corrections of 561, 371 and 221 bring the
 three readings to 180, 65 and 65. Both checks report a press.
+
+## 89. Does a bottom tap cause a false press after lift?
+
+**No screen or Home reports followed the lift in any of six Lite
+rounds.** In the five rounds where the bottom tap closed recovery,
+[distant recovery](#86-does-distance-protect-recovery-from-a-second-touch)
+also produced no extra reports in replay.
+
+All 11 [idle checks](examples/second-lift-idle-a4lite.log.gz) passed.
+The [six recordings](examples/second-lift-a4lite.log.gz) each include
+1,025 consecutive scans after calibration. In round 1, screen reports
+started near the center on scan 207, before the first bottom report
+on scan 242. That round cannot tell us what happens when the bottom
+tap is the first report. Its 642 scans from lift onward remain in the
+device result.
+
+| Lite rounds 2–6 | Result |
+|---|---:|
+| Scans after the replay correction and follow-up | 3,292 |
+| Highest replay screen peak in that window | 40 |
+| Smallest additional rise to reach 180 on a corrected electrode | 173 |
+| Largest single step up on a corrected electrode | 46 |
+| Largest rise shared by adjacent electrodes | 39 |
+| Largest shared rise after subtracting the median step | 25 |
+
+The [partial rebound in experiment 88](#88-can-neighboring-sensors-distinguish-a-retap-from-a-rebound)
+increased three readings by 278, 158 and 149 in one sample. Even the
+largest shared rise here was much smaller. The [comparison](docs/experiments/startup.md#89-lift-after-a-bottom-tap)
+covers four recorded rows on one Lite. It leaves slower drift and rare
+disturbances open. The proposed correction still needs a controller test.

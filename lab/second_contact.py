@@ -38,6 +38,21 @@ def near(a, b):
     return a == b or b in NEIGHBORS[a]
 
 
+def bottom_issue(start, frames, lift, points):
+    """Require one bottom contact that closed recovery during the hold."""
+    if not points:
+        return "no second contact"
+    if points[0] < BEFORE_SECOND or any(frames[i].point[1] < BOTTOM for i in points):
+        return "early or misplaced contact"
+    if points[-1] - points[0] + 1 != len(points):
+        return "interrupted second contact"
+    if lift - points[-1] - 1 < 24:
+        return "second contact too close to lift"
+    if start.rule.state != CLOSED or start.decision != frames[points[0]].scan:
+        return "closure did not coincide with second contact"
+    return None
+
+
 def analyze(start, frames, second):
     """Exclude ambiguous gestures using the reference, independently of retap detection."""
     if any(f.home or f.bezel >= THRESHOLD for f in frames):
@@ -67,16 +82,9 @@ def analyze(start, frames, second):
     if not second and points:
         return "contact during control hold"
     if second:
-        if not points:
-            return "no second contact"
-        if points[0] < BEFORE_SECOND or any(frames[i].point[1] < BOTTOM for i in points):
-            return "early or misplaced contact"
-        if points[-1] - points[0] + 1 != len(points):
-            return "interrupted second contact"
-        if lift - points[-1] - 1 < 24:
-            return "second contact too close to lift"
-        if start.rule.state != CLOSED or start.decision != frames[points[0]].scan:
-            return "closure did not coincide with second contact"
+        issue = bottom_issue(start, frames, lift, points)
+        if issue:
+            return issue
     if any(f.point and f.point[1] >= BOTTOM for f in frames[lift:]):
         return "bottom contact after lift"
 
