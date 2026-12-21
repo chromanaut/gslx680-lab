@@ -634,3 +634,36 @@ python3 -m unittest tests.test_lift_rebound
    tests also cover the immediate rebound and a simultaneous neighbor rise.
 
 See [results and limitations](../../FINDINGS.md#65-can-a-second-check-reject-a-rebound).
+
+## 66. Test neighbor support
+
+Run the [offline comparison](../../lab/lift_support.py) from the repo root.
+
+```sh
+python3 -m lab.lift_support
+python3 -m unittest tests.test_lift_support
+```
+
+1. Assume [experiment 65](#65-retry-after-a-retap) has confirmed the
+   extra correction on 67. Subtract each approved correction from its
+   startup offset. In channel order 67, 63, 77 the remaining errors
+   are (86, 99, 104) and (86, 102, 110) for the two banks.
+2. Place that pattern over channel 72 in the full-grid recordings
+   from experiments 39 and 40. Rotate the right and upper neighbors
+   together by quarter turns. Test all four orientations and both
+   banks on each sample. Use seconds 7–11 (end excluded) of each
+   light hold. Verify the corrected center reaches 180 in every case.
+3. For idle samples, simulate the center returning to raw zero. The
+   extra 518 counts would trigger a point if allowed. Test with no
+   additional rise, then add 64 or 128 counts across the screen, to
+   either neighbor alone and to both together. Reject controls where
+   the rise alone would trigger a point.
+4. Require the stronger corrected neighbor to reach 32. Compare that
+   rule with also requiring the weaker one to reach −64 (the high
+   reading used for its original correction). Repeat both checks after
+   subtracting the median of the other 137 screen electrodes from the
+   neighbors. Leave the center threshold alone.
+
+The test isolates the decision to use an extra correction. It assumes
+the A4 offsets transfer to the new positions and to the Lite. It does
+not replay startup timing or tracking. See the [results](../../FINDINGS.md#66-can-two-neighbors-distinguish-a-light-touch-from-a-rebound).

@@ -131,3 +131,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [63. Retap after second-lowest calibration](startup.md#63-retap-after-second-lowest-calibration) | [Does second-lowest calibration preserve quick retaps?](../../FINDINGS.md#63-does-second-lowest-calibration-preserve-quick-retaps) |
 | [64. Replay lift recovery](startup.md#64-replay-lift-recovery) | [Can nearby electrodes help recover a split hold?](../../FINDINGS.md#64-can-nearby-electrodes-help-recover-a-split-hold) |
 | [65. Retry after a retap](startup.md#65-retry-after-a-retap) | [Can a second check reject a rebound?](../../FINDINGS.md#65-can-a-second-check-reject-a-rebound) |
+| [66. Test neighbor support](startup.md#66-test-neighbor-support) | [Can two neighbors distinguish a light touch from a rebound?](../../FINDINGS.md#66-can-two-neighbors-distinguish-a-light-touch-from-a-rebound) |
