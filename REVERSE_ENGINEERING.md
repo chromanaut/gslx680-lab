@@ -59,6 +59,41 @@ The two interrupt paths write different bits to `FF030010`, consistent with inte
 The precise implementation remains unknown.
 The ID register returned `B4820000` on our Lite, so the image's `1688` marker alone is insufficient to identify the silicon.
 
+### Startup register window
+
+**Measured on the marked A4.** After a power-on failure, the v0.2.0
+program matched all 22 uploaded pages before execution. After startup,
+422 bytes differed across the first four pages. No signature or scan
+count appeared. The status register read `F3902FC3` in a separate probe.
+In window 3, writing `333` and `444` to `%i0` and `%i1` also changed
+`%o0` and `%o1` from `111` and `222` to those values (hex).
+In window 0 the two pairs kept distinct values.
+
+This explains how clearing the peak and channel registers in
+[coordinates.inc](firmware/coordinates.inc) zeroed the scan and sum
+pointers. The next calibration stores could then overwrite code.
+We do not know why the chip entered window 3.
+
+[Combined startup](firmware/independent.s) clears only the five current
+window bits of `%psr`. A nop and two instructions using global registers
+allow the write to take effect before the first use of `%l7`.
+All combined variants share this entry. Earlier standalone probes can
+still inherit the starting window.
+
+A RAM test set the window with a separate program, then checked the
+register pairs before loading the unmodified candidate. Four starts
+began in window 3, including two with a GPIO3 reset after selection.
+Two controls began in window 0. All six ended in window 0, matched
+all 22 pages before and after execution, and returned 25 clear reports
+each with the counter advancing from 65 to 104. An earlier diagnostic
+stopped during the initial control with a read error and did not establish
+its cause. These tests used USB power on one A4.
+
+Run `python3 -m tools.boundary_sim` with LLVM and `qemu-system-sparc`
+to start in window 3, check the status change and verify 24 quiet
+reports. The simulator checks the window selection independently of
+the hardware alias.
+
 ## Host interface
 
 The [bridge](bridge/main/probe.c) uses address `40`, GPIO2 for SDA, GPIO1 for SCL, GPIO3 for reset and GPIO9 for IRQ.
