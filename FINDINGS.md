@@ -3143,3 +3143,58 @@ This is one Lite and a small number of gestures. The probe recorded
 four center rows and bottom reports. It lacked the raw bottom waveform.
 The proposed correction still needs hardware validation and the
 distant false-press risk from experiment 86 remains open.
+
+## 88. Can neighboring sensors distinguish a retap from a rebound?
+
+**One supporting neighbor kept both missed Lite taps in replay. Two
+neighbors cost a whole tap on the marked A4.** Both checks still
+accepted some simulated false presses. Keep the controller unchanged.
+
+The [offline comparison](docs/experiments/startup.md#88-check-neighbors-after-distant-recovery)
+preserves every current report. For a report added by [distant
+recovery](#86-does-distance-protect-recovery-from-a-second-touch),
+the two checks require one or two physical neighbors above 64 on
+that scan. The peak still needs 180.
+
+| Retap scans | Current | Distant | One neighbor | Two neighbors |
+|---|---:|---:|---:|---:|
+| Lite, three matched bottom trials | 8/14 | 13/14 | 13/14 | 13/14 |
+| Lite, trial 3 separately | 0/3 | 3/3 | 3/3 | 2/3 |
+| Marked A4, simulated early pulse | 12/52 | 44/52 | 43/52 | 37/52 |
+
+The Lite trials used [real bottom taps](#87-can-a-real-bottom-tap-interfere-with-a-center-retap).
+Trial 3 remains outside the matched comparison. On the marked A4,
+the four columns detected 5, 12, 12 and 11 of 14 taps respectively.
+Requiring two neighbors lost all four scans of [return 2](examples/follow-touch-a4.log.gz).
+Its strongest peak reached 396 but never had two supporting neighbors.
+
+### Recorded quiet intervals
+
+| After correction | Clear scans | Highest replay peak | Smallest rise to 180 | Largest observed step |
+|---|---:|---:|---:|---:|
+| Lite, all four bottom trials | 631 | 63 | 172 | 71 |
+| Marked A4, four [lift controls](examples/lift-control-a4.log.gz) with edge reports | 797 | 52 | 219 | 39 |
+
+No extra reports occurred. The last two columns describe corrected
+electrodes and can come from different scans. A small change on one
+scan does not bound a longer drift.
+
+### Simulated rebounds
+
+Return one or more nearby corrected electrodes to raw zero for a
+single quiet scan. Each group includes a correction large enough to
+produce a press. Counts combine the two sets of quiet intervals.
+
+| Electrodes changed | Distant | One neighbor | Two neighbors |
+|---|---:|---:|---:|
+| One | 4,084 | 0 | 0 |
+| Two | 6,450 | 6,450 | 0 |
+| Three | 3,594 | 3,594 | 3,594 |
+
+These are constructed cases sharing the same recordings. They show
+what each check admits and cannot estimate a false-press rate.
+
+Even a partial rebound can pass. In Lite trial 6, on scan 387, set
+the raw differences on 62, 52 and 67 to −381, −306 and −156. The
+current replay peaks at 3. Corrections of 561, 371 and 221 bring the
+three readings to 180, 65 and 65. Both checks report a press.
