@@ -3417,3 +3417,47 @@ clear. The [recorder](docs/experiments/startup.md#94-repeat-the-bottom-tap-with-
 missed no scans. QEMU matched the Python model on all 6,150 held-start
 scans, including the full reports and interrupt decisions. The hardware
 log checks the strongest screen point before tracking.
+
+## 95. Can median subtraction suppress extra reports during a hold?
+
+**It removed six isolated reports but left both long runs.** Subtracting
+a quarter of the screen median preserved all bottom taps and recovered
+the last center retap scan. It also lost a borderline touch onset in
+an earlier recording. Keep the firmware unchanged.
+
+[Offline replay](docs/experiments/startup.md#95-subtract-the-screen-median-during-recovery)
+used distant recovery on all twelve Lite rounds from
+[experiment 90](examples/grid-lifts-a4lite.log.gz) and
+[experiment 94](examples/distant-lifts-a4lite.log.gz). Placement is the
+center hold before reset. Extra hold scans are reports away from the
+bottom while that finger remains down after reset. A run is one or
+more consecutive extra hold scans.
+
+| Median subtracted | Placement scans | Bottom scans | Extra hold scans | Runs | Retap scans |
+|---|---:|---:|---:|---:|---:|
+| None | 192 | 73 | 316 | 8 | 34 of 35 |
+| Full for reports only | 191 | 72 | 307 | 2 | 34 of 35 |
+| Quarter throughout | 192 | 73 | 309 | 2 | 35 of 35 |
+| Half throughout | 191 | 73 | 308 | 3 | 35 of 35 |
+| Full throughout | 191 | 72 | 307 | 2 | 35 of 35 |
+
+In experiment 94 round 6, five readings on electrode 73 barely crossed
+180. Subtracting a quarter of the median kept them below threshold.
+That left electrode 77 eligible for correction. On the last retap scan
+(611), the strongest corrected signal reached 181 instead of 165.
+Filtering reports alone hid the five readings but left the original
+exclusion in place and still missed that scan.
+
+Round 1 still produced 307 of its 310 extra reports even
+with full subtraction. Both sustained runs survived. The shared offset
+alone cannot explain them. Half subtraction dropped scan 56 but kept
+55 and 57, splitting one run in two. Full subtraction clipped the first
+placement scan and the last bottom scan in round 5.
+
+All five variants kept all six retaps visible, added no screen reports
+outside them after lift and produced no Home reports. All 6,342 idle
+and reference scans stayed clear. The quarter setting still lowered
+[experiment 39](#39-should-we-subtract-the-screen-median)'s first
+[touch sample](examples/two-finger-touch.log.gz) at scan 602 from 180
+to 176. The next sampled scan was active. These logs cannot establish
+the effect on a shorter touch or how much the finger moved.

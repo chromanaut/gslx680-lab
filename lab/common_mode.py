@@ -12,8 +12,8 @@ from lab.peaks import screen, screen_median
 from lab.view import load
 
 
-def subtract(delta):
-    offset = round(screen_median(delta))
+def subtract(delta, *, strength=1):
+    offset = round(screen_median(delta) * strength)
     return [v - offset for v in delta[:140]] + [delta[140]]
 
 
