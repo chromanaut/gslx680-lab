@@ -12,16 +12,29 @@ from lab.recovery_rebounds import groups
 from lab.retap_rises import checks, evidence, perturbed_trials, totals
 
 
-def replay(channels, frames):
+def confirm(raw, shifts, anchors, neighbor_checks, *, local):
+    """Score one extra report against each model's own last clear scan."""
+    gated = local and not support(raw, shifts)[1]
+    row = [False] * len(anchors)
+    for j, previous in enumerate(anchors):
+        if previous is None or (j == 0 and gated):
+            continue
+        row[j] = checks(*evidence(raw, shifts, previous))[1]
+        if local and row[j] and j >= 2:
+            row[j] = neighbor_checks[j - 2](raw, shifts, previous)
+    return tuple(row)
+
+
+def replay(channels, frames, *, neighbor_checks=()):
     """Compare experiment 100 and rises alone, with separate last-clear scans."""
     width = len(channels) - (channels[-1] == 140)
     ordinary = project(frames, width, pause=False)
     distant = Distant(channels, frames[0].scan - 1)
     nearby = ScreenPause(channels, frames[0].scan - 1)
-    anchors = [None, None]
+    anchors = [None] * (2 + len(neighbor_checks))
     rows = []
     for f, screen, home in zip(frames, ordinary.screen, ordinary.home, strict=True):
-        row = [screen, screen]
+        row = (screen,) * len(anchors)
         for rule in (distant, nearby):
             if width < len(channels) and (f.samples[-1] + rule.shift[-1] >= THRESHOLD) != home:
                 raise ValueError("changed Home report")
@@ -34,29 +47,27 @@ def replay(channels, frames):
                     continue
                 raw = dict(zip(channels[:width], f.samples[:width], strict=True))
                 shifts = dict(zip(channels, rule.shift, strict=True))
-                gated = rule is nearby and bool(rule.blocked) and not support(raw, shifts)[1]
-                for j, previous in enumerate(anchors):
-                    if previous is not None and not (j == 0 and gated):
-                        row[j] = checks(*evidence(raw, shifts, previous))[1]
+                local = rule is nearby and bool(rule.blocked)
+                row = confirm(raw, shifts, anchors, neighbor_checks, local=local)
                 break
         for j, active in enumerate(row):
             if not active:
                 anchors[j] = f.samples[:width]
-        rows.append(tuple(row))
+        rows.append(row)
         for rule in (distant, nearby):
             rule.step(f.scan, f.samples)
     return rows
 
 
-def score(channels, frames, tap):
+def score(channels, frames, tap, *, model=replay):
     begin, end = tap
-    rows = replay(channels, frames)
-    if any(a != b for a, b in rows[:begin] + rows[end:]):
+    rows = model(channels, frames)
+    if any(len(set(row)) > 1 for row in rows[:begin] + rows[end:]):
         raise ValueError("changed activity outside retap")
-    if any(a and not b for a, b in rows):
+    if any(row[0] and not row[1] for row in rows):
         raise ValueError("lost screen report")
     if begin == end:
-        return 0, 0
+        return (0,) * len(rows[0])
     counts = []
     for column in zip(*rows[begin:end], strict=True):
         active = [i for i, down in enumerate(column) if down]
@@ -66,20 +77,20 @@ def score(channels, frames, tap):
     return tuple(counts)
 
 
-def nearby_sweep(trial, length):
+def nearby_sweep(trial, length, *, model=replay):
     changed = {}
     for c in (trial.center,) + NEIGHBORS[trial.center]:
         frames = trial.raised(c, trial.lift - length, length, THRESHOLD)
-        changed[c] = score(trial.start.channels, frames, trial.tap)
+        changed[c] = score(trial.start.channels, frames, trial.tap, model=model)
     return changed
 
 
-def center_returns(trial):
+def center_returns(trial, *, model=replay):
     """Rebound before and after a retap hidden by a one-scan center pulse."""
     frames = trial.raised(trial.center, trial.lift - 1, 1, THRESHOLD)
     channels = trial.start.channels
     begin, end = trial.tap
-    base = replay(channels, frames)
+    base = model(channels, frames)
     if any(row[0] for row in base[begin:end]) or not any(row[1] for row in base[begin:end]):
         raise ValueError("expected a recovered retap")
     rule = ScreenPause(channels, frames[0].scan - 1)
@@ -94,7 +105,7 @@ def center_returns(trial):
             raise ValueError("expected a clear reference scan")
         for size in range(1, 5):
             for group in groups(shift, size):
-                rows = disturb(channels, frames, i, dict.fromkeys(group, 0), 1, model=replay)
+                rows = disturb(channels, frames, i, dict.fromkeys(group, 0), 1, model=model)
                 if rows[:i] != base[:i] or rows[i + 1:] != base[i + 1:]:
                     raise ValueError("unexpected changes beyond injected scan")
                 yield frames[i].scan, base[i - 1][1], group, rows[i]

@@ -3759,3 +3759,52 @@ Both retained the earlier four triggers at scan 526, the four-cell
 false press at scan 407 and the two four-cell release failures.
 These injections show a failure mode. Its frequency on a reader is
 unknown.
+
+## 102. Can a rise on an uncorrected neighbor reject rebounds?
+
+**A 24-count rise kept all 16 recovered placements and rejected the
+six failures from [experiment 101](#101-can-simultaneous-rises-replace-the-raw-neighbor-cutoff).
+A wider sweep found an early report and two ways to miss the next tap.**
+Keep the firmware unchanged.
+
+The [offline replay](docs/experiments/startup.md#102-require-a-rise-on-an-uncorrected-neighbor)
+required at least one neighbor without a lift correction to rise with
+the corrected peak. We measured change since the last clear scan,
+subtracting the median screen change. Ordinary and distant reports
+kept their existing rules.
+
+| Nearby check | Retaps (108) | Tap scans (630) | Rebounds accepted (1,947) |
+|---|---:|---:|---:|
+| Raw reading above 64 | 92 | 495 | 0 |
+| No independent check | 108 | 621 | 1,947 |
+| Rise ≥ 16 | 108 | 621 | 12 |
+| Rise ≥ 24 | 108 | 603 | 1 |
+| Rise ≥ 32 or ≥ 64 | 104 | 591 | 0 |
+
+The retap columns count nine placements on each of twelve Lite
+gestures. One- and three-scan pulses gave identical totals. The last
+column counts separate simulations that returned all four corrected
+electrodes to zero for one scan in the three affected recordings.
+
+### Why the threshold alone falls short
+
+The strongest uncorrected neighbor rose **28 counts** on the first
+scan of the real tap in [round 6 of experiment 90](examples/grid-lifts-a4lite.log.gz).
+It also rose 28 on a simulated rebound at scan 590 in
+[round 3 of experiment 94](examples/distant-lifts-a4lite.log.gz),
+one scan before the reference tap. At 24 the latter started early.
+At 32 we lost all four recovered placements of the first tap.
+
+At 24, moving the rebound from two scans before the tap to the
+immediately preceding scan changed the result. In experiment 90
+round 6 and [experiment 96 round 6](examples/distant-movement-a4lite.log.gz),
+the rule rejected the rebound and used that disturbed reading as
+its last clear scan. The real tap then failed the rise check. With
+one intervening clear scan the rule kept both taps.
+
+All four rise thresholds preserved the simulated one-scan tap,
+matched all 97 historical starts and kept 12/14 marked A4 retaps.
+They rejected the 33 earlier release extensions and retained the
+known early triggers at scan 526, the four-cell false press at 407
+and the two four-cell release failures. This replay cannot estimate
+how often the panel produces a rebound.
