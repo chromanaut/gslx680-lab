@@ -927,3 +927,47 @@ Separately compare ordinary replay with the controller's screen peak
 on the [four gained onsets](#72-measure-local-rises-at-idle). These
 incomplete recordings cannot serve as full-neighborhood controls.
 See the [results](../../FINDINGS.md#73-can-missing-neighbors-make-a-real-tap-disappear-in-replay).
+
+## 74. Shorten centered retaps
+
+Run the [offline comparison](../../lab/centered_retaps.py) and
+[protocol tests](../../tests/test_centered_retaps.py).
+
+```sh
+python3 -m lab.centered_retaps
+python3 -m unittest tests.test_centered_retaps
+```
+
+Use the first retap in each [centered recording](#68-follow-the-starting-touch).
+Stop after 24 clear scans, before the gentle hold. Replay the original
+samples, then remove the last two or four clear scans immediately before
+each return. Keep the lift and the returning samples unchanged. Move
+the return and release earlier by whole pairs of scans to preserve
+bank parity. Recompute both correction paths. Only the original
+timing has actual controller reports. See the
+[results](../../FINDINGS.md#74-what-if-a-centered-retap-returns-sooner).
+
+### Record physical retaps
+
+Use the [RAM probe](../reader.md) on the marked A4. Check all 11 idle
+positions before the gesture run. Allow the reader to reboot between
+commands.
+
+```sh
+./build.sh
+python run.py a4 captures/centered-idle-a4.log --held-start follow-idle
+python run.py a4 captures/centered-retaps-a4.log --held-start follow-retaps
+python -m lab.centered_retaps captures/centered-retaps-a4.log
+```
+
+Each of eight rounds starts with an untouched reference. On **Hold
+center**, hold the middle of the screen through the reset. On **Again**,
+lift and immediately tap the same spot once. Leave the screen and
+bezel clear until the next hold cue.
+
+Look for five or six clear scans before the tap. Check the startup
+electrode and every returning reference peak, including ties. A
+startup of `None` or a return with fewer than eight neighbors means
+the recording has incomplete coverage. Keep unresolved gestures
+separate. Compare individual active scans, reports outside the tap
+and Home activity. The experimental rules run only in replay.

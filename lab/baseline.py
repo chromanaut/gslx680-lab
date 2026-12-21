@@ -72,10 +72,16 @@ def runs(name):
 
 def starts(name):
     """Yield the startup calibration alongside each verified scan sequence."""
-    path = EXAMPLES / f"{name}.log.gz"
+    yield from starts_from_log(EXAMPLES / f"{name}.log.gz")
+
+
+def starts_from_log(path, *, expected=None):
     held.replay(path, cue=lambda _: None)
-    with gzip.open(path, "rt") as log:
+    opener = gzip.open if path.suffix == ".gz" else open
+    with opener(path, "rt", encoding="ascii") as log:
         mode = next(log).strip()
+        if expected is not None and mode != expected:
+            raise ValueError(f"expected a {expected} recording")
         tag = held.MODES[mode]
         reference = None
         frames = []

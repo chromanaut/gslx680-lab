@@ -25,7 +25,7 @@ MODES = {
     "combined-idle": "P", "combined-touch": "P", "combined-edge": "P", "combined-center": "P",
     "short-idle": "8", "short-retaps": "8",
     "second-idle": "S", "second-retaps": "S",
-    "follow-idle": "n", "follow-touch": "n",
+    "follow-idle": "n", "follow-touch": "n", "follow-retaps": "n",
     "neighborhood-idle": "n", "neighborhood-touch": "n",
     "five-idle": ".", "five-window": ".",
     "join-idle": "#", "join-window": "#",
@@ -513,6 +513,21 @@ def follow_idle(read, cue):
     return f"follow idle  {passed}/11 clear bands"
 
 
+def follow_retaps(read, cue):
+    """Center each short retap independently, with a fresh untouched reference."""
+    clean = 0
+    for trial in range(1, 9):
+        reference = clear_start(read)
+        cue(f"{trial}/8 Hold center")
+        first = select_band(reference, read)
+        start = follow_start(reference, first, read)
+        cue(f"Recording channels {first}–{first + 39}")
+        result = window_trial(start, read, cue, False)
+        if result and score_tap(*result)[0]:
+            clean += 1
+    return f"follow retaps  {clean}/8 clean retaps"
+
+
 def neighborhood_trials(start, read, cue, *, follow=False):
     reference = start.means
     retaps = holds = 0
@@ -600,6 +615,8 @@ def experiment(mode, read, cue, *, model=False, compare=False):
         raise ValueError("use the model with an original held-start recording")
     if mode == "follow-idle":
         return follow_idle(read, cue)
+    if mode == "follow-retaps":
+        return follow_retaps(read, cue)
     if mode == "follow-touch":
         return neighborhood_trials(clear_start(read), read, cue, follow=True)
     start = Start(read(op), tag=op, model=model)

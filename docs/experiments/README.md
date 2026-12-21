@@ -139,3 +139,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [71. Time the returning signal](startup.md#71-time-the-returning-signal) | [Can timing separate a returning finger from a rebound?](../../FINDINGS.md#71-can-timing-separate-a-returning-finger-from-a-rebound) |
 | [72. Measure local rises at idle](startup.md#72-measure-local-rises-at-idle) | [How often do nearby electrodes rise together at idle?](../../FINDINGS.md#72-how-often-do-nearby-electrodes-rise-together-at-idle) |
 | [73. Hide one row of neighbors](startup.md#73-hide-one-row-of-neighbors) | [Can missing neighbors make a real tap disappear in replay?](../../FINDINGS.md#73-can-missing-neighbors-make-a-real-tap-disappear-in-replay) |
+| [74. Shorten centered retaps](startup.md#74-shorten-centered-retaps) | [What if a centered retap returns sooner?](../../FINDINGS.md#74-what-if-a-centered-retap-returns-sooner) |
