@@ -2410,3 +2410,57 @@ We have no estimate of how often these disturbances occur on a reader.
 Before choosing another cutoff, look for simultaneous local rises in
 untouched recordings and compare them with the four measured onsets
 that supplied the 15 extra scans.
+
+## 72. How often do nearby electrodes rise together at idle?
+
+**No adjacent pair rose by 32 counts after subtracting the median
+change in the recorded rows.** Before subtraction, 263 of 36,302
+transitions crossed that mark. The strongest remaining rise shared
+by a pair was 11 counts. The [offline measurement](docs/experiments/startup.md#72-measure-local-rises-at-idle)
+used 314 untouched starts, including reference starts, with no
+injected signals.
+
+| Recording | Transitions | Transitions with raw pair ≥32 | Largest local rise | Largest shared rise |
+|---|---:|---:|---:|---:|
+| Lite, two rows | 19,420 | 36 | 20.5 | 9 |
+| A4, two rows | 11,622 | 168 | 20 | 8 |
+| A4, four rows | 5,260 | 59 | 16 | 11 |
+
+Count each transition once if both readings in any adjacent pair
+rose by at least 32. The last two columns are counts above the median
+change. The shared rise is the smaller rise of the two electrodes.
+
+We kept the [possible edge contact](examples/neighborhood-idle-a4-edge.log.gz)
+separate. Three transitions had a local pair at 32 or more. One also
+had two rises of at least 64 and another neighbor at 32. That run
+included five screen points. We cannot tell what caused them.
+
+### Between lift and retap
+
+Across 83 retaps, **all 16 transitions with a local pair reaching
+32 came immediately before the reference tap**. Five met the three-electrode
+rise check. The returning finger may already have been approaching.
+The other 2,808 transitions in those gaps had a maximum shared rise
+of 20. In the 24 reference-clear scans after each tap the maximum was
+15 over 1,909 transitions. Four windows still had a controller report
+on the first scan. These windows are separate from untouched starts.
+
+### What the four recovered onsets looked like
+
+These onsets accounted for the 15 extra scans in experiment 71. Each
+row shows the strongest qualifying peak and its partner. The last
+column is the largest rise among the other recorded neighbors.
+
+| Trial | Scan | Pair | Smaller rise | Other rise |
+|---|---:|---|---:|---:|
+| [Second-lowest](examples/second-retaps-a4.log.gz) 4 | 251 | 67, 77 | 146.5 | 191.5 |
+| Second-lowest 5 | 257 | 67, 62 | 137 | 137 |
+| Second-lowest 6 | 130 | 77, 67 | 222 | 109 |
+| [Five-scan gap](examples/neighborhood-touch-a4.log.gz) 4 | 140 | 52, 57 | 289.5 | 38.5 |
+
+**Only five of eight neighbors were recorded at each of these peaks.**
+The idle strips also have blind spots. Only 107,100 of 831,240
+electrode positions across the transitions had all their physical
+neighbors in view. The recordings show no comparable idle event in
+the observed rows. They cannot rule out a correlated rebound after a
+held start or establish a full-panel false-touch rate. Firmware is unchanged.
