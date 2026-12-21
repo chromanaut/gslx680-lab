@@ -3613,3 +3613,48 @@ The other 33 injections immediately followed contact. Three accepted
 all 33 as extensions because it only checks onset. These cases expose
 a release risk. The simulations do not measure how often a panel
 produces such disturbances.
+
+## 99. Can a retap end on time after a rebound?
+
+**Checking three neighbors throughout a press rejected all 33 simulated
+extensions from [experiment 98](#98-can-simultaneous-rises-confirm-a-retap-on-its-first-scan)
+and kept every recorded screen report.** Four disturbed electrodes
+could still delay release. Keep the firmware unchanged.
+
+The [offline replay](docs/experiments/startup.md#99-check-retaps-against-the-last-clear-scan)
+used the same three-neighbor check to start each extra press. To
+continue it, we compared the current readings with the last clear
+scan before the press. Ordinary reports always passed.
+
+| Continuation | Delayed releases (33 injections) | Lite retap scans (70) | Marked A4 scans with early pulse (52) |
+|---|---:|---:|---:|
+| Accept while recovery reports contact | 33 | 63 | 44 |
+| Two neighbors | 9 | 63 | 44 |
+| Three neighbors | 0 | 63 | 44 |
+| Strong | 0 | 63 | 41 |
+
+Three kept 12/12 Lite and 12/14 marked retaps. No tap split. The
+earlier Lite bottom trials kept 16/17 scans, all 97 original starts
+agreed across rules, and the simulated one-scan tap survived. Strong
+dropped the last scan of three marked retaps. Their third neighbors
+rose 55, 62 and 57 counts, below Strong's 64.
+
+### How much margin remains?
+
+The 33 cases came from just **three recorded releases** in the
+[Lite bottom trials](examples/second-contact-a4lite.log.gz).
+Setting one, two or three corrected electrodes to zero gave 9, 15
+and 9 cases. Two accepted every three-cell disturbance. Extending
+each injection to three scans gave the same counts, with each
+accepted disturbance delaying release by all three scans.
+
+Both four-cell returns delayed release under every rule. Even a
+small change on the fourth electrode could matter. On trial 3,
+scan 524, we set 67, 72 and 77 to zero. Raising electrode 62 from
+−606 to −600 left its rise at 31 and Three released. At −599 the
+rise reached 32 and Three reported one extra scan.
+
+The four early triggers on scan 526 of trial 2 and the separate
+four-cell false press on scan 407 still passed. The continuation
+check leaves onset unchanged. The frequency of such disturbances on a
+reader remains unknown.
