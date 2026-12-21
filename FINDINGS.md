@@ -2707,3 +2707,51 @@ ran without the reader application. These timings cannot tell us how
 often a busy reader misses the first report. A single false onset can
 already become a tap. Keep the current firmware and test how to reject
 false onsets before extending a touch after the initial report.
+
+## 79. Can the size of a neighboring rise rule out a false press?
+
+**The extra check rejected all 111 placements of the original simulated
+rebound and kept all 16 additional scans from recorded touches. Stronger
+disturbances still caused false presses.** Keep the firmware unchanged.
+[One scan can deliver a tap](#78-does-the-marked-a4-deliver-one-scan-taps).
+
+The [offline comparison](docs/experiments/startup.md#79-compare-neighbor-rises-at-onset)
+used 97 starts and 48,892 scans. At onset we compared the strongest
+other neighbor's rise with the larger rise in the corrected pair.
+**Either** accepts a rise of at least a quarter of that size or a pair
+member already more than 64 counts above background before correction.
+All variants retain the Sustained minimums and release checks.
+
+| Onset check | Clean retaps | Scans added to ordinary recovery | Original simulated onsets accepted |
+|---|---:|---:|---:|
+| Sustained | 85/91 | 16 | 111/111 |
+| Quarter | 84/91 | 12 | 0/111 |
+| Either | 85/91 | 16 | 0/111 |
+| Half with the same exception | 85/91 | 15 | 0/111 |
+
+Quarter lost the [five-scan-gap tap](examples/neighborhood-touch-a4.log.gz).
+At scan 140 the largest pair rise was 567.5 and the next neighbor
+rose just 38.5. Channel 57 was 84 above background, so Either kept
+all four scans. Half lost the first scan of trial 6 in the
+[second-lowest recording](examples/second-retaps-a4.log.gz).
+The neighbor rose 109 against a pair rise of 234.
+
+Either matched Sustained on every recorded scan, including the
+one-scan centered retap and the full 16-scan hold. It kept the weakened
+tap, rejected all 110 delayed disturbances and stayed clear in the
+three simulated tails after lift.
+
+### Two ways to fool the check
+
+- **Stronger neighbors.** With 67 and 77 at −128, adding 64 or 96
+  counts to both 62 and 72 fooled Either on 0/111 onsets. Adding 128
+  fooled it on 46/111 and adding 160 on 111/111. With 67 at −256,
+  even 96 extra counts succeeded on 46/111.
+- **Positive overshoot.** Replace the five-scan-gap tap with the last
+  clear scan. Set 52 to −128 and 57 to +96. Adding 31 to channel 62
+  left the peak at 96. Adding 32 triggered the exception and gave a
+  corrected peak of 493, well over the 180 threshold.
+
+Ordinary five-scan recovery stayed clear in both simulations. These
+are sensitivity tests on recorded strips. They cannot tell us how often
+the panel produces such signals.

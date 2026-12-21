@@ -1038,3 +1038,36 @@ tests that change the evidence after an accepted onset.
    −128 and 62 at +96. Keep all other readings as recorded.
 
 See the [results](../../FINDINGS.md#76-can-we-relax-the-rebound-check-after-a-tap-starts).
+
+## 79. Compare neighbor rises at onset
+
+Replay the [results](../../FINDINGS.md#79-can-the-size-of-a-neighboring-rise-rule-out-a-false-press)
+without a reader.
+
+```sh
+python3 -m lab.retap_onset
+python3 -m unittest tests.test_retap_onset
+```
+
+Use the recordings and post-lift controls from experiment 76. Keep
+[Sustained](#71-time-the-returning-signal) for continuation. Only
+change how a pair first qualifies for a provisional correction.
+
+After subtracting the median change, take the larger rise in the pair
+and the largest rise among the peak's other recorded neighbors.
+Compare four checks, each requiring the original Sustained onset.
+
+- **Sustained** adds no restriction.
+- **Quarter** requires the other rise to reach a quarter of the larger pair rise.
+- **Either** accepts Quarter or a pair member whose raw reading exceeds
+  the current median of unshifted screen electrodes by more than 64.
+- **Half** uses the same exception with a fraction of one half.
+
+Run the timing sweep from experiment 71. For each of the 111 clear
+scans, keep the recorded history up to that scan, then set 77 to −128
+and 67 to −128 or −256. Add 64, 96, 128 or 160 to both 62 and 72.
+Count only the injected scan. Each variation uses the same recording.
+
+Separately, in trial 4 of `neighborhood-touch-a4`, copy scan 139 over
+140, set 52 to −128 and 57 to +96, then add 0, 31 or 32 to 62.
+Compare the corrected peak with the ordinary five-scan result.

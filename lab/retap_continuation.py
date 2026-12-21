@@ -27,35 +27,48 @@ def continues(rule, pair, far, rise, relative, unshifted):
     return rule == "One" or any(j in unshifted and relative[j] > NOISE for j in extra)
 
 
-def replay(start, frames, ordinary=None):
+def replay(start, frames, ordinary=None, *, onsets=None):
+    """Vary continuation by default, or vary onset with Sustained continuation."""
+    rules = RULES if onsets is None else onsets
     if ordinary is None:
         ordinary = control(start, frames)
     channels = start.channels[:start.width]
     provisional = model(start.channels, frames[0].scan - 1, allowance=NOISE)
-    active = {rule: {} for rule in RULES}
-    peaks = {rule: [] for rule in RULES}
+    active = {rule: {} for rule in rules}
+    peaks = {rule: [] for rule in rules}
     previous = None
     for f, base in zip(frames, ordinary.peaks, strict=True):
         raw = f.samples[:start.width]
         shifts = provisional.shift[:start.width]
-        current = {rule: {} for rule in RULES}
-        values = dict.fromkeys(RULES, base)
+        current = {rule: {} for rule in rules}
+        values = dict.fromkeys(rules, base)
         if previous is not None:
             unshifted = {j for j, amount in zip(channels, shifts, strict=True) if not amount}
             for pair, peak, smaller, other, relative in candidates(channels, raw, previous, shifts):
                 far = sum(abs(relative[j]) > NOISE for j in pair)
-                for rule in RULES:
+                allowed = ()
+                if far == 2 and onset("Sustained", smaller, other):
+                    allowed = rules
+                    if onsets is not None:
+                        rise = rises(channels, raw, previous)
+                        large = max(rise[j] for j in pair)
+                        positive = any(relative[j] > NOISE for j in pair)
+                        allowed = {k for k, check in onsets.items() if check(large, other[0], positive)}
+                for rule in rules:
                     anchor = active[rule].get(pair)
                     if anchor is None:
-                        if far != 2 or not onset("Sustained", smaller, other):
+                        if rule not in allowed:
                             continue
                         anchor = previous
-                    elif not continues(rule, pair, far, rises(channels, raw, anchor), relative, unshifted):
-                        continue
+                    else:
+                        continuation = rule if onsets is None else "Sustained"
+                        change = rises(channels, raw, anchor)
+                        if not continues(continuation, pair, far, change, relative, unshifted):
+                            continue
                     current[rule][pair] = anchor
                     if base < THRESHOLD:
                         values[rule] = max(values[rule], peak)
-        for rule in RULES:
+        for rule in rules:
             peaks[rule].append(values[rule])
         active = current
         previous = raw
@@ -93,18 +106,18 @@ def after_lift(start, frames):
         yield label, changed, slice(end, None)
 
 
-def main():
-    trials = list(cases())
+def compare(trials, rules, project):
+    """Score the same recorded and simulated cases for onset and continuation checks."""
     results = {}
     for name, start, frames, _ in trials:
         ordinary = control(start, frames)
-        reports = replay(start, frames, ordinary)
+        reports = project(start, frames, ordinary)
         if reports["Sustained"] != timing(start, frames, ordinary)["Sustained"]:
             raise ValueError(f"{name}: baseline differs from experiment 71")
         results[name] = ordinary, reports
 
     print(len(trials), "starts,", sum(len(fs) for _, _, fs, _ in trials), "scans")
-    for rule in RULES:
+    for rule in rules:
         added, lost, outside, taps = {}, 0, 0, []
         for name, _, frames, tap in trials:
             ordinary, reports = results[name]
@@ -124,21 +137,25 @@ def main():
               f"+{sum(map(len, added.values()))}/-{lost}, {outside} outside reference")
         print(added)
 
-    print("Active scans or trials:", *RULES)
+    print("Active scans or trials:", *rules)
     for name, start, frames, tap in trials:
         for label, changed, span in disturbances(name, start, frames):
-            print(label, *(sum(r.screen[span]) for r in replay(start, changed).values()))
+            print(label, *(sum(r.screen[span]) for r in project(start, changed).values()))
         if name == SPLIT:
-            for label, counts in stress(start, frames, project=replay):
+            for label, counts in stress(start, frames, project=project):
                 print(label, *counts)
             for label, changed, span in returning(start, frames):
-                print(label, *(sum(r.screen[span]) for r in replay(start, changed).values()))
+                print(label, *(sum(r.screen[span]) for r in project(start, changed).values()))
         if name == "centered 4":
             for label, changed, span in after_lift(start, frames):
-                print(label, *(sum(r.screen[span]) for r in replay(start, changed).values()))
+                print(label, *(sum(r.screen[span]) for r in project(start, changed).values()))
         if name == MISS:
-            reports = replay(start, weakened(start, frames))
+            reports = project(start, weakened(start, frames))
             print("Weakened retap", *(sum(r.screen[slice(*tap)]) for r in reports.values()))
+
+
+def main():
+    compare(list(cases()), RULES, replay)
 
 
 if __name__ == "__main__":

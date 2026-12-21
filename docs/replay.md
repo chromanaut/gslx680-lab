@@ -63,6 +63,8 @@ Pass `examples/centered-retaps-a4.log.gz` to the same command to
 [compare eight physical retaps](experiments/startup.md#75-measure-centered-retaps).
 Run `python3 -m lab.retap_continuation` to [test continued contact](experiments/startup.md#76-separate-onset-and-continuation)
 after a real tap or a simulated rebound.
+Run `python3 -m lab.retap_onset` to [compare neighbor rises](experiments/startup.md#79-compare-neighbor-rises-at-onset)
+at the start of a tap or a simulated disturbance.
 
 ## Terminal reports
 
