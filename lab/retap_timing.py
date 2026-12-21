@@ -26,20 +26,27 @@ def support(pair, rise):
 
 def pairs(channels, raw, previous, shifts):
     """Apply experiment 70's Away check, then measure changes since the last scan."""
+    for pair, peak, smaller, other, relative in candidates(channels, raw, previous, shifts):
+        if all(abs(relative[j]) > NOISE for j in pair):
+            yield pair, peak, smaller, other
+
+
+def candidates(channels, raw, previous, shifts):
+    """Expose corrected pairs before the distance check for continuation tests."""
     proposed = {c: d + s for c, d, s in zip(channels, raw, shifts, strict=True) if s}
     if max(proposed.values(), default=0) < THRESHOLD:
         return
     background = median(d for c, d in zip(channels, raw) if c not in proposed)
-    away = {c for c, d in zip(channels, raw) if abs(d - background) > NOISE}
+    relative = {c: d - background for c, d in zip(channels, raw)}
     rise = rises(channels, raw, previous)
     for c, peak in proposed.items():
-        if peak < THRESHOLD or c not in away:
+        if peak < THRESHOLD:
             continue
         near = NEIGHBORS[c]
         for j in near:
-            if j not in away or proposed.get(j, 0) < NOISE:
+            if proposed.get(j, 0) < NOISE:
                 continue
-            yield (c, j), peak, min(rise[c], rise[j]), support((c, j), rise)
+            yield (c, j), peak, min(rise[c], rise[j]), support((c, j), rise), relative
 
 
 def onset(rule, smaller, other):
@@ -98,26 +105,26 @@ def delayed(start, frames, quiet, delay):
     return changed
 
 
-def stress(start, frames):
+def stress(start, frames, *, project=replay):
     """Move the same disturbance through the measured quiet interval."""
     _, quiet = rebound(frames)
     indices = range(quiet.start, quiet.stop)
     together = delayed(start, frames, quiet, 0)
     pulse = delayed(start, frames, quiet, len(indices))
     pulse[quiet.start] = together[quiet.start]
-    simulated = replay(start, pulse)
+    simulated = project(start, pulse)
     yield "One-scan neighbor pulse, active scans", [sum(r.screen[quiet]) for r in simulated.values()]
 
-    delayed_hits = [0] * len(RULES)
-    simultaneous_hits = [0] * len(RULES)
+    delayed_hits = [0] * len(simulated)
+    simultaneous_hits = [0] * len(simulated)
     for i in indices:
         # The pair always rises on scan 140. Delay only the other two.
         if i > quiet.start:
-            reports = replay(start, delayed(start, frames, quiet, i - quiet.start))
+            reports = project(start, delayed(start, frames, quiet, i - quiet.start))
             for j, report in enumerate(reports.values()):
                 delayed_hits[j] += any(report.screen[quiet])
         # Separately vary the onset of all four together. Score that scan alone.
-        reports = replay(start, frames[:i] + [together[i]])
+        reports = project(start, frames[:i] + [together[i]])
         for j, report in enumerate(reports.values()):
             simultaneous_hits[j] += report.screen[-1]
     yield f"Delayed, trials with reports / {len(indices) - 1}", delayed_hits
