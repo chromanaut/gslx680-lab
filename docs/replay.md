@@ -71,6 +71,8 @@ Run `python3 -m lab.four_scan` to [isolate the four-scan gap](experiments/startu
 and test the same timing with simulated disturbances.
 Run `python3 -m lab.post_lift` to [measure the first scan after a proposal](experiments/startup.md#82-measure-the-first-scan-after-a-proposal)
 and compare the recorded rises with a simulated false press.
+Run `python3 -m lab.early_contact` to [replay an early edge report](experiments/startup.md#84-replay-an-early-edge-report)
+and check later retaps at the original spot.
 
 ## Terminal reports
 

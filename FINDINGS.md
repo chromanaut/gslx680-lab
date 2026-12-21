@@ -2951,3 +2951,41 @@ complete neighbor coverage, including the four where the controller
 had already closed recovery. The two-neighbor rule accepted none.
 The largest shared rise in the clean repeat was 6 counts, compared
 with 363 in the [simulated false press](#82-how-large-are-the-first-rises-after-lift).
+
+## 84. Can an early edge report hide a later tap?
+
+**Yes in replay. One extra screen report during startup cost seven
+of twelve detected retaps.** The A4 had calibrated with a finger down.
+Normally the controller recognizes the drop when that finger lifts
+and restores sensitivity there. A report anywhere on the screen
+[ends the search](firmware/recovery.inc) even if the reported contact
+lasts only one scan. A tap back at the same spot can then look too weak.
+
+The [ordinary replay](docs/experiments/startup.md#84-replay-an-early-edge-report)
+matched the controller on every screen and Home decision across the
+14 held starts and every peak during the reference taps. We added one
+simulated bottom-row signal at the screen threshold during the starting
+hold, leaving all measured samples unchanged.
+
+| Marked A4 recordings | Taps detected, original → simulated | Active tap scans, original → simulated |
+|---|---:|---:|
+| [Six returns](examples/follow-touch-a4.log.gz) | 6 → 1 | 24 → 1 of 24 |
+| [Eight short returns](examples/centered-retaps-a4.log.gz) | 6 → 4 | 20 → 11 of 28 |
+| All | 12 → 5 | 44 → 12 of 52 |
+| Same strongest electrode, subset | 8 → 2 | 29 → 5 of 30 |
+
+In the first trial, the hold and tap both peaked at electrode 62.
+With correction the tap reached 440. Without it the strongest signal
+in the four rows reached only 57, below 180. The [two previous misses](#75-what-did-the-a4-report-on-real-short-retaps)
+stayed misses. A pulse of 179 left all 14 outcomes unchanged.
+
+The [four starts with bottom-edge reports](#83-can-a-lift-alone-look-like-a-retap)
+provide a separate check. Replaying the center rows alone would have
+corrected on scans 186, 184, 182 and 183. Adding only the first reported
+edge peak in each case reproduced closure on scans 20, 23, 25 and 17.
+Those trials had no requested retap.
+
+These are projections on recorded rows. They cannot establish the cause
+of the edge reports, how a second finger changes the raw readings, or
+how often a reader misses a tap. Keep the firmware unchanged while
+testing whether recovery can safely resume after a separate contact.
