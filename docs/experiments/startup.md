@@ -1666,3 +1666,41 @@ through step 2. Keep the screen and bezel clear for both commands.
 
 These recordings cover the strongest point before tracking. Full
 two-finger reports and interrupt decisions were checked in simulation.
+
+## 94. Repeat the bottom tap with live recovery
+
+Replay the [Lite results](../../FINDINGS.md#94-does-the-lite-recover-real-retaps-after-a-bottom-tap).
+Only the last command needs LLVM and `qemu-system-sparc`.
+
+```sh
+python3 -m lab.held examples/distant-lifts-idle-a4lite.log.gz
+python3 -m lab.grid_recovery --distant examples/distant-lifts-a4lite.log.gz
+python3 -m unittest tests.test_grid_recovery
+python3 -m tools.distant_sim
+```
+
+For a fresh recording, follow the [reader setup](../reader.md) and
+rebuild with `./build.sh`. Lay the Lite flat. Keep the display and bezel
+clear for both idle trials and wait for the reader to reboot.
+
+```sh
+python run.py a4lite captures/distant-lifts-idle-a4lite.log --held-start distant-idle
+python run.py a4lite captures/distant-lifts-a4lite.log --held-start distant-lifts
+python3 -m lab.grid_recovery --distant captures/distant-lifts-a4lite.log
+```
+
+1. Repeat [experiment 90](#90-record-the-full-grid-through-lift) with
+   the live distant recovery program. Keep holding the center while
+   tapping about 1 cm above the bottom of the visible display with the
+   other hand. Lift on cue. Retap the original spot only when prompted
+   in rounds 2, 3 and 6.
+2. Compare the recorded bottom points with all local peaks against
+   the untouched reference. Check for other screen points before lift
+   (`other_hold_scans`). Keep flagged rounds and check whether the two
+   rules agree before any correction takes effect.
+3. Read each pair as ordinary replay first and live distant recovery
+   second. Compare `detected` with the reference retap length (`tap`).
+   Check `outside` and `home` separately. Require continuous scans and
+   positive wait counts through scan 1041.
+4. Replay both sets of six held starts in QEMU to check finger IDs,
+   reports, interrupt decisions and final corrections against Python.

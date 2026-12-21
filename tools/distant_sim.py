@@ -78,8 +78,9 @@ def main():
         assemble(out)
         for name, rows in distant_probe.cases():
             verify(out, name, rows, fixed=True)
-        for n, (_, frames) in enumerate(list(baseline.starts("grid-lifts-a4lite"))[1::2], 1):
-            verify(out, f"Lite round {n}", [f.samples for f in frames])
+        for name in ("grid-lifts-a4lite", "distant-lifts-a4lite"):
+            for n, (_, frames) in enumerate(list(baseline.starts(name))[1::2], 1):
+                verify(out, f"{name} round {n}", [f.samples for f in frames])
 
 
 def sweep():

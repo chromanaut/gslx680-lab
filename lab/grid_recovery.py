@@ -19,6 +19,7 @@ from lab.second_contact import BOTTOM, bottom_issue
 class Trial:
     center: int
     bottom: int
+    other_hold_scans: int
     issue: str | None
     lift: int
     decision: int
@@ -120,7 +121,8 @@ def analyze(start, frames, retap, placement):
                                   for run in (current, candidate)), strict=True)
     if current.peaks[:lift] != candidate.peaks[:lift] or current.home[:lift] != candidate.home[:lift]:
         issue = issue or "changed hold"
-    return Trial(center, len(bottom), issue, frames[lift].scan, candidate.state, changed,
+    return Trial(center, len(bottom), len(reports) - len(bottom), issue, frames[lift].scan,
+                 candidate.state, changed,
                  end - begin, extra, active, outside, home,
                  matches_band(candidate, placement, frames, bottom))
 
