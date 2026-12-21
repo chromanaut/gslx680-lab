@@ -155,6 +155,9 @@ python3 -m lab.held examples/follow-idle-a4.log.gz
 python3 -m lab.held examples/follow-touch-a4.log.gz
 python3 -m lab.held examples/centered-idle-a4.log.gz
 python3 -m lab.held examples/centered-retaps-a4.log.gz
+python3 -m lab.held examples/lift-control-idle-a4.log.gz
+python3 -m lab.lift_control examples/lift-control-a4.log.gz
+python3 -m lab.lift_control examples/lift-control-repeat-a4.log.gz
 python3 -m lab.first_taps examples/first-taps-idle-a4.log.gz
 python3 -m lab.first_taps examples/first-taps-touch-a4.log.gz
 python3 -m lab.boundary examples/boundary-idle-a4.log.gz

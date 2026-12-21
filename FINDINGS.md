@@ -2917,3 +2917,37 @@ even with no finger present. These recordings cannot establish a
 false-press rate. A stronger control would record four rows around a
 held finger, then ask for a lift with no retap. Keep a fixed recording
 window even if the reference reports another contact.
+
+## 83. Can a lift alone look like a retap?
+
+**No apparent retaps in eight clean repeats on the marked A4.**
+The center cleared on every lift and stayed below threshold for the
+remaining 203–210 scans, counting the first clear scan. The controller
+reported no screen or Home contacts during those held starts. Keep
+five-scan recovery. This small sample cannot rule out a rare rebound.
+
+The [idle sweep](examples/lift-control-idle-a4.log.gz) passed all 11
+bands, with a maximum of 38 against 180. In both [hold-and-lift runs](docs/experiments/startup.md#83-hold-and-lift-without-retapping),
+the untouched reference detected the hold through all 80 scans before
+the cue. We recorded another 288 scans regardless of what happened
+after the cue. No trial crossed back above threshold after clearing.
+
+| Trials | Bottom-edge reports | Screen reports after lift | Reference peak after lift | Shared rise | Projected peak |
+|---|---:|---:|---:|---:|---:|
+| [First run](examples/lift-control-a4.log.gz) 1–4 | 0 | 0 | 95 | 5 | 29 |
+| First run 5–8 | 99 | 0 | 82 | 7 | 47 |
+| [Repeat](examples/lift-control-repeat-a4.log.gz) 1–8 | 0 | 0 | 70 | 6 | 29 |
+
+Each report represents one scan. All 99 preceded the center release,
+at x 288–318 and y 838–864. The first report in each affected trial
+closed recovery before the lift cue. Incidental contact was possible.
+The logged rows around the center did not include those electrodes,
+so the cause is uncertain. For the repeat we asked the tester to lay
+the reader flat and keep the bottom edge clear. No reports recurred.
+
+The last three columns give independent maxima. The final two use the
+first scan after each four-scan proposal in local replay. All 16 had
+complete neighbor coverage, including the four where the controller
+had already closed recovery. The two-neighbor rule accepted none.
+The largest shared rise in the clean repeat was 6 counts, compared
+with 363 in the [simulated false press](#82-how-large-are-the-first-rises-after-lift).
