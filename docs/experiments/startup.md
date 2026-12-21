@@ -744,3 +744,44 @@ Check that the strongest startup electrode has all eight neighbors
 in view. Use the [same scores as experiment 67](#67-record-the-neighborhood-after-a-retap)
 and inspect any unsupported scans at the start and end of each hold.
 See the [results](../../FINDINGS.md#68-can-the-recorder-follow-a-held-touch).
+
+## 69. Replay the five-scan gap
+
+Run this [comparison](../../lab/short_gap.py) offline.
+
+```sh
+python3 -m lab.short_gap
+python3 -m unittest tests.test_short_gap
+```
+
+Combine the retaps and overlapping starts from [experiment 64](#64-replay-lift-recovery)
+with the four-row captures in experiments 67 and 68. Skip each untouched
+reference reset. Use the logged startup baseline and original deltas
+for decisions. Only the next scan sees an update. Each replay sees
+20 or 40 screen electrodes and Home where recorded.
+
+Compare five stable scans with four. Then keep five scans and try the
+following fallback only when the ordinary initial decision fails.
+
+1. Keep ordinary qualifying electrodes. For other screen electrodes,
+   require the last four samples to lie between −1536 and −180 with a
+   span of at most 64. The shift is the smallest drop minus 64.
+2. Require a first drop of at least 116 counts, shallower than all four
+   later drops. With the shift applied, that first sample must be at
+   most zero (settling +0) or 64 (settling +64).
+3. Allow at most 12 proposals. Keep only electrodes with another
+   proposal among their eight physical neighbors. Leave the independent
+   Home rule and the follow-up scan unchanged.
+
+Score a clean retap as one uninterrupted screen report sequence confined
+to the reference tap, with no Home reports, from startup through 24
+clear scans after the tap. One of 84 attempts has no separate reference
+tap. Compare individual active scans over the full logs too, including
+the five overlapping starts and the split hold after trial four of
+experiment 63.
+
+Finally replay trial four of experiment 67 through scan 139. Instead of
+the tap, repeat the final sample with just electrode 52 back at zero.
+Check whether the resulting peak reaches 180. The tests also cover a
+pair of drops returning together and weak contact at onset and lift.
+See the [results](../../FINDINGS.md#69-can-five-clear-scans-be-enough-for-a-retap).

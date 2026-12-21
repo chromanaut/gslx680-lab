@@ -46,6 +46,9 @@ Run `python3 -m lab.lift_rebound` to [retry after release](experiments/startup.m
 and simulate a late rebound on one electrode.
 Run `python3 -m lab.lift_support` to [test neighbor support](experiments/startup.md#66-test-neighbor-support)
 on light holds and simulated disturbances.
+[Experiment 69](experiments/startup.md#69-replay-the-five-scan-gap)
+compares earlier corrections on short retaps and simulates a rebound
+on one electrode.
 
 ## Terminal reports
 
