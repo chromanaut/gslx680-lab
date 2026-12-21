@@ -822,3 +822,40 @@ inject partial returns on scans 140–250. Count screen activity before
 tracking. The tests also vary channel 56 on the actual tap and preserve
 the weak onset and lift from experiments 68 and 67.
 See the [results](../../FINDINGS.md#70-can-the-return-confirm-an-early-correction).
+
+## 71. Time the returning signal
+
+Run the [timing comparison](../../lab/retap_timing.py) and
+[regression tests](../../tests/test_retap_timing.py) offline.
+
+```sh
+python3 -m lab.retap_timing
+python3 -m unittest tests.test_retap_timing
+```
+
+Use the [experiment 70](#70-confirm-a-provisional-correction) recordings
+and its Away check. On each scan subtract the previous raw reading on
+each screen electrode, then subtract the median of those changes.
+Require both members of the proposed pair to rise at least 64 counts
+on the same scan. Check the other physical neighbors of the peak.
+
+- **Every** requires one more rise of at least 32 on every active scan.
+- **Third**, **Fourth** and **Strong** check only at onset. Require one
+  rise of 32, two of 32 or one of 64 respectively. Carry confirmation
+  forward only while the same peak and partner still pass Away.
+- **Sustained** starts like Third. On later scans require at least one
+  other neighbor to remain 32 counts up relative to the scan just
+  before onset, after removing the median change over that interval.
+
+Keep the ordinary recovery path and Home decisions independent.
+Compare active scans, retap scores and the split hold. Repeat the
+six-count reduction on 56 at scan 140 of the missed tap.
+
+Reuse experiment 70's simulated returns. For the timing sweep, set
+67 and 77 to −128 starting at scan 140 of the split hold recording.
+Add 64 to 62 and 72 starting one to 110 scans later and count trials
+with any activity through scan 250. Also try the extra rise for scan
+140 alone. Finally, move the simultaneous onset through scans 140–250,
+keeping the entire original prefix before each injection. Count only
+the injected scan in this last sweep.
+See the [results](../../FINDINGS.md#71-can-timing-separate-a-returning-finger-from-a-rebound).
