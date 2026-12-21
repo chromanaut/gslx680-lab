@@ -149,3 +149,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [81. Isolate the four-scan gap](startup.md#81-isolate-the-four-scan-gap) | [Why did the four-scan retap disappear?](../../FINDINGS.md#81-why-did-the-four-scan-retap-disappear) |
 | [82. Measure the first scan after a proposal](startup.md#82-measure-the-first-scan-after-a-proposal) | [How large are the first rises after lift?](../../FINDINGS.md#82-how-large-are-the-first-rises-after-lift) |
 | [83. Hold and lift without retapping](startup.md#83-hold-and-lift-without-retapping) | [Can a lift alone look like a retap?](../../FINDINGS.md#83-can-a-lift-alone-look-like-a-retap) |
+| [84. Replay an early edge report](startup.md#84-replay-an-early-edge-report) | [Can an early edge report hide a later tap?](../../FINDINGS.md#84-can-an-early-edge-report-hide-a-later-tap) |

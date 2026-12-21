@@ -1246,3 +1246,37 @@ held start. `Closed` marks recovery closed without a correction.
 rows. `First`, `Rise`, `Peak` and `Coverage` describe the first scan
 after the local proposal. The replay cannot see electrodes outside
 the band, even when the controller reports a point there.
+
+## 84. Replay an early edge report
+
+Reproduce the [results](../../FINDINGS.md#84-can-an-early-edge-report-hide-a-later-tap)
+without a reader.
+
+```sh
+python3 -m lab.early_contact
+python3 -m unittest tests.test_early_contact
+```
+
+1. Replay all 16 held starts from [experiment 83](#83-hold-and-lift-without-retapping)
+   using only the four measured rows and Home. Where the A4 reported
+   bottom contact, represent just the first report with one extra
+   screen electrode at its recorded peak for that scan. Leave it at
+   zero otherwise. Check whether this alone closes recovery.
+2. Use the six [follow-up taps](#74-shorten-centered-retaps) and eight
+   [short retaps](#75-measure-centered-retaps). Verify the five-scan
+   replay against the controller's screen activity, Home flag, recovery
+   state, shifts and tap peaks before adding any signal.
+3. Add a single 180-count pulse on the extra electrode at scan 17,
+   the first scan after calibration. Repeat in tests at the other
+   three observed closure times. Check 179 as a negative control.
+   A pulse on the correction scan can still block it. One scan later
+   it can prevent additions but cannot undo an applied correction.
+4. Use the untouched reference to locate the first return after lift.
+   Count a tap if any scan in that interval reaches 180. Exclude the
+   injected point itself and the later gentle holds. Compare the
+   strongest electrode at held calibration with the electrode at
+   maximum reference signal during the tap.
+
+The extra electrode stands in for activity outside the sampled rows.
+No bottom-row waveform or coordinates are inferred. This tests the
+recovery decision before ID assignment or reader gesture handling.
