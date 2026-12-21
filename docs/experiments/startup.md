@@ -1419,3 +1419,37 @@ reconstruct the raw bottom waveform or test reader gestures.
 
 Run `python3 -m unittest tests.test_second_contact` without a reader.
 The tests cover the Lite results and a synthetic recording with missed taps.
+
+## 88. Check neighbors after distant recovery
+
+Reproduce the [results](../../FINDINGS.md#88-can-neighboring-sensors-distinguish-a-retap-from-a-rebound)
+offline.
+
+```sh
+python3 -m lab.recovery_rebounds
+python3 -m unittest tests.test_recovery_rebounds
+```
+
+1. Replay the four bottom trials in [experiment 87](#87-pair-center-retaps-with-a-second-contact).
+   Keep trial 3 separate when scoring retaps. Repeat on the 14 marked
+   A4 returns with the simulated pulse at scan 17 from experiment 84.
+2. Apply corrections starting the scan after each decision. Keep all
+   ordinary screen reports. For each additional scan, test whether
+   any electrode reaching 180 has at least one or two physical neighbors
+   with positive centroid weight (corrected reading above 64). Require
+   complete neighborhoods and count each scan once.
+3. For the Lite bottom trials and the four marked A4 lift controls
+   with edge reports, start the quiet interval after the follow-up
+   opportunity. Exclude the reference tap. Measure the peak and
+   the smallest additional rise needed to reach 180 on a shifted
+   electrode. Compare consecutive quiet scans only, skipping the
+   transition across the tap.
+4. Independently replace one, two or three shifted readings with
+   zero before correction on each quiet scan. Include each distinct
+   group once if it contains a shift of at least 180 adjacent to all
+   other members. Keep the applied shifts and all other inputs fixed.
+   Check a partial return at the 64/65 boundary on Lite trial 6.
+
+The model scores screen activity before finger tracking. It uses
+the four recorded rows and a proxy for the earlier bottom reports.
+No additional sensor samples are inferred.

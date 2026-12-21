@@ -80,6 +80,8 @@ and compare disturbances near and far from the earlier press.
 Run `python3 -m lab.second_contact examples/second-contact-a4lite.log.gz` to
 [score paired center retaps](experiments/startup.md#87-pair-center-retaps-with-a-second-contact)
 with and without a bottom-screen tap on the Lite.
+Run `python3 -m lab.recovery_rebounds` to [check neighboring signals](experiments/startup.md#88-check-neighbors-after-distant-recovery)
+on recorded retaps and simulated rebounds.
 
 ## Terminal reports
 
