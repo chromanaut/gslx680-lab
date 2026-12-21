@@ -55,6 +55,8 @@ Run `python3 -m lab.retap_timing` to [compare onset and sustained support](exper
 with delayed and simultaneous disturbances.
 Run `python3 -m lab.idle_rises` to [measure local rises](experiments/startup.md#72-measure-local-rises-at-idle)
 in untouched recordings and around retaps.
+Run `python3 -m lab.retap_coverage` to [hide a row of neighbors](experiments/startup.md#73-hide-one-row-of-neighbors)
+and compare the result with the A4's recorded corrections.
 
 ## Terminal reports
 

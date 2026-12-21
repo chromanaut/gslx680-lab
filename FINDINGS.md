@@ -2464,3 +2464,48 @@ electrode positions across the transitions had all their physical
 neighbors in view. The recordings show no comparable idle event in
 the observed rows. They cannot rule out a correlated rebound after a
 held start or establish a full-panel false-touch rate. Firmware is unchanged.
+
+## 73. Can missing neighbors make a real tap disappear in replay?
+
+**Yes. One replay lost all five scans of a tap the marked A4 reported.**
+The four earlier misses from experiment 72 also appear in the controller
+logs, so this finding does not explain those misses.
+
+The [comparison](docs/experiments/startup.md#73-hide-one-row-of-neighbors)
+used nine starts with all eight physical neighbors recorded around the
+starting electrode. Hiding either adjacent row left five neighbors.
+We first kept the corrections logged by the A4, then recalculated them
+using only the visible electrodes. Three of the 18 masks changed screen
+activity.
+
+| Trial and gesture | Hidden channels | Recorded active scans | Keep logged corrections | Recalculate |
+|---|---|---:|---:|---:|
+| [Fixed strip](examples/neighborhood-touch-a4.log.gz), first hold after a tap | 50–59 | 174 | 0 | 0 |
+| [Centered strip](examples/follow-touch-a4.log.gz), trial 3 hold | 30–39 | 171 | 165 | 165 |
+| Centered strip, trial 4 tap | 60–69 | 5 | 5 | 0 |
+
+- The first two masks hid the strongest part of the later hold. Trial
+  3 first crossed threshold five scans late.
+- In trial 4 the A4 corrected 52 and 62 at scan 134. Keeping the
+  correction on 52 preserved the tap at scans 137–141 even with 62
+  hidden. Recalculating without 62 delayed correction until scan 149.
+  The tap peaked at 127 in that replay, below the threshold of 180.
+- Trial 5 lost supporting evidence despite retaining all four tap
+  scans. Hiding 80–89 dropped the second strongest neighbor rise from
+  168 to 6. The median change stayed at 3.
+
+At the reference onsets, hiding a row moved the median change by at
+most 3.5 counts for taps and 1 for holds. Keeping only two adjacent
+rows raised those maxima to 8.5 and 4. Recomputing the median alone
+never changed the rise check. Both widths produced the same three
+losses above. The masks reuse the same gestures.
+
+### What this means for the earlier misses
+
+At [trial 4 scan 251, trial 5 scan 257 and trial 6 scan 130](examples/second-retaps-a4.log.gz),
+the ordinary replay and the A4's full-screen peak agreed at 56, 143
+and 172 respectively. Both gave 106 on the [five-scan-gap retap](examples/neighborhood-touch-a4.log.gz)
+at scan 140. All four were below threshold. Those are real missed
+scans, but we still lack three neighbors at each location to check
+the proposed fix. Keep the firmware unchanged and capture a short
+retap with the complete neighborhood in view.

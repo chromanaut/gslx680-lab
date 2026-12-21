@@ -894,3 +894,36 @@ within the 24 reference-clear scans after the tap. Exclude transitions
 across contact boundaries. Replay Sustained to find new contact onsets
 absent from the ordinary path. Select the highest qualifying peak,
 breaking ties by channel numbers. See the [results](../../FINDINGS.md#72-how-often-do-nearby-electrodes-rise-together-at-idle).
+
+## 73. Hide one row of neighbors
+
+Run the [offline comparison](../../lab/retap_coverage.py) and
+[regression tests](../../tests/test_retap_coverage.py).
+
+```sh
+python3 -m lab.retap_coverage
+python3 -m unittest tests.test_retap_coverage
+```
+
+Select the strongest startup electrode by the sum of its two calibration
+offsets, as in experiment 67. Keep only four-row trials covering all
+eight neighbors. Check that the original strip reproduces the A4's
+screen activity. Hold the reference tap and later hold intervals fixed.
+
+1. Hide the entire row immediately above or below the target. For
+   comparison also drop the distant row, leaving two contiguous rows.
+   Keep Home, scan numbers and physical channel numbers unchanged.
+2. First limit visibility while applying the recorded corrections on
+   their original schedule. Then rerun ordinary recovery and
+   [Sustained](#71-time-the-returning-signal) from startup with the
+   reduced inputs. Compare active scans and delay from reference onset.
+3. On the first reference scan of each gesture, check the startup
+   electrode and its two strongest visible neighbors for rises of
+   at least 64, 64 and 32. Do this with the original median change
+   and again with the median of the remaining rows. This measures
+   available evidence independently of the recovery decision.
+
+Separately compare ordinary replay with the controller's screen peak
+on the [four gained onsets](#72-measure-local-rises-at-idle). These
+incomplete recordings cannot serve as full-neighborhood controls.
+See the [results](../../FINDINGS.md#73-can-missing-neighbors-make-a-real-tap-disappear-in-replay).
