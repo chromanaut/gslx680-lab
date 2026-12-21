@@ -2871,3 +2871,49 @@ a peak of 307 against the threshold of 180. A one-scan disturbance
 gave one report and a four-scan disturbance gave four. Ordinary
 five-scan recovery stayed clear. These injections demonstrate a
 failure mode. Its frequency on a real panel remains unknown.
+
+## 82. How large are the first rises after lift?
+
+**No clear sample resembled the simulated false press.** The largest
+rise shared by an adjacent pair was 5 counts in 74 clear samples and
+38 in the 13 samples just before a return. The [experiment 81 injection](#81-why-did-the-four-scan-retap-disappear)
+gave 363. Keep five-scan recovery while we collect better controls.
+
+The [offline measurement](docs/experiments/startup.md#82-measure-the-first-scan-after-a-proposal)
+used only the first scan after each four-scan proposal. Of 97 starts,
+five had no screen proposal and one proposed two electrodes that were
+not physical neighbors. Each of the remaining 91 contributed one scan.
+
+| Reference timing | Scans | Complete coverage | Shared rise | First / second neighbor rise | Projected peak | Two accepted |
+|---|---:|---:|---:|---:|---:|---:|
+| Clear through the next scan | 74 | 9 | 5 | 15.5 / 12 | 35 | 0 |
+| Last clear scan before a return | 13 | 4 | 38 | 31 / 21 | 32 | 0 |
+| Start of a return | 4 | 3 | 454 | 340 / 290 | 503 | 2 |
+| Before the tap cue, subset of clear | 22 | 0 | 4 | 10 / 5 | 25 | 0 |
+
+Rises and peaks are column maxima and can come from different scans.
+Complete coverage means every possible peak in a proposed pair had
+all its physical neighbors recorded. The final clear scan may already
+include an approaching finger. The 22 long-hold observations before
+the tap cue offer a separate timing check, but all had only two rows.
+
+### The reference can also mistake a rebound for a touch
+
+In [centered trial 8](examples/centered-retaps-a4.log.gz), the real
+return and the injection both passed the two-neighbor check. The
+injection copies the previous clear sample and changes four readings.
+Recomputing its peak against the untouched baseline for scan 129
+gives **401**, above the 180 threshold. The copied frame's old peak
+of 59 describes scan 128.
+
+| Scan 129 | Shared rise | Neighbor rises | Projected peak | Reference peak | Two accepted |
+|---|---:|---:|---:|---:|---|
+| Recorded retap | 454 | 240 / 138 | 457 | 542 | Yes |
+| Injected +142 | 363 | 142 / 142 | 307 | 401 | No |
+| Injected +143 | 363 | 143 / 143 | 307 | 401 | Yes |
+
+A disturbance this large would fall outside the reference-clear group
+even with no finger present. These recordings cannot establish a
+false-press rate. A stronger control would record four rows around a
+held finger, then ask for a lift with no retap. Keep a fixed recording
+window even if the reference reports another contact.

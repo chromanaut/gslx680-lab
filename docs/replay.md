@@ -69,6 +69,8 @@ Run `python3 -m lab.retap_delay` to [delay ambiguous presses](experiments/startu
 and compare missed taps, delays and false reports.
 Run `python3 -m lab.four_scan` to [isolate the four-scan gap](experiments/startup.md#81-isolate-the-four-scan-gap)
 and test the same timing with simulated disturbances.
+Run `python3 -m lab.post_lift` to [measure the first scan after a proposal](experiments/startup.md#82-measure-the-first-scan-after-a-proposal)
+and compare the recorded rises with a simulated false press.
 
 ## Terminal reports
 
