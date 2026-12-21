@@ -172,6 +172,14 @@ def replay(path):
         short = sum((r.scan - 71) % 8 == 1 for r in releases)
         total = CYCLES * 2
         result.append(f"complete taps: one scan {short}/{total}, three scans {len(releases) - short}/{total}")
+    if mode == "taps":
+        # Each verified pair has one press and clear, then three active reads and a clear.
+        for label, first, clear in (("one scan", 0, 1), ("three scans", 2, 5)):
+            pairs = list(zip(rows[first::6], rows[clear::6], strict=True))
+            widths = [b.rise - a.rise for a, b in pairs]
+            gaps = [b.rise - a.end for a, b in pairs]
+            result.append(f"{label}: first IRQ to clear IRQ {median(widths):g} us (median), "
+                          f"first read completion to clear IRQ {min(gaps)} us (min)")
     if orphan:
         result.append(f"{orphan} clears without a press")
     if edges:

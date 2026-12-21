@@ -2663,9 +2663,47 @@ instead of skipping the pulse.
 
 These are simulated inputs. They establish the effect of a lost
 read, without measuring how often the reader misses a pulse under
-load. The RAM probe is ready for the same three runs on hardware.
+load. [Experiment 78](#78-does-the-marked-a4-deliver-one-scan-taps) repeats the three runs on hardware.
 
 A false onset lasting just one scan can also reach the reader.
 Keep the [post-lift safeguards](#76-can-we-relax-the-rebound-check-after-a-tap-starts)
 and the controller program unchanged. Extending an ambiguous contact
 would give false touches the same extra chances as real ones.
+
+## 78. Does the marked A4 deliver one-scan taps?
+
+**Yes, when the ESP32 reads the first report.** All 64 one-scan taps
+and all 64 three-scan taps produced a press and a release. Suppressing
+the release interrupt made no difference to the count. Skipping the
+first press interrupt lost every one-scan tap.
+
+| Marked A4 recording | One scan | Three scans | IRQ reads | Timeout reads |
+|---|---:|---:|---:|---:|
+| [Normal](examples/delivery-taps-a4.log.gz) | 64/64 | 64/64 | 384 | 0 |
+| [No release pulse](examples/delivery-taps-missing-a4.log.gz) | 64/64 | 64/64 | 256 | 128 |
+| [First press skipped](examples/delivery-taps-skip-a4.log.gz) | 0/64 | 64/64 | 256 | 0 |
+
+The controller processed synthetic grids on the marked A4. The ESP32
+read real 24-byte reports at 100 kHz. Every read succeeded on its first
+attempt. The [offline model](#77-does-one-scan-deliver-a-complete-tap)
+matched all 896 reads. Replaying the captured reports through Biblionaut's
+A4 input driver at `0aea389b` gave the same counts of touch and lift
+events. The 64 clears without a press produced no input events.
+
+### Timing on the marked A4
+
+In the normal run, the ESP32 finished reading within 2.542 ms of
+the interrupt. From the first press interrupt to the clear interrupt,
+the median was 17.865 ms for one scan and 54.532 ms for three. The
+shortest intervals from completion of the first read to the clear
+interrupt were 15.321 ms and 51.985 ms respectively.
+
+With release pulses suppressed, the 30 ms timeout recovered all 128
+clears. The interval between completing the last active read and
+completing the clear read was 31.617–32.600 ms.
+
+The [RAM probe](docs/experiments/multi-touch.md#78-check-tap-delivery-on-the-marked-a4)
+ran without the reader application. These timings cannot tell us how
+often a busy reader misses the first report. A single false onset can
+already become a tap. Keep the current firmware and test how to reject
+false onsets before extending a touch after the initial report.

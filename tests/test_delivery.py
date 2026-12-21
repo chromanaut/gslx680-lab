@@ -103,6 +103,26 @@ class DeliveryTests(unittest.TestCase):
                 self.assertEqual(sum((scan - 71) % 8 == 1 for scan in complete), 0 if skipped else 64)
                 self.assertEqual(sum((scan - 71) % 8 == 6 for scan in complete), 64)
 
+    def test_marked_a4_matches_tap_model(self):
+        for mode in delivery.TAPS:
+            with self.subTest(mode=mode):
+                path = EXAMPLES / f"delivery-{mode}-a4.log.gz"
+                recorded_mode, rows = delivery.read_capture(path)
+                self.assertEqual(recorded_mode, mode)
+                model = delivery.verify(mode, list(tap_sequence(mode)))
+                for actual, expected in zip(rows, model, strict=True):
+                    self.assertEqual(actual.scan, expected.scan)
+                    self.assertEqual(actual.contacts, expected.contacts)
+                    self.assertEqual(bool(actual.rise), bool(expected.rise))
+                    self.assertEqual(actual.retries, 0)
+                output = delivery.replay(path)
+                short = 0 if mode == "taps-skip" else 64
+                self.assertIn(f"one scan {short}/64, three scans 64/64", output)
+                self.assertEqual("64 clears without a press" in output, mode == "taps-skip")
+                if mode == "taps":
+                    self.assertIn("first read completion to clear IRQ 15321 us (min)", output)
+                    self.assertIn("first read completion to clear IRQ 51985 us (min)", output)
+
     def test_reject_wrong_tap_sequence(self):
         mode = "taps-skip"
         lines = list(tap_sequence(mode))
