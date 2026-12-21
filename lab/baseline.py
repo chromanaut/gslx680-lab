@@ -94,9 +94,11 @@ def starts_from_log(path, *, expected=None):
                 frames = []
             if line.strip() == "end":
                 break
-            if tag == "g":
+            if tag in ("g", "d"):
                 start = held.Start(line.strip(), reference, tag=tag)
                 reference = start.means if reference is None else None
+            elif tag == "t":
+                start = held.Start(line.strip(), tag=tag)
             elif mode.startswith("follow-"):
                 if line.startswith("r "):
                     first = int(line.split()[1])

@@ -13,7 +13,7 @@ from lab.paths import ROOT
 from lab.recovery import CLOSED
 
 
-def assemble(out):
+def assemble(out, *, names=("boundary", "boundary8", "boundary_pair", "boundary_second")):
     # Only the temporary copies see simulated registers, a moving index and
     # a latch for the transient GPIO assertion. Never package these images.
     fw = ROOT / "firmware"
@@ -23,7 +23,7 @@ def assemble(out):
     coords = (fw / "coordinates.inc").read_text()
     pulse = "    mov 1, %o0\n    st %o0, [%i7 + 0x20]"
     (out / "coordinates.inc").write_text(coords.replace(pulse, pulse + "\n    st %o0, [%i7 + 36]"))
-    for name in ("boundary", "boundary8", "boundary_pair", "boundary_second"):
+    for name in names:
         subprocess.run(["llvm-mc", "-triple=sparc", "-filetype=obj", "-I", fw,
                         fw / f"{name}.s", "-o", "sim.o"], cwd=out, check=True)
         subprocess.run(["llvm-objcopy", "-O", "binary", "-j", ".text", "sim.o", f"{name}.text"],
@@ -56,6 +56,10 @@ def simulate(out, trial):
         raise ValueError("code overlaps input table")
     table = struct.pack(">40i", *inputs)
     (out / "sim.bin").write_bytes(code.ljust(0xc00, b"\0") + table)
+    return record(out, start, model.REPORTS, trial, table)
+
+
+def record(out, start, count, trial, table=None, *, shifts=False):
     cmd = ["qemu-system-sparc", "-M", "none", "-cpu", "LEON3", "-m", "32M",
            "-display", "none", "-nic", "none", "-qmp", "stdio",
            "-device", "loader,file=sim.bin,addr=0,cpu-num=0,force-raw=on"]
@@ -64,15 +68,18 @@ def simulate(out, trial):
             qmp(proc, "qmp_capabilities")
             for _ in range(100):
                 time.sleep(.01)
-                qmp(proc, "pmemsave", val=0x100000 + start * 32, size=model.REPORTS * 32, filename="reports")
+                qmp(proc, "pmemsave", val=0x100000 + start * 32, size=count * 32, filename="reports")
                 records = list(struct.iter_unpack(">8I", (out / "reports").read_bytes()))
-                if records[-1][4] == start + model.REPORTS - 1:
+                if records[-1][4] == start + count - 1:
                     break
             else:
                 raise RuntimeError(f"simulation stalled on {trial}")
-            qmp(proc, "pmemsave", val=0xc00, size=len(table), filename="readback")
-            if (out / "readback").read_bytes() != bytes(b ^ 255 for b in table):
-                raise ValueError("simulation failed input readback")
+            if shifts:
+                qmp(proc, "pmemsave", val=0x3000, size=141 * 4, filename="shifts")
+            if table is not None:
+                qmp(proc, "pmemsave", val=0xc00, size=len(table), filename="readback")
+                if (out / "readback").read_bytes() != bytes(b ^ 255 for b in table):
+                    raise ValueError("simulation failed input readback")
             return records
         finally:
             if proc.poll() is None:

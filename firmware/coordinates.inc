@@ -13,6 +13,9 @@ recovery_init:
     subcc %o0, 4, %o0
     bne recovery_init
     st %g0, [%l2 + %o0]
+.ifdef DISTANT
+    distant_init
+.endif
 recovery_ready:
 .endif
     mov 640, %o0
@@ -59,6 +62,9 @@ combined_grid:
     umul %o6, 284, %o6
     add %o6, 0xc00, %o6
 .endif
+.ifdef DISTANT_REPLAY
+    distant_input
+.endif
     mov 0, %l6                   ! channel
     mov 0, %l7                   ! signed sum
     mov 0, %i0                   ! strongest delta
@@ -96,6 +102,9 @@ difference:
     ldsh [%l2 + %o3], %o4
 .endif
 .ifdef COMBINED_REPLAY
+    ldsh [%o6 + %o3], %o4
+.endif
+.ifdef DISTANT_REPLAY
     ldsh [%o6 + %o3], %o4
 .endif
     ! Publish whole words. Halfword stores duplicated the last value on I2C.

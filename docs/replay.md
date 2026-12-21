@@ -87,6 +87,8 @@ Run `python3 -m lab.second_lift examples/second-lift-a4lite.log.gz` to
 without a deliberate retap.
 Run `python3 -m lab.grid_recovery examples/grid-lifts-a4lite.log.gz` to
 [compare full-grid recovery with four recorded rows](experiments/startup.md#90-record-the-full-grid-through-lift).
+With LLVM and `qemu-system-sparc`, run `python3 -m tools.distant_sim` to
+[check the experimental controller programs](experiments/startup.md#91-test-distant-recovery-on-the-controller).
 
 ## Terminal reports
 

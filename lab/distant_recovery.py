@@ -18,6 +18,7 @@ class Distant(Pause):
     def __init__(self, channels, baseline):
         self.channels = channels
         self.blocked = set()
+        self.overflow = False
         super().__init__(len(channels), stable=5, window=1024, join=True, baseline=baseline,
                          bezel=len(channels) - 1 if channels[-1] == 140 else None)
 
@@ -37,9 +38,10 @@ class Distant(Pause):
     def changes(self):
         proposed = list(super().changes())
         # Preserve the ordinary overflow check before excluding channels.
-        if not self.blocked:
-            return proposed
         if sum(bool(a or b) for a, b in zip(self.shift, proposed, strict=True)) > 12:
+            self.overflow = True
+            return proposed
+        if not self.blocked:
             return proposed
         return [0 if c in self.blocked else v for c, v in zip(self.channels, proposed, strict=True)]
 

@@ -47,6 +47,9 @@ peak_odd:
     xor %o2, 255, %i4
     or %o5, %i4, %o5
     st %o5, [%o0 + %o4]
+.ifdef DISTANT
+    distant_mark
+.endif
 peak_next:
     add %o2, 1, %o2
     add %o3, 1, %o3

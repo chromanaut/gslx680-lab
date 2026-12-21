@@ -3264,3 +3264,40 @@ gave the same decisions, shifts and screen and Home activity on all
 six rounds. Both [idle trials](examples/grid-idle-a4lite.log.gz)
 stayed clear. These [checks](docs/experiments/startup.md#90-record-the-full-grid-through-lift)
 cover one Lite. Distant recovery still runs only in replay.
+
+## 91. Does the SPARC implementation match distant recovery?
+
+**Yes in simulation.** The [experimental program](firmware/distant.s)
+matched the Python model on 14,350 scans in QEMU. This includes
+all six [Lite held starts](examples/grid-lifts-a4lite.log.gz) from
+[experiment 90](#90-does-distant-recovery-work-across-the-full-grid)
+and eight fixed sequences, each run for 1,025 scans.
+
+The live variant received the recorded differences through simulated
+scan buffers. It preserved all 32 bottom scans and reported all 13
+center retap scans, including the three missed in round 6. The extra
+center report during the first hold remained. No extra screen or Home
+reports appeared after lift.
+
+A screen contact now restarts the five quiet scans within the original
+deadline. Every screen cell reaching 180 and its physical neighbors
+become ineligible for correction, as does Home. A Home report still
+closes recovery. The twelve-channel limit applies before exclusions.
+
+| Fixed sequence | Decision in simulation |
+|---|---|
+| Shortened Lite round 6 | Four corrections, then all three retap scans |
+| Opposite corners and a weaker adjacent cell | Only 62 and 67 corrected |
+| Two contacts four quiet scans apart | Correct 62 and 67 on scan 27, add 72 on scan 28 |
+| Home with a screen contact | Close immediately |
+| Home drop without a prior contact | Correct Home alone |
+| Thirteen initial proposals | Close without correcting |
+| Thirteen on follow-up | Keep the original two |
+| All screen cells active | No correction through expiry |
+
+The [simulator](docs/experiments/startup.md#91-test-distant-recovery-on-the-controller)
+checked the published reports, finger IDs, cancellation, recovery state,
+peak and interrupt decision on each scan and all 141 final corrections.
+The live program grows from 2,752 to 3,004 bytes (22 to 24 pages)
+relative to the second-lowest calibration probe. The release program
+is unchanged. Actual scan timing and live behavior still need a reader.

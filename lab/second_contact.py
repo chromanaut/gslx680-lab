@@ -38,8 +38,8 @@ def near(a, b):
     return a == b or b in NEIGHBORS[a]
 
 
-def bottom_issue(start, frames, lift, points):
-    """Require one bottom contact that closed recovery during the hold."""
+def bottom_issue(start, frames, lift, points, *, require_closure=True):
+    """Require one bottom contact. Only the ordinary rule must close on it."""
     if not points:
         return "no second contact"
     if points[0] < BEFORE_SECOND or any(frames[i].point[1] < BOTTOM for i in points):
@@ -48,7 +48,7 @@ def bottom_issue(start, frames, lift, points):
         return "interrupted second contact"
     if lift - points[-1] - 1 < 24:
         return "second contact too close to lift"
-    if start.rule.state != CLOSED or start.decision != frames[points[0]].scan:
+    if require_closure and (start.rule.state != CLOSED or start.decision != frames[points[0]].scan):
         return "closure did not coincide with second contact"
     return None
 

@@ -19,6 +19,9 @@
     ba recovery_channels
     mov %i5, %i2
 recovery_first:
+.ifdef DISTANT
+    distant_wait
+.endif
     cmp %l0, 0
 .else
     bne recovery_end
@@ -106,6 +109,9 @@ recovery_next:
     nop
 
 .ifdef LIFT_JOIN
+.ifdef DISTANT
+    distant_filter
+.endif
     cmp %i2, 2
 .ifdef SEPARATE_BEZEL
     bge group_ready
