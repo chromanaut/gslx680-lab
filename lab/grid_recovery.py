@@ -9,7 +9,7 @@ from lab.centered_retaps import Sample, reference_values
 from lab.coordinates import THRESHOLD
 from lab.distant_recovery import compare, edge_runs
 from lab.held import BEFORE_SECOND, GRID_RETAPS, GRID_TAP_DELAY, SECOND_WINDOW, band_start
-from lab.peaks import NEIGHBORS
+from lab.peaks import NEIGHBORS, local_peaks
 from lab.recovery import CLOSED
 from lab.retap_coverage import Band, target
 from lab.second_contact import BOTTOM, bottom_issue
@@ -76,13 +76,18 @@ def score(run, frames, center, lift, begin, end):
     """A remote peak during the retap is an outside report, even if simultaneous."""
     if begin < end and run.state not in (0, CLOSED) and frames[begin].scan <= run.state + 1:
         raise ValueError("retap before the final correction is known")
+    region = (center,) + NEIGHBORS[center]
+    screen = run.screen
+    outside = sum(screen[lift:begin]) + sum(screen[end:])
     active = 0
     for f in frames[begin:end]:
         levels = [v + s for v, s in zip(f.samples[:-1], run.shifts[:-1], strict=True)]
-        peak = max(levels)
-        if peak >= THRESHOLD and levels.index(peak) in (center,) + NEIGHBORS[center]:
+        peaks = local_peaks(levels)
+        # The recorder gives the strongest point. Check all peaks for stray touches.
+        if peaks and peaks[0] in region:
             active += 1
-    return active, sum(run.screen[lift:]) - active, sum(run.home)
+        outside += any(c not in region for c in peaks)
+    return active, outside, sum(run.home)
 
 
 def analyze(start, frames, retap, placement):

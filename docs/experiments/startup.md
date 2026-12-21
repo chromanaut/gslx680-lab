@@ -1544,10 +1544,12 @@ and Home flag against the recorded differences.
    on those same readings.
 2. Use the strongest calibration offset across both banks and its
    eight neighbors to locate the center hold and first return after
-   a retap cue against the untouched reference. Count only reports
-   peaking there during that return. Keep other post-lift reports
-   and all Home activity separate. Flag interruptions or additional
-   reports during the hold.
+   a retap cue against the untouched reference. Count a retap scan
+   when the strongest point falls in that region. Check all local
+   peaks for activity outside it, even when the center wins. A scan
+   can count toward both totals. Also count screen activity between
+   lift and the retap or after the retap as outside. Track Home
+   separately and flag interruptions or extra reports during the hold.
 3. Repeat distant recovery with only the four rows selected from the
    last 16 placement reports, Home and a proxy for the bottom reports.
    Compare the decision scan, every correction amount and screen
