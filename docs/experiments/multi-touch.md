@@ -245,3 +245,24 @@ Its timestamps are illustrative. To check a recording from the bridge,
 run `python3 -m lab.delivery` with the corresponding log path.
 
 See the [results](../../FINDINGS.md#77-does-one-scan-deliver-a-complete-tap).
+
+## 78. Check tap delivery on the marked A4
+
+Replay the three hardware recordings and compare them with the
+[experiment 77](#77-compare-one-scan-and-three-scan-taps) model.
+
+```sh
+python3 -m lab.delivery examples/delivery-taps-a4.log.gz
+python3 -m lab.delivery examples/delivery-taps-missing-a4.log.gz
+python3 -m lab.delivery examples/delivery-taps-skip-a4.log.gz
+python3 -m unittest tests.test_delivery
+```
+
+The test compares scan numbers, contact IDs, positions and interrupt
+or timeout status. The normal run also measures the time from the first
+read's completion to the clear interrupt for each tap length. The
+controller publishes the clear before the interrupt, so this interval
+is only an estimate of the time available to read a press.
+
+To repeat on hardware, use the three commands in experiment 77 with
+the marked A4. Compare the [counts and timings](../../FINDINGS.md#78-does-the-marked-a4-deliver-one-scan-taps).
