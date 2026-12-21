@@ -7,14 +7,18 @@ import unittest
 import run
 from lab import held
 from lab.baseline import starts_from_log
-from lab.centered_retaps import Sample
-from lab.grid_recovery import analyze, score, trials, verify
+from lab.centered_retaps import Sample, reference_values
+from lab.coordinates import centroid
+from lab.grid_recovery import analyze, center_contact, score, trials, verify
 from lab.paths import EXAMPLES
+from lab.peaks import local_peaks
 from lab.recovery import CLOSED
+from lab.second_contact import BOTTOM
 
 
 IDLE = EXAMPLES / "grid-idle-a4lite.log.gz"
 LIFTS = EXAMPLES / "grid-lifts-a4lite.log.gz"
+DISTANT = EXAMPLES / "distant-lifts-a4lite.log.gz"
 
 
 class GridRecorderTests(unittest.TestCase):
@@ -73,6 +77,42 @@ class GridRecorderTests(unittest.TestCase):
         for row in rows:
             self.assertTrue(row.band_matches)
             self.assertEqual((row.outside, row.home, row.extra_reference), ((0, 0), (0, 0), 0))
+
+    def test_distant_idle(self):
+        path = EXAMPLES / "distant-lifts-idle-a4lite.log.gz"
+        segments = list(starts_from_log(path, expected="distant-idle"))
+        self.assertEqual([len(fs) for _, fs in segments], [32, 1025] * 2)
+        for start, frames in segments:
+            self.assertFalse(any(f.point or f.home for f in frames))
+            self.assertFalse(any(start.rule.shift))
+
+    def test_distant_gestures(self):
+        rows = trials(DISTANT, distant=True)
+        self.assertEqual([r.bottom for r in rows], [4, 6, 10, 4, 6, 11])
+        self.assertEqual([r.other_hold_scans for r in rows], [310, 0, 0, 0, 0, 5])
+        self.assertEqual([n for n, r in enumerate(rows, 1) if r.issue], [1, 6])
+        self.assertEqual([r.decision for r in rows], [CLOSED, 383, 377, 386, 385, 384])
+        self.assertEqual([r.tap for r in rows], [0, 5, 5, 0, 0, 12])
+        self.assertEqual([r.detected for r in rows], [(0, 0), (5, 5), (0, 5), (0, 0), (0, 0), (10, 11)])
+        for row in rows:
+            self.assertTrue(row.band_matches)
+            self.assertEqual((row.outside, row.home, row.extra_reference), ((0, 0), (0, 0), 0))
+
+    def test_distant_bottom_taps_and_holds(self):
+        starts = list(starts_from_log(DISTANT, expected="distant-lifts"))[1::2]
+        for start, frames in starts:
+            ordinary, distant = verify(start, frames)
+            _, down = center_contact(start, frames)
+            lift = down.index(False)
+            self.assertEqual(ordinary.peaks[:lift], distant.peaks[:lift])
+            # Check the bottom tap against the untouched reference even when
+            # the held finger is stronger. No correction has taken effect yet.
+            self.assertGreater(start.rule.state, frames[lift].scan)
+            for f in frames[:lift]:
+                ref = reference_values(start, f)
+                bottom = any(centroid(ref, c)[1] >= BOTTOM for c in local_peaks(ref))
+                self.assertEqual(bottom, f.point is not None and f.point[1] >= BOTTOM)
+                self.assertLessEqual(len(local_peaks(f.samples)), 1)
 
     def test_missed_retap_and_remote_peak(self):
         (_, placement), (start, frames) = list(starts_from_log(LIFTS))[-2:]

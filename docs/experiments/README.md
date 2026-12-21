@@ -159,3 +159,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [91. Test distant recovery on the controller](startup.md#91-test-distant-recovery-on-the-controller) | [Does the SPARC implementation match distant recovery?](../../FINDINGS.md#91-does-the-sparc-implementation-match-distant-recovery) |
 | [92. Move one reading before lift](startup.md#92-move-one-reading-before-lift) | [Can a nearby contact prevent recovery?](../../FINDINGS.md#92-can-a-nearby-contact-prevent-recovery) |
 | [93. Check distant recovery on the Lite](startup.md#93-check-distant-recovery-on-the-lite) | [Can the Lite keep up with distant recovery?](../../FINDINGS.md#93-can-the-lite-keep-up-with-distant-recovery) |
+| [94. Repeat the bottom tap with live recovery](startup.md#94-repeat-the-bottom-tap-with-live-recovery) | [Does the Lite recover real retaps after a bottom tap?](../../FINDINGS.md#94-does-the-lite-recover-real-retaps-after-a-bottom-tap) |

@@ -94,6 +94,8 @@ Run `python3 -m lab.nearby` to
 Replay the [Lite timing checks](experiments/startup.md#93-check-distant-recovery-on-the-lite)
 with `python3 -m lab.held examples/distant-replay-a4lite.log.gz` for fixed
 inputs or `python3 -m lab.held examples/distant-idle-a4lite.log.gz` for idle.
+Run `python3 -m lab.grid_recovery --distant examples/distant-lifts-a4lite.log.gz`
+to [compare live Lite retaps with ordinary replay](experiments/startup.md#94-repeat-the-bottom-tap-with-live-recovery).
 
 ## Terminal reports
 

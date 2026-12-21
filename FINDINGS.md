@@ -3263,7 +3263,8 @@ Hiding ten rows and substituting a bottom pulse as in
 gave the same decisions, shifts and screen and Home activity on all
 six rounds. Both [idle trials](examples/grid-idle-a4lite.log.gz)
 stayed clear. These [checks](docs/experiments/startup.md#90-record-the-full-grid-through-lift)
-cover one Lite. Distant recovery still runs only in replay.
+cover one Lite. [Experiment 94](#94-does-the-lite-recover-real-retaps-after-a-bottom-tap)
+runs distant recovery on the controller.
 
 ## 91. Does the SPARC implementation match distant recovery?
 
@@ -3371,5 +3372,48 @@ trial's own baseline were 42 and 37. Both stayed below 180.
 
 The [hardware check](docs/experiments/startup.md#93-check-distant-recovery-on-the-lite)
 measured spare loop iterations on these inputs. The retap came from a
-recording. We still need to repeat the gestures with the live program
-to see whether a real retap survives a second contact.
+recording. [Experiment 94](#94-does-the-lite-recover-real-retaps-after-a-bottom-tap)
+repeats the gestures with the live program.
+
+## 94. Does the Lite recover real retaps after a bottom tap?
+
+**The controller detected all three retaps. Ordinary recovery replayed
+on the same readings detected two.** Both kept all 41 bottom scans.
+Neither produced extra screen reports after lift or any Home reports.
+
+The [six rounds](examples/distant-lifts-a4lite.log.gz) started with a
+finger held through calibration. A second finger tapped near the bottom
+before the first lifted. We used a fresh untouched reference to count
+the scans in each center retap.
+
+| Round | Bottom scans | Other scans reported during hold | Reference retap | Ordinary replay | Live distant recovery |
+|---|---:|---:|---:|---:|---:|
+| 1 | 4 | 310 | — | 0 | 0 |
+| 2 | 6 | 0 | 5 | 5 | 5 |
+| 3 | 10 | 0 | 5 | 0 | 5 |
+| 4 | 4 | 0 | — | 0 | 0 |
+| 5 | 6 | 0 | — | 0 | 0 |
+| 6 | 11 | 5 | 12 | 10 | 11 |
+
+Round 3 shows the benefit. Ordinary recovery stopped at the bottom tap.
+Its center retap peaked at 95, below the threshold of 180. The controller
+corrected electrodes 52 and 62 on scan 377, then 57 and 67 on scan 378.
+All five retap scans reached 421–530.
+
+**Two holds had extra center activity.** In round 1 the signal moved
+from electrode 77 toward its neighbors. Electrodes 67 and 63 produced
+two runs of reports on scans 55–210 and 237–390. No correction followed.
+In round 6, electrode 73 reached 182–186 on five scans. The controller
+later corrected 72 and 82. It gained the first retap scan and missed
+the last one at 165. These counts include both flagged rounds.
+
+Both rules gave identical peaks before lift. The extra reports preceded
+any correction. The recordings alone cannot distinguish finger motion
+from changes in contact pressure. Check small movements during a held
+start before adopting this rule.
+
+Both [idle trials](examples/distant-lifts-idle-a4lite.log.gz) stayed
+clear. The [recorder](docs/experiments/startup.md#94-repeat-the-bottom-tap-with-live-recovery)
+missed no scans. QEMU matched the Python model on all 6,150 held-start
+scans, including the full reports and interrupt decisions. The hardware
+log checks the strongest screen point before tracking.
