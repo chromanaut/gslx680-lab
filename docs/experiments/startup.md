@@ -1704,3 +1704,36 @@ python3 -m lab.grid_recovery --distant captures/distant-lifts-a4lite.log
    positive wait counts through scan 1041.
 4. Replay both sets of six held starts in QEMU to check finger IDs,
    reports, interrupt decisions and final corrections against Python.
+
+## 95. Subtract the screen median during recovery
+
+Reproduce the [comparison](../../FINDINGS.md#95-can-median-subtraction-suppress-extra-reports-during-a-hold)
+offline.
+
+```sh
+python3 -m lab.held_noise
+python3 -m unittest tests.test_held_noise
+```
+
+1. Use the original untouched references from experiments 90 and 94 to
+   locate the first lift and the cued center retap. Freeze these windows
+   and the 16 placement scans before each reset. Compare the unfiltered
+   bottom reports with all local peaks against the reference.
+2. Replay distant recovery from scratch for each variant. Take the
+   median of the 140 original screen differences, scale it, round once
+   to the nearest integer (ties to even) and subtract it from each
+   screen cell. Leave Home alone. Apply previously committed baseline
+   shifts to score this scan. New shifts first affect the next scan.
+3. Use the adjusted readings for both detection and recovery, except
+   in `reports`, where recovery still uses the original differences.
+   Check the raw replay against the recorded screen peak and Home flag
+   in experiment 94. The original recording in experiment 90 used
+   ordinary recovery, so its distant results are projections.
+4. Count bottom and other peaks separately during the hold. Count each
+   uninterrupted sequence of other reports as one run. After lift,
+   require the strongest retap peak to lie on the original electrode
+   or a neighbor. Count any remote peak separately, even during a tap.
+5. Check both references and idle trials from experiments 90, 93 and
+   94. Recheck the two earlier Lite logs from [experiment 39](peaks.md#39-measure-the-idle-cycle)
+   for screen threshold crossings. Keep the recorded scan times fixed
+   even if a different filter would delay a placement cue.
