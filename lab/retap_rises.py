@@ -28,40 +28,56 @@ def evidence(raw, shifts, previous):
     return delta[peak], near
 
 
-def decide(last, peak, near):
-    """Gate extra onsets only. Keep reporting a confirmed contact until clear."""
+def checks(peak, near):
+    """Require simultaneous rises at the peak and two or three neighbors."""
     two = peak >= NOISE and len(near) >= 2 and near[1] >= NOISE
     three = two and len(near) >= 3 and near[2] >= NOISE // 2
     strong = three and near[2] >= NOISE
+    return two, three, strong
+
+
+def decide(last, peak, near):
+    """Gate extra onsets only. Keep reporting a confirmed contact until clear."""
+    two, three, strong = checks(peak, near)
     return True, last[0], last[2] or two, last[3] or three, last[4] or strong
 
 
-def replay(channels, frames):
+def candidates(channels, frames):
+    """Yield ordinary activity and the raw inputs for any extra report."""
     ordinary, distant, _, _, independent = compare(channels, frames)
     if any(a and not b for a, b in zip(ordinary, independent, strict=True)):
         raise ValueError("lost ordinary report")
     if ordinary == independent:
-        return [ACTIVE if down else CLEAR for down in ordinary]
+        for down in ordinary:
+            yield down, None
+        return
 
     # Reconstruct the winning correction before each scan. Distant takes
     # priority. Only its misses can use the independent fallback.
     live = Distant(channels, frames[0].scan - 1)
     nearby = ScreenPause(channels, frames[0].scan - 1)
     width = len(channels) - (channels[-1] == 140)
-    reports = []
     for i, f in enumerate(frames):
-        if ordinary[i]:
-            row = ACTIVE
-        elif not independent[i]:
-            row = CLEAR
+        if ordinary[i] or not independent[i]:
+            yield ordinary[i], None
         else:
             rule = live if distant[i] else nearby
             raw = dict(zip(channels[:width], f.samples[:width], strict=True))
             shift = dict(zip(channels, rule.shift, strict=True))
-            row = decide(reports[-1], *evidence(raw, shift, frames[i - 1].samples[:width]))
-        reports.append(row)
+            yield False, (raw, shift)
         for rule in (live, nearby):
             rule.step(f.scan, f.samples)
+
+
+def replay(channels, frames):
+    reports = []
+    for i, (ordinary, extra) in enumerate(candidates(channels, frames)):
+        if extra is None:
+            row = ACTIVE if ordinary else CLEAR
+        else:
+            raw, shift = extra
+            row = decide(reports[-1], *evidence(raw, shift, frames[i - 1].samples[:len(raw)]))
+        reports.append(row)
     return reports
 
 
@@ -93,7 +109,7 @@ def injections():
                     yield trial, frames[i].scan, size, last[0], decide(last, *signal)
 
 
-def perturbations():
+def perturbed_trials():
     """Vary the quiet pair from experiment 97 and shorten the real retap."""
     start, frames = held("distant-movement-a4lite")[1]
     begin = 407 - frames[0].scan
@@ -102,11 +118,16 @@ def perturbations():
         end = begin + length
         changed = [inject(start, f, values) for f in frames[begin:end]]
         trial = frames[:begin] + changed + [frames[end]]
-        yield f"Cells: {len(values)}, scans: {length}", measure(start.channels, trial, (begin, end))
+        yield f"Cells: {len(values)}, scans: {length}", (start.channels, trial, (begin, end))
 
     i = 618 - frames[0].scan
     release = replace(frames[i + 1], samples=frames[i - 1].samples)
-    yield "Shortened retap", measure(start.channels, frames[:i + 1] + [release], (i, i + 1))
+    yield "Shortened retap", (start.channels, frames[:i + 1] + [release], (i, i + 1))
+
+
+def perturbations():
+    for label, trial in perturbed_trials():
+        yield label, measure(*trial)
 
 
 def original():

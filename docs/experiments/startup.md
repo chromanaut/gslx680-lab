@@ -1851,3 +1851,33 @@ python3 -m unittest tests.test_retap_rises
    each injection with its own unmodified history. Separate them by
    whether independent fallback reported the preceding scan. Count
    extra active scans, including any that would delay release.
+
+## 99. Check retaps against the last clear scan
+
+Reproduce the [results](../../FINDINGS.md#99-can-a-retap-end-on-time-after-a-rebound)
+without a reader.
+
+```sh
+python3 -m lab.retap_release
+python3 -m unittest tests.test_retap_release
+```
+
+1. Replay [experiment 98](#98-compare-neighbor-rises-with-waiting)
+   with Three at onset. Preserve every ordinary report. For an extra
+   report during contact, measure the rise at the current corrected
+   peak and its neighbors relative to the last scan each rule reported
+   clear. Keep that reference fixed until release. Remove the median
+   screen change and exclude Home.
+2. Compare unconditional continuation with requiring a rise of 64 or
+   more at the peak and two neighbors. Three also requires a third
+   neighbor to rise by at least 32. Strong requires 64 there. Check
+   for splits, lost scans, activity after release and changes outside
+   the tap. Include the shortened tap and simulated onset controls.
+3. On the first clear scan after contact, repeat the returns to zero
+   from experiment 98. Include four-cell groups and repeat each case
+   for three consecutive scans. Replay the full history separately
+   for each disturbance. Check that reports before and after it match
+   the unmodified replay. Recheck the early triggers separately.
+4. On Lite trial 3, scan 524, set 67, 72 and 77 to zero. Compare
+   adding 0, 6 and 7 counts to electrode 62. Score screen presence
+   only. Coordinates, finger IDs and host delivery remain untested.

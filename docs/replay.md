@@ -104,6 +104,8 @@ Run `python3 -m lab.guarded_retaps` to
 [check raw support for missed retaps and simulated false presses](experiments/startup.md#97-check-raw-support-for-a-restored-retap).
 Run `python3 -m lab.retap_rises` to
 [compare simultaneous rises with waiting for a second scan](experiments/startup.md#98-compare-neighbor-rises-with-waiting).
+Run `python3 -m lab.retap_release` to
+[check delayed releases against the last clear scan](experiments/startup.md#99-check-retaps-against-the-last-clear-scan).
 
 ## Terminal reports
 
