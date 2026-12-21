@@ -82,6 +82,9 @@ Run `python3 -m lab.second_contact examples/second-contact-a4lite.log.gz` to
 with and without a bottom-screen tap on the Lite.
 Run `python3 -m lab.recovery_rebounds` to [check neighboring signals](experiments/startup.md#88-check-neighbors-after-distant-recovery)
 on recorded retaps and simulated rebounds.
+Run `python3 -m lab.second_lift examples/second-lift-a4lite.log.gz` to
+[check for false presses after lift](experiments/startup.md#89-lift-after-a-bottom-tap)
+without a deliberate retap.
 
 ## Terminal reports
 

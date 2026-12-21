@@ -26,7 +26,7 @@ MODES = {
     "short-idle": "8", "short-retaps": "8",
     "second-idle": "S", "second-retaps": "S",
     "follow-idle": "n", "follow-touch": "n", "follow-retaps": "n", "follow-lifts": "n",
-    "follow-pairs": "n",
+    "follow-pairs": "n", "follow-second-lifts": "n",
     "neighborhood-idle": "n", "neighborhood-touch": "n",
     "five-idle": ".", "five-window": ".",
     "join-idle": "#", "join-window": "#",
@@ -538,21 +538,36 @@ def follow_lifts(read, cue):
 SECOND_CONTACT = (False, True, True, False) * 2
 BEFORE_SECOND = 64
 SECOND_WINDOW = 208
+SECOND_LIFTS = 6
+
+
+def second_start(read, cue, trial, total, second):
+    reference = clear_start(read)
+    cue(f"{trial}/{total} Hold center")
+    first = select_band(reference, read)
+    start = follow_start(reference, first, read)
+    for _ in range(BEFORE_SECOND):
+        start.frame(read(")"))
+    cue("Tap bottom" if second else "Keep holding")
+    for _ in range(SECOND_WINDOW):
+        start.frame(read(")"))
+    cue("Lift")
+    return start
+
+
+def follow_second_lifts(read, cue):
+    """Capture through the first scan past the deadline, regardless of reports."""
+    for trial in range(1, SECOND_LIFTS + 1):
+        start = second_start(read, cue, trial, SECOND_LIFTS, True)
+        while start.scan <= start.rule.last_scan:
+            start.frame(read(")"))
+    return f"Recorded {SECOND_LIFTS} lifts after bottom contact"
 
 
 def follow_pairs(read, cue):
     """Use the untouched center reference even when a screen report is missed."""
     for trial, second in enumerate(SECOND_CONTACT, 1):
-        reference = clear_start(read)
-        cue(f"{trial}/{len(SECOND_CONTACT)} Hold center")
-        first = select_band(reference, read)
-        start = follow_start(reference, first, read)
-        for _ in range(BEFORE_SECOND):
-            start.frame(read(")"))
-        cue("Tap bottom" if second else "Keep holding")
-        for _ in range(SECOND_WINDOW):
-            start.frame(read(")"))
-        cue("Lift")
+        start = second_start(read, cue, trial, len(SECOND_CONTACT), second)
         wait_for(start, read, False, 24)
         cue("Tap center")
         for _ in range(288):
@@ -668,6 +683,8 @@ def experiment(mode, read, cue, *, model=False, compare=False):
         return follow_idle(read, cue)
     if mode == "follow-lifts":
         return follow_lifts(read, cue)
+    if mode == "follow-second-lifts":
+        return follow_second_lifts(read, cue)
     if mode == "follow-pairs":
         return follow_pairs(read, cue)
     if mode == "follow-retaps":
