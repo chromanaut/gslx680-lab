@@ -2005,3 +2005,33 @@ python3 -m unittest tests.test_retap_reference
    bottom and lift controls, historical starts, early triggers and
    delayed releases. Score screen presence only and check that Home
    decisions stay unchanged.
+
+## 104. Pause screen recovery during Home
+
+Reproduce the [results](../../FINDINGS.md#104-can-screen-recovery-resume-after-home)
+without a reader.
+
+```sh
+python3 -m lab.home_pause
+python3 -m unittest tests.test_home_pause
+```
+
+1. Keep the [previous clear reference](#103-retain-the-previous-clear-scan)
+   in both runs. Compare closing recovery on Home with discarding
+   partial history and waiting for five new quiet scans. Keep the
+   1,024-scan deadline and any committed correction. After any report
+   exclude Home from correction. Apply the usual screen exclusions
+   even when Home is down.
+2. Compare all historical starts and check the recorded Home flags
+   and center rows in the [overlap trials](#100-check-home-and-nearby-contacts).
+3. On each of the 18 full-grid Lite starts, raise Home to 180 for
+   one or three scans ending just before lift. Repeat with the held
+   screen electrode raised too. Check a single scan at 179 and a
+   Home press at retap onset as controls. Also hold Home from one
+   scan before lift until four, five or six scans before the retap.
+   Check Home on every scan, reject split taps and flag unexpected
+   activity outside the retap.
+4. Use rounds 90/6, 94/3 and 96/6. After a one-scan Home pulse with
+   or without the center pulse, set channels 57, 62 and 67 to zero
+   for the scan immediately before the tap. Repeat including 52.
+   Count early reports separately from active scans inside the tap.

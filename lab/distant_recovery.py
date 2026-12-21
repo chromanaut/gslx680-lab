@@ -15,7 +15,8 @@ from lab.short_gap import wide_tap
 class Distant(Pause):
     """Keep all above-threshold channels and their physical neighbors ineligible."""
 
-    def __init__(self, channels, baseline):
+    def __init__(self, channels, baseline, *, pause_home=False):
+        self.pause_home = pause_home
         self.channels = channels
         self.blocked = set()
         self.overflow = False
@@ -24,8 +25,8 @@ class Distant(Pause):
 
     def step(self, scan, delta):
         if not self.state and scan <= self.last_scan and max(delta) >= THRESHOLD:
-            # Home has no screen neighborhood. A Home report still ends the search.
-            if self.bezel is not None and delta[self.bezel] >= THRESHOLD:
+            # Home always stays ineligible after a report, even if recovery resumes.
+            if not self.pause_home and self.bezel is not None and delta[self.bezel] >= THRESHOLD:
                 self.state = CLOSED
                 return max(delta)
             self.blocked.add(140)
@@ -34,7 +35,7 @@ class Distant(Pause):
 
     def block_screen(self, delta):
         for c, value in zip(self.channels, delta, strict=True):
-            if value >= THRESHOLD:
+            if c != 140 and value >= THRESHOLD:
                 self.blocked.add(c)
                 self.blocked.update(NEIGHBORS[c])
 
