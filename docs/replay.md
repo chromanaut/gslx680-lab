@@ -65,6 +65,8 @@ Run `python3 -m lab.retap_continuation` to [test continued contact](experiments/
 after a real tap or a simulated rebound.
 Run `python3 -m lab.retap_onset` to [compare neighbor rises](experiments/startup.md#79-compare-neighbor-rises-at-onset)
 at the start of a tap or a simulated disturbance.
+Run `python3 -m lab.retap_delay` to [delay ambiguous presses](experiments/startup.md#80-wait-one-scan-on-ambiguous-presses)
+and compare missed taps, delays and false reports.
 
 ## Terminal reports
 
