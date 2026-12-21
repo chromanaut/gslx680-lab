@@ -91,6 +91,9 @@ With LLVM and `qemu-system-sparc`, run `python3 -m tools.distant_sim` to
 [check the experimental controller programs](experiments/startup.md#91-test-distant-recovery-on-the-controller).
 Run `python3 -m lab.nearby` to
 [test how a nearby contact affects the next tap](experiments/startup.md#92-move-one-reading-before-lift).
+Replay the [Lite timing checks](experiments/startup.md#93-check-distant-recovery-on-the-lite)
+with `python3 -m lab.held examples/distant-replay-a4lite.log.gz` for fixed
+inputs or `python3 -m lab.held examples/distant-idle-a4lite.log.gz` for idle.
 
 ## Terminal reports
 
