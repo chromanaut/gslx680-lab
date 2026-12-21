@@ -1974,3 +1974,34 @@ python3 -m unittest tests.test_retap_neighbor_rise
    scans before the tap. Compare the rise at the original onset with
    the rise on the injected scan. Count reports during the original
    tap window even if the rebound was rejected.
+
+## 103. Retain the previous clear scan
+
+Reproduce the [results](../../FINDINGS.md#103-can-the-previous-clear-scan-save-the-next-tap)
+without a reader.
+
+```sh
+python3 -m lab.retap_reference
+python3 -m unittest tests.test_retap_reference
+```
+
+1. Compare [experiment 102](#102-require-a-rise-on-an-uncorrected-neighbor)
+   at 24 counts with a one-scan exception. After a nearby onset passes
+   the three-neighbor rise test but fails the independent rise check,
+   report clear and retain the prior reference for one more decision.
+   Allow this only from clear and only once. An accepted contact keeps
+   its reference through the press. A release replaces it immediately.
+2. Use the same three center placements. Return all four corrected
+   electrodes to zero for one, two or three scans ending immediately
+   before the tap. Also try one disturbance with a clear scan between
+   it and the tap. Count early and in-window activity separately.
+   Repeat with just the first tap sample followed by the unmodified
+   pre-tap reading to simulate immediate release.
+3. Sweep every possible one- to three-scan disturbance wholly within
+   a quiet interval after corrections settle. Start each window with
+   a copy of the unmodified state. Carry decisions forward within that
+   window only. Check the pre-tap windows against full replays.
+4. Repeat the full-grid and marked retaps, both nearby pulse durations,
+   bottom and lift controls, historical starts, early triggers and
+   delayed releases. Score screen presence only and check that Home
+   decisions stay unchanged.

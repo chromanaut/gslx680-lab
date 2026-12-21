@@ -3808,3 +3808,60 @@ They rejected the 33 earlier release extensions and retained the
 known early triggers at scan 526, the four-cell false press at 407
 and the two four-cell release failures. This replay cannot estimate
 how often the panel produces a rebound.
+
+## 103. Can the previous clear scan save the next tap?
+
+**Keeping the reference for one extra scan recovered both taps lost
+after a single rejected rebound. Two disturbed scans could still
+hide a tap or start it early.** Keep the firmware unchanged.
+
+The [offline comparison](docs/experiments/startup.md#103-retain-the-previous-clear-scan)
+kept the [24-count neighbor check](#102-can-a-rise-on-an-uncorrected-neighbor-reject-rebounds).
+If the nearby peak and three neighbors rose together while the screen
+was clear, but no uncorrected neighbor rose enough, we kept the last
+clear reading for one more decision. A second rejection replaced it.
+We never delayed release to wait for another scan.
+
+### Recorded retaps
+
+Both rules kept all 12 Lite taps. Retaining the reference increased
+active scans from 67 to 68 of 70. Only [round 3 of experiment 96](examples/distant-movement-a4lite.log.gz)
+changed. The independent neighbor rose 23 counts on scan 620. On
+scan 621 it rose 13 relative to scan 620, but 35 relative to scan
+619. The first report moved from scan 622 to 621. Release stayed
+at 625.
+
+Both nearby pulse durations kept 108/108 tap placements, with active
+scans increasing from 603 to 612 of 630. The marked A4 pulse replay
+stayed at 12/14 taps and 44/52 scans. All 97 historical starts agreed.
+
+### Simulated returns to zero
+
+Return the four corrected electrodes to zero immediately before the
+reference tap. Each cell below counts active scans inside that tap,
+from the previous rule to the new rule.
+
+| Disturbed scans | Experiment 90, round 6 | Experiment 94, round 3 | Experiment 96, round 6 |
+|---|---:|---:|---:|
+| One, then one clear scan | 3 → 3 | 5 → 5 | 5 → 5 |
+| One | 0 → 3 | 5 → 5 | 0 → 5 |
+| Two | 0 → 0 | 0 → 5 | 0 → 0 |
+| Three | 0 → 0 | 0 → 0 | 0 → 0 |
+
+The same taps survived when shortened to a single scan. The five
+scans recovered after **two** disturbances came with an early report.
+Across all quiet intervals in the three recordings, the only early
+reports were on [scan 590](examples/distant-lifts-a4lite.log.gz),
+one scan before the reference tap.
+
+| Simulated duration | Placements | Previous rule accepted | Retained reference accepted |
+|---|---:|---:|---:|
+| One scan | 1,947 | 1 | 1 |
+| Two scans | 1,941 | 0 | 1 |
+| Three scans | 1,935 | 0 | 0 |
+
+The single disturbance at 590 still passed with a 28-count rise.
+With both 589 and 590 disturbed, keeping scan 588 as the reference
+let the second reading pass. The earlier release controls were
+unchanged, including the two known four-cell failures. These
+simulations cannot estimate how often a reader produces a rebound.
