@@ -11,28 +11,30 @@ import struct
 from lab.coordinates import THRESHOLD
 from lab.drift import HOME_FLAG
 from lab.home import BOTTOM_ROW, HomeButton, weak_edge
+from lab.neighborhood import support
 from lab.recovery import CLOSED, Recovery
 from lab.reports import unpack_point
 
 
-# Printable tags 8 and S already select other probes on the wire.
-SHORT_COMMANDS = {"8": "\x06", "S": "\x08"}
+# Printable tags already select other probes on the wire.
+SHORT_COMMANDS = {"n": "\x04", "8": "\x06", "S": "\x08"}
 MODES = {
     "idle": "(", "touch": "(",
     "recover-idle": "{", "recover-touch": "{", "recover-window": "{",
     "combined-idle": "P", "combined-touch": "P", "combined-edge": "P", "combined-center": "P",
     "short-idle": "8", "short-retaps": "8",
     "second-idle": "S", "second-retaps": "S",
+    "neighborhood-idle": "n", "neighborhood-touch": "n",
     "five-idle": ".", "five-window": ".",
     "join-idle": "#", "join-window": "#",
     "six-idle": "|", "six-touch": "|", "six-window": "|",
 }
 LABELS = {
-    "(": "", "{": "recovery ", "|": "six-scan recovery ",
+    "n": "neighborhood ", "(": "", "{": "recovery ", "|": "six-scan recovery ",
     "P": "combined recovery ", "8": "short baseline ", "S": "second-lowest ",
     "#": "join recovery ", ".": "five-scan recovery ",
 }
-STABLE_SCANS = {"|": 6, "#": 6, ".": 5, "P": 5, "8": 5, "S": 5}
+STABLE_SCANS = {"|": 6, "#": 6, ".": 5, "P": 5, "8": 5, "S": 5, "n": 5}
 
 
 @dataclass(frozen=True)
@@ -73,10 +75,14 @@ def lift_groups(trace, *, separate=False):
 class Start:
     def __init__(self, reply, reference=None, *, tag="(", model=False):
         self.tag = tag
-        self.separate = tag == "P" or tag in SHORT_COMMANDS
-        samples = 8 if tag in SHORT_COMMANDS else 32
+        short = tag in SHORT_COMMANDS
+        self.separate = tag == "P" or short
+        samples = 8 if short else 32
         self.scan = self.heartbeat = 2 * samples
-        self.channels = tuple(range(60, 80)) + ((140,) if self.separate else ())
+        self.width = 40 if tag == "n" else 20
+        self.channels = tuple(range(70 - self.width // 2, 70 + self.width // 2))
+        if self.separate:
+            self.channels += (140,)
         count = len(self.channels)
         self.recover = tag != "("
         self.model = model
@@ -84,7 +90,7 @@ class Start:
         self.groups = None
         if tag in STABLE_SCANS:
             self.rule = Recovery(count, stable=STABLE_SCANS[tag], window=1024, join=tag in ("#", ".") or self.separate,
-                                 bezel=20 if self.separate else None, baseline=self.scan)
+                                 bezel=self.width if self.separate else None, baseline=self.scan)
         elif self.recover or model:
             self.rule = Recovery(20)
         if not reply.startswith(tag) or not re.fullmatch(rf" [0-3]( [0-9a-f]{{8}}){{{2 * count}}}", reply[1:]):
@@ -95,7 +101,7 @@ class Start:
         if max(sums) > samples * 65535:
             raise ValueError("invalid baseline sum")
         # The second-lowest program stores the selected reading times eight.
-        if tag == "S" and any(value % samples for value in sums):
+        if tag in ("S", "n") and any(value % samples for value in sums):
             raise ValueError("invalid scaled second-lowest reading")
         means = [(value + samples // 2) // samples for value in sums]
         self.means = (means[:count], means[count:])
@@ -105,7 +111,7 @@ class Start:
 
     def frame(self, reply):
         reply, marker, trace = reply.partition(" + ")
-        size = 11 + self.recover + self.separate  # point and rows, optional status and bezel
+        size = 1 + self.width // 2 + self.recover + self.separate
         if not re.fullmatch(rf"\) \d+ \d+( [0-9a-f]{{8}}){{{size}}}", reply):
             raise ValueError("invalid held frame")
         _, scan, live, point, *words = reply.split()
@@ -118,7 +124,7 @@ class Start:
         status = int(words.pop(0), 16) if self.recover else None
         data = struct.pack(f"<{len(words)}I", *(int(w, 16) for w in words))
         delta = struct.unpack(f"<{len(words) * 2}h", data)
-        peak = max(d + offset for d, offset in zip(delta[:20], self.offsets[bank]))
+        peak = max(d + offset for d, offset in zip(delta[:self.width], self.offsets[bank]))
         bezel = 0
         home = False
         screen = None
@@ -134,7 +140,7 @@ class Start:
             screen = status & 0xffff
             if home != (corrected >= THRESHOLD) or bool(point) != (screen >= THRESHOLD):
                 raise ValueError("independent report disagrees with corrected peaks")
-            if screen < max(d + s for d, s in zip(delta[:20], self.rule.shift)):
+            if screen < max(d + s for d, s in zip(delta[:self.width], self.rule.shift)):
                 raise ValueError("screen peak below recorded channels")
             # Recovery closes on either region. The slot stores the screen peak only.
             status = (status & 0xffff0000) | max(screen, corrected)
@@ -355,7 +361,7 @@ def describe_retap(before, tap, cue):
         if outside:
             x = outside[0]
             cue(f"Outside reference at scan {x.scan}, point {x.point}, "
-                f"two rows {x.peak}, screen {x.screen_peak}")
+                f"{'four' if len(x.samples) == 41 else 'two'} rows {x.peak}, screen {x.screen_peak}")
 
 
 def window_trial(start, read, cue, long_hold):
@@ -384,7 +390,7 @@ def window_trial(start, read, cue, long_hold):
     before.extend(waiting)
     tap = [first] + wait_for(start, read, False, 24)
     contact = tap[:-24]  # Exclude the final clear scans when measuring the retap.
-    if (min(max(bank[:20]) for bank in start.offsets) < THRESHOLD
+    if (min(max(bank[:start.width]) for bank in start.offsets) < THRESHOLD
             or not all(x.down for x in before if x.scan < lift)
             or not all(x.down for x in contact)):
         cue("Unresolved gesture, expected one hold and one tap")
@@ -439,6 +445,31 @@ def compare_join(trial, start):
             projected.append(peak)
     peaks = max(measured), max(projected)
     return peaks[::-1] if start.rule.join else peaks
+
+
+def neighborhood_trials(start, read, cue):
+    reference = start.means
+    retaps = holds = 0
+    for trial, place in enumerate(("same spot", "slightly left", "slightly right") * 2, 1):
+        cue(f"{trial}/6 Hold center")
+        wait_for(start, read, True, 16)
+        start = Start(read("n"), reference, tag="n")
+        result = window_trial(start, read, cue, False)
+        if result and score_tap(*result)[0]:
+            retaps += 1
+        cue(f"Gentle hold, {place}")
+        frames = [start.frame(read(")")) for _ in range(216)]
+        cue("Lift")
+        frames.extend(wait_for(start, read, False, 24))
+        active = [f for f in frames if f.down]
+        points = [f for f in frames if isinstance(f.point, tuple)]
+        uninterrupted = bool(active and active[-1].scan - active[0].scan + 1 == len(active))
+        clean = uninterrupted and points == active and not any(f.home for f in frames)
+        holds += clean
+        cue(f"Hold {trial}: {len(active)} reference scans, {len(points)} screen points, "
+            f"peak {max(f.peak for f in frames)}, {'complete' if clean else 'check timing'}")
+        cue(support(start, frames))
+    return f"neighborhood touch  {retaps}/6 clean retaps, {holds}/6 complete holds"
 
 
 def window_trials(start, read, cue, compare):
@@ -502,6 +533,8 @@ def experiment(mode, read, cue, *, model=False, compare=False):
         if start.decision != start.rule.last_scan + 1 or start.rule.state != CLOSED:
             raise ValueError("unexpected recovery during idle search")
         cue(f"Idle reference stayed clear through scan {start.decision}")
+    if op == "n" and mode == "touch":
+        return neighborhood_trials(start, read, cue)
     if mode == "edge":
         return placement_trial(start, read, cue, compare)
     if op == "P" and mode in ("touch", "center"):
