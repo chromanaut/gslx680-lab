@@ -1113,3 +1113,46 @@ scans with the same pair values, and two scans with both members raised
 by 32 on the second. Count each placement once if any of those three
 scans reports a press. Separately hold each disturbance across all
 111 scans and count active scans.
+
+## 81. Isolate the four-scan gap
+
+Run the [comparison](../../FINDINGS.md#81-why-did-the-four-scan-retap-disappear)
+without a reader.
+
+```sh
+python3 -m lab.four_scan
+python3 -m unittest tests.test_four_scan
+```
+
+Compare ordinary five-scan recovery with a permanent switch to four
+stable scans. Independently freeze the first four-scan proposal before
+the follow-up scan. Try it only on the next scan, alongside ordinary
+five-scan recovery. It can add a screen point during a quiet scan.
+It never changes persistent shifts, Home or ordinary reports.
+
+Use the last sample of the proposal as the anchor. Require a corrected
+peak of at least 180, a corrected adjacent partner of at least 64 and
+the [Sustained onset rises](#71-time-the-returning-signal) relative to
+that anchor. Recheck the same ordered pair on each scan until it fails.
+Measure distance from the current median of unshifted screen electrodes.
+
+- **Both** requires both pair members more than 64 from background.
+- **One** requires at least one member that far away and an unshifted
+  neighbor of the peak more than 64 above background.
+- **Two** adds a second unshifted neighbor more than 32 above background.
+- **Strong** raises that second limit to more than 64.
+
+Each qualifying unshifted neighbor must also have risen at least 64
+after subtracting the median change. In centered trial 8, repeat with
+4 and 5 added to electrode 52 on scan 129 only.
+
+For the timing controls remove whole bank pairs from the clear gaps in
+experiment 68 trials 3, 4 and 6 and centered trial 2 until four scans
+remain. Keep the tap and 24 following scans. Replay the post-lift cases
+from experiment 76 and the overshoots and sustained disturbances from
+experiments 79–80 separately.
+
+Finally replace the tap in centered trial 8 with copies of scan 128.
+For one or four scans set 52 and 57 to −128 and add 64, 142, 143 or
+160 to both 62 and 67. Repeat with 52 at −256 and both neighbors
+raised by 208. End with a clear sample.

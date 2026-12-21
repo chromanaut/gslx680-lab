@@ -67,6 +67,8 @@ Run `python3 -m lab.retap_onset` to [compare neighbor rises](experiments/startup
 at the start of a tap or a simulated disturbance.
 Run `python3 -m lab.retap_delay` to [delay ambiguous presses](experiments/startup.md#80-wait-one-scan-on-ambiguous-presses)
 and compare missed taps, delays and false reports.
+Run `python3 -m lab.four_scan` to [isolate the four-scan gap](experiments/startup.md#81-isolate-the-four-scan-gap)
+and test the same timing with simulated disturbances.
 
 ## Terminal reports
 
