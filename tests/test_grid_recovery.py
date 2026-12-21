@@ -87,6 +87,12 @@ class GridRecorderTests(unittest.TestCase):
         row = analyze(start, frames, False, placement)
         self.assertEqual((row.outside, row.extra_reference), ((0, 3), 3))
         index = tap.start
-        frames[index] = Sample(629, (500,) + frames[index].samples[1:])
+        # A weaker remote peak must still count even when the center wins.
+        rest = frames[index].samples[1:]
+        for level, outside in ((179, 0), (180, 1)):
+            frames[index] = Sample(629, (level,) + rest)
+            self.assertEqual(score(candidate, frames, 62, 384 - 17, tap.start, tap.stop),
+                             (3, outside, 0))
+        frames[index] = Sample(629, (500,) + rest)
         remote = replace(candidate, peaks=candidate.peaks[:index] + (500,) + candidate.peaks[index + 1:])
         self.assertEqual(score(remote, frames, 62, 384 - 17, tap.start, tap.stop), (2, 1, 0))
