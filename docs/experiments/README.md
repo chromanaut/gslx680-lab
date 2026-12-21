@@ -133,3 +133,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [65. Retry after a retap](startup.md#65-retry-after-a-retap) | [Can a second check reject a rebound?](../../FINDINGS.md#65-can-a-second-check-reject-a-rebound) |
 | [66. Test neighbor support](startup.md#66-test-neighbor-support) | [Can two neighbors distinguish a light touch from a rebound?](../../FINDINGS.md#66-can-two-neighbors-distinguish-a-light-touch-from-a-rebound) |
 | [67. Record the neighborhood after a retap](startup.md#67-record-the-neighborhood-after-a-retap) | [What do the eight neighbors see after a retap?](../../FINDINGS.md#67-what-do-the-eight-neighbors-see-after-a-retap) |
+| [68. Follow the starting touch](startup.md#68-follow-the-starting-touch) | [Can the recorder follow a held touch?](../../FINDINGS.md#68-can-the-recorder-follow-a-held-touch) |

@@ -7,8 +7,9 @@ from itertools import groupby
 from pathlib import Path
 import re
 import struct
+from statistics import median
 
-from lab.coordinates import THRESHOLD
+from lab.coordinates import PITCH, THRESHOLD
 from lab.drift import HOME_FLAG
 from lab.home import BOTTOM_ROW, HomeButton, weak_edge
 from lab.neighborhood import support
@@ -24,6 +25,7 @@ MODES = {
     "combined-idle": "P", "combined-touch": "P", "combined-edge": "P", "combined-center": "P",
     "short-idle": "8", "short-retaps": "8",
     "second-idle": "S", "second-retaps": "S",
+    "follow-idle": "n", "follow-touch": "n",
     "neighborhood-idle": "n", "neighborhood-touch": "n",
     "five-idle": ".", "five-window": ".",
     "join-idle": "#", "join-window": "#",
@@ -73,14 +75,18 @@ def lift_groups(trace, *, separate=False):
 
 
 class Start:
-    def __init__(self, reply, reference=None, *, tag="(", model=False):
+    def __init__(self, reply, reference=None, *, tag="(", model=False, first=None):
         self.tag = tag
         short = tag in SHORT_COMMANDS
         self.separate = tag == "P" or short
         samples = 8 if short else 32
         self.scan = self.heartbeat = 2 * samples
         self.width = 40 if tag == "n" else 20
-        self.channels = tuple(range(70 - self.width // 2, 70 + self.width // 2))
+        if first is None:
+            first = 70 - self.width // 2
+        elif tag != "n" or first not in range(0, 101, 10):
+            raise ValueError("invalid four-row band")
+        self.channels = tuple(range(first, first + self.width))
         if self.separate:
             self.channels += (140,)
         count = len(self.channels)
@@ -447,13 +453,82 @@ def compare_join(trial, start):
     return peaks[::-1] if start.rule.join else peaks
 
 
-def neighborhood_trials(start, read, cue):
+def select_band(start, read):
+    # Screen coordinates cover every row, even outside the four recorded rows.
+    ys = []
+    for _ in range(3200):
+        frame = start.frame(read(")"))
+        if frame.home:
+            raise ValueError("unexpected Home during placement")
+        if not isinstance(frame.point, tuple):
+            ys.clear()
+            continue
+        ys.append(frame.point[1])
+        if len(ys) == 16:
+            # Sensor rows run bottom to top. Round the start of a four-row
+            # band centered on the median y to the nearest row.
+            y = median(ys)
+            return 10 * max(0, min(10, 12 - int((y + PITCH / 2) // PITCH)))
+    raise ValueError("timed out waiting for a steady screen hold")
+
+
+def selected_start(line, phase, first, reference=None):
+    prefix = f"{phase} {first} "
+    if first not in range(0, 101, 10) or not line.startswith(prefix):
+        raise ValueError("unexpected row selection")
+    return Start(line[len(prefix):], reference, tag="n", first=first)
+
+
+def follow_start(clear, first, read):
+    reference = selected_start(read("\x0b" + chr(ord("A") + first // 10)), "r", first)
+    # All overlapping channels, including Home, must still match the
+    # untouched startup. The two banks remain distinct across resets.
+    if reference.index != clear.index:
+        raise ValueError("reference bank index changed")
+    for old, new in zip(clear.means, reference.means, strict=True):
+        original = dict(zip(clear.channels, old, strict=True))
+        if any(original[c] != value for c, value in zip(reference.channels, new, strict=True)
+               if c in original):
+            raise ValueError("reference calibration changed")
+    return selected_start(read("\x0c"), "f", first, reference.means)
+
+
+def clear_start(read):
+    start = Start(read("n"), tag="n")
+    for _ in range(32):
+        if start.frame(read(")")).point is not None or start.rule.state:
+            raise ValueError("reference startup was not clear")
+    return start
+
+
+def follow_idle(read, cue):
+    passed = 0
+    for first in range(0, 101, 10):
+        start = follow_start(clear_start(read), first, read)
+        frames = [start.frame(read(")")) for _ in range(96)]
+        peak = max(max(f.peak, f.bezel) for f in frames)
+        clean = peak < THRESHOLD and not start.rule.state and not any(f.point for f in frames)
+        passed += clean
+        cue(f"Channels {first}–{first + 39}, peak {peak}, {'clear' if clean else 'check recording'}")
+    return f"follow idle  {passed}/11 clear bands"
+
+
+def neighborhood_trials(start, read, cue, *, follow=False):
     reference = start.means
     retaps = holds = 0
     for trial, place in enumerate(("same spot", "slightly left", "slightly right") * 2, 1):
-        cue(f"{trial}/6 Hold center")
-        wait_for(start, read, True, 16)
-        start = Start(read("n"), reference, tag="n")
+        if follow:
+            if trial > 1:
+                start = clear_start(read)
+            location = ("middle", "upper", "lower")[(trial - 1) % 3]
+            cue(f"{trial}/6 Hold {location}")
+            first = select_band(start, read)
+            start = follow_start(start, first, read)
+            cue(f"Recording channels {first}–{first + 39}")
+        else:
+            cue(f"{trial}/6 Hold center")
+            wait_for(start, read, True, 16)
+            start = Start(read("n"), reference, tag="n")
         result = window_trial(start, read, cue, False)
         if result and score_tap(*result)[0]:
             retaps += 1
@@ -469,7 +544,8 @@ def neighborhood_trials(start, read, cue):
         cue(f"Hold {trial}: {len(active)} reference scans, {len(points)} screen points, "
             f"peak {max(f.peak for f in frames)}, {'complete' if clean else 'check timing'}")
         cue(support(start, frames))
-    return f"neighborhood touch  {retaps}/6 clean retaps, {holds}/6 complete holds"
+    label = "follow" if follow else "neighborhood"
+    return f"{label} touch  {retaps}/6 clean retaps, {holds}/6 complete holds"
 
 
 def window_trials(start, read, cue, compare):
@@ -522,6 +598,10 @@ def experiment(mode, read, cue, *, model=False, compare=False):
     op = MODES[mode]
     if op != "(" and model:
         raise ValueError("use the model with an original held-start recording")
+    if mode == "follow-idle":
+        return follow_idle(read, cue)
+    if mode == "follow-touch":
+        return neighborhood_trials(clear_start(read), read, cue, follow=True)
     start = Start(read(op), tag=op, model=model)
     reference = start.means
     mode = mode.rpartition("-")[2]

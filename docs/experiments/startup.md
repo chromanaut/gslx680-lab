@@ -709,3 +709,38 @@ with its correction. Compare two checks on those scans.
   electrodes outside the correction group.
 
 See the [findings](../../FINDINGS.md#67-what-do-the-eight-neighbors-see-after-a-retap).
+
+## 68. Follow the starting touch
+
+Use the [RAM probe](../reader.md) on the marked A4. Keep the panel and
+bezel clear until the first hold cue.
+
+```sh
+./build.sh
+python run.py a4 captures/follow-idle-a4.log --held-start follow-idle
+python run.py a4 captures/follow-touch-a4.log --held-start follow-touch
+```
+
+Require all 11 four-row positions to pass the idle check. Each has 32
+clear reference scans, a second startup and 96 scans at the selected
+position. The log must replay without a stale or missing scan.
+
+1. On **Hold**, touch halfway between the left and right edges at
+   the requested height. Use the center for **middle** and halfway toward the top
+   or bottom of the visible screen for **upper** or **lower**.
+2. Keep holding through the reset. On **Again**, lift and immediately
+   tap the same spot once, then lift again.
+3. On **Gentle hold**, touch lightly at that height in the same spot
+   or about half a fingertip left or right as requested. Wait for
+   **Lift**, then leave the screen clear until the next hold cue.
+
+Repeat the three heights twice. Each round starts with fresh untouched
+calibration. The [recorder](../../lab/held.py) selects four rows from the
+median height of 16 consecutive screen reports. It reads the saved
+untouched values for those rows and Home before the held reset. The
+rows stay fixed until the round ends.
+
+Check that the strongest startup electrode has all eight neighbors
+in view. Use the [same scores as experiment 67](#67-record-the-neighborhood-after-a-retap)
+and inspect any unsupported scans at the start and end of each hold.
+See the [results](../../FINDINGS.md#68-can-the-recorder-follow-a-held-touch).
