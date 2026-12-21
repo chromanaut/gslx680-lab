@@ -89,6 +89,8 @@ Run `python3 -m lab.grid_recovery examples/grid-lifts-a4lite.log.gz` to
 [compare full-grid recovery with four recorded rows](experiments/startup.md#90-record-the-full-grid-through-lift).
 With LLVM and `qemu-system-sparc`, run `python3 -m tools.distant_sim` to
 [check the experimental controller programs](experiments/startup.md#91-test-distant-recovery-on-the-controller).
+Run `python3 -m lab.nearby` to
+[test how a nearby contact affects the next tap](experiments/startup.md#92-move-one-reading-before-lift).
 
 ## Terminal reports
 

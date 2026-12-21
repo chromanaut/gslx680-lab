@@ -1603,3 +1603,35 @@ python3 -m lab.grid_recovery --distant captures/distant-lifts-a4lite.log
 
 The hardware logs check the strongest screen point before tracking.
 Use the simulator for the complete two-finger reports and GPIO decisions.
+
+## 92. Move one reading before lift
+
+Reproduce the [results](../../FINDINGS.md#92-can-a-nearby-contact-prevent-recovery)
+offline with the first two commands. The last command also runs the
+experimental SPARC program and needs LLVM and `qemu-system-sparc`.
+
+```sh
+python3 -m lab.nearby
+python3 -m unittest tests.test_nearby
+python3 -m tools.distant_sim --sweep
+```
+
+1. Use the original untouched reference to locate the center lift
+   and retap in Lite rounds 2, 3 and 6 from [experiment 90](#90-record-the-full-grid-through-lift).
+   Freeze these intervals before changing any readings.
+2. On the last held scan (381, 390 or 383 respectively), replace
+   one signed difference with 179 or 180. Try all 140 screen cells
+   and Home independently. Leave every other sample unchanged.
+3. Compare the decision scan, final shifts and number of peaks on
+   each retap scan with the unmodified distant replay. Count peaks
+   within one cell of the original center, including diagonals.
+   Track other screen reports and all Home reports from lift through
+   scan 1041. The injected contact occurs before that interval.
+4. For each case, verify the full report, peak, recovery state and
+   GPIO decision on every scan and all final shifts with the
+   [simulator](#91-test-distant-recovery-on-the-controller).
+
+For a follow-up on hardware, record a small movement of the held
+finger just before lift. Check which electrodes reach 180 and whether
+a subsequent tap on the original spot still registers. Keep the
+standard bottom-tap test separate so the results remain comparable.
