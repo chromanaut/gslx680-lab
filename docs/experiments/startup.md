@@ -1317,3 +1317,38 @@ Only the recorded rows and available Home readings enter the model,
 apart from the explicit edge pulses. They cannot reproduce electrical
 interactions across the whole panel. The output counts active scans
 before tracking or interrupt delivery.
+
+## 86. Exclude the area around a contact
+
+Reproduce the [results](../../FINDINGS.md#86-does-distance-protect-recovery-from-a-second-touch)
+offline.
+
+```sh
+python3 -m lab.distant_recovery
+python3 -m unittest tests.test_distant_recovery
+```
+
+Start with [experiment 85](#85-pause-recovery-during-contact). During
+the search, remember every screen electrode at or above 180 and its
+physical neighbors, including diagonals. Exclude their union and Home
+from the initial correction and the one permitted follow-up. A Home
+report still ends the search. Preserve the five fresh scans, original
+deadline and overflow check before exclusions.
+
+1. Compare the current rule, unrestricted pause and this narrower rule
+   on the 14 retaps and 16 lifts. Use one extra electrode for bottom
+   reports. No measured band includes either of the bottom two rows,
+   so no bottom-row position can block a measured channel.
+2. Check the 97 original starts and replay the 30 retap and lift trials
+   against untouched calibration. Repeat the centered trial 6 injections.
+3. After a simulated press on 66, insert five scans at −244 on nearby
+   52 and 62, Home alone, or distant 2 and 7. Return to zero and check
+   each region. The screen pairs are physically adjacent in both cases.
+4. For the four lifts with bottom reports, select the largest correction.
+   On the second scan after the decision, replace that electrode's raw
+   difference with 179 or 180 minus the correction. Replay the same
+   inputs with and without the bottom reports. Leave every other
+   measured sample unchanged.
+
+The extra electrode represents reported activity. Its raw waveform
+and any interactions with the center were outside the recorded band.

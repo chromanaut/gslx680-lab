@@ -151,3 +151,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [83. Hold and lift without retapping](startup.md#83-hold-and-lift-without-retapping) | [Can a lift alone look like a retap?](../../FINDINGS.md#83-can-a-lift-alone-look-like-a-retap) |
 | [84. Replay an early edge report](startup.md#84-replay-an-early-edge-report) | [Can an early edge report hide a later tap?](../../FINDINGS.md#84-can-an-early-edge-report-hide-a-later-tap) |
 | [85. Pause recovery during contact](startup.md#85-pause-recovery-during-contact) | [Can recovery resume after another contact?](../../FINDINGS.md#85-can-recovery-resume-after-another-contact) |
+| [86. Exclude the area around a contact](startup.md#86-exclude-the-area-around-a-contact) | [Does distance protect recovery from a second touch?](../../FINDINGS.md#86-does-distance-protect-recovery-from-a-second-touch) |

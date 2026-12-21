@@ -3040,3 +3040,51 @@ A separate simulation also produced a false press after an ordinary
 contact. Five samples at −244 on two screen electrodes or on Home alone
 gave a correction of 180. Returning to zero then triggered that region.
 The frequency of such drops on real hardware is unknown.
+
+## 86. Does distance protect recovery from a second touch?
+
+**It protects nearby electrodes and Home, but leaves a distant false
+press possible.** Keep the firmware unchanged. The [offline rule](docs/experiments/startup.md#86-exclude-the-area-around-a-contact)
+resumes the lift search after screen contact, excluding each active
+electrode, its physical neighbors and Home from correction.
+
+| Replay | Current | Pause anywhere | Exclude nearby |
+|---|---:|---:|---:|
+| Retaps detected after an early bottom pulse | 5/14 | 12/14 | 12/14 |
+| Active scans within those taps | 12/52 | 44/52 | 44/52 |
+| Centered trial 6, peak after setting electrode 62 to zero | 25 | 595 | 25 |
+| Temporary drop near earlier press, then release | Clear | Screen | Clear |
+| Temporary drop on Home, then release | Clear | Home | Clear |
+| Temporary drop far from earlier press, then release | Clear | Screen | Screen |
+
+The two pause rules matched on every retap at all eight pulse times.
+Across the 97 original starts, excluding nearby electrodes matched the
+current screen and Home reports. It gave up the extra active scan at
+818 in [experiment 85](#85-can-recovery-resume-after-another-contact).
+In centered trial 6, electrode 66 had reported the tap. Blocking its
+neighbors 52 and 62 prevented the later correction and false press.
+
+### What the extra contact changes
+
+All 16 [lift controls](#83-can-a-lift-alone-look-like-a-retap) preserved
+their reports. The four with bottom activity regained the exact center
+corrections that the current rule would have made in replay **without**
+those edge reports. Across 797 scans after the follow-up opportunity,
+the highest measured-row peak with those corrections was 52 against 180.
+
+We then raised a single reading on the first scan after that opportunity
+until the corrected peak reached 180. These rises were simulated.
+
+| Trial | Scan | Electrode | Original reading | Correction | Rise needed |
+|---|---:|---:|---:|---:|---:|
+| 5 | 188 | 57 | −479 | 411 | 248 |
+| 6 | 186 | 52 | −528 | 446 | 262 |
+| 7 | 184 | 67 | −489 | 411 | 258 |
+| 8 | 185 | 67 | −521 | 461 | 240 |
+
+With the bottom reports, both pause rules registered all four injected
+presses and the current rule registered none. Omitting just the bottom
+reports made the current rule register the same four. Resuming recovery
+extends an existing risk to starts where a prior contact would have
+closed the search. The recordings do not establish how often a signal
+of this size occurs without a finger.
