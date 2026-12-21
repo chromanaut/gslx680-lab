@@ -90,7 +90,7 @@ def measure(channels, frames, tap):
     return tuple(sum(run[begin:end]) for run in runs)
 
 
-def full_grid():
+def grid_trials():
     recordings = ((90, "grid-lifts", GRID_RETAPS), (94, "distant-lifts", GRID_RETAPS),
                   (96, "distant-movement", (True,) * len(MOVEMENT_CUES)))
     for exp, name, schedule in recordings:
@@ -101,15 +101,25 @@ def full_grid():
             begin, end = wide_tap(frames) if retap else (len(frames),) * 2
             if down[lift:] != [begin <= i < end for i in range(lift, len(frames))]:
                 raise ValueError("unexpected reference activity")
-            yield exp, n, end - begin, measure(start.channels, frames, (begin, end))
+            yield exp, n, start.channels, frames, (begin, end)
 
 
-def marked():
+def full_grid():
+    for exp, n, channels, frames, tap in grid_trials():
+        yield exp, n, tap[1] - tap[0], measure(channels, frames, tap)
+
+
+def pulse_trials():
     for name in ("follow-touch-a4", "centered-retaps-a4"):
         for start, frames in held(name):
             tap = wide_tap(frames)
             data = with_edge(start, frames[:tap[1] + 24], {frames[0].scan: THRESHOLD})
-            yield measure((0,) + start.channels, data, tap)
+            yield (0,) + start.channels, data, tap
+
+
+def marked():
+    for trial in pulse_trials():
+        yield measure(*trial)
 
 
 def controls():
@@ -124,11 +134,10 @@ def controls():
                 yield (0,) + start.channels, with_edge(start, frames, peaks), tap
 
 
-def rebounds(channels, frames, tap):
-    """Inject one quiet scan at a time, only after both corrections are final."""
+def quiet_scans(channels, frames, tap):
+    """Only inject a disturbance after both corrections are final."""
     guarded = ScreenPause(channels, frames[0].scan - 1)
     live = Distant(channels, frames[0].scan - 1)
-    counts = [[0, 0] for _ in range(3)]
     begin, end = tap
     for i, f in enumerate(frames):
         if live.state not in (0, CLOSED) and f.scan > live.state + 1 and not begin <= i < end:
@@ -138,13 +147,19 @@ def rebounds(channels, frames, tap):
             shift = {c: v for c, v in zip(channels[:-1], live.shift[:-1], strict=True) if v}
             if any(raw[c] + shift.get(c, 0) >= THRESHOLD for c in raw):
                 raise ValueError("expected a clear screen")
-            for size, totals in enumerate(counts, 1):
-                for group in groups(shift, size):
-                    accepted, _ = support(raw | dict.fromkeys(group, 0), shift)
-                    totals[0] += 1
-                    totals[1] += accepted
+            yield i, raw, shift
         for rule in (live, guarded):
             rule.step(f.scan, f.samples)
+
+
+def rebounds(channels, frames, tap):
+    counts = [[0, 0] for _ in range(3)]
+    for _, raw, shift in quiet_scans(channels, frames, tap):
+        for size, totals in enumerate(counts, 1):
+            for group in groups(shift, size):
+                accepted, _ = support(raw | dict.fromkeys(group, 0), shift)
+                totals[0] += 1
+                totals[1] += accepted
     return counts
 
 
