@@ -1786,3 +1786,38 @@ neighbors of the strongest cell for a drop of at least 180 counts
 relative to the held baseline. Repeat on the earlier full-grid holds
 and bottom taps. Score the retap against the untouched reference and
 compare the live result with [pause replay](#85-pause-recovery-during-contact).
+
+## 97. Check raw support for a restored retap
+
+Reproduce the [results](../../FINDINGS.md#97-can-a-raw-neighbor-confirm-the-missed-retap)
+without a reader.
+
+```sh
+python3 -m lab.guarded_retaps
+python3 -m unittest tests.test_guarded_retaps
+```
+
+1. Replay ordinary and distant recovery alongside a third model.
+   On screen activity this model restarts the quiet interval and
+   excludes Home, leaving all screen cells eligible. Keep the
+   original expiry, overflow and Home closure rules. Compute each
+   report before applying any new corrections from that scan.
+2. Keep ordinary detections. For additional reports after a press,
+   require a corrected peak of at least 180 and raw support above
+   64. Check the strongest corrected cell and its physical neighbors.
+   In the stricter variant, only uncorrected neighbors qualify.
+   Use only recorded cells in partial grids. Combine each check with
+   distant recovery by accepting either result on each scan.
+3. Use the untouched references to fix retap windows for the 18 Lite
+   rounds in experiments 90, 94 and 96. Check the six no-retap rounds
+   throughout. Repeat [experiment 88](#88-check-neighbors-after-distant-recovery)
+   with the marked A4 pulse, the four earlier Lite bottom trials and
+   the four marked lift controls. Check Home separately. Score screen
+   presence only. Coordinates, finger IDs and interrupts remain untested.
+4. Repeat the single-scan returns to zero on groups of one, two and
+   three corrected electrodes after the follow-up opportunity. On
+   experiment 96 round 2, independently perturb scan 407 before the
+   retap at scans 618–622. Compare 64 and 65 on electrode 62 alone
+   and on neighbor 66 with 62 at zero. The tests also cover the
+   earlier centered rebound, nearby and distant drops, Home and the
+   partial three-cell rebound.
