@@ -3300,7 +3300,8 @@ checked the published reports, finger IDs, cancellation, recovery state,
 peak and interrupt decision on each scan and all 141 final corrections.
 The live program grows from 2,752 to 3,004 bytes (22 to 24 pages)
 relative to the second-lowest calibration probe. The release program
-is unchanged. Actual scan timing and live behavior still need a reader.
+is unchanged. [Experiment 93](#93-can-the-lite-keep-up-with-distant-recovery)
+checks timing on the Lite with fixed inputs and an untouched panel.
 
 ## 92. Can a nearby contact prevent recovery?
 
@@ -3341,3 +3342,34 @@ These are controlled changes to three recordings. A real finger can
 affect several electrodes across multiple scans, so these counts
 cannot predict how often readers will miss a tap. Keep the exclusion
 rule unchanged pending live checks.
+
+## 93. Can the Lite keep up with distant recovery?
+
+**Yes for all eight fixed cases and both untouched starts.** The
+Lite's controller finished every recorded scan with time left to
+wait for the next sensor update. No scan was lost.
+
+The [fixed inputs](examples/distant-replay-a4lite.log.gz) matched
+the Python model on all 112 scans. In the shortened replay of
+[round 6](#90-does-distant-recovery-work-across-the-full-grid), the
+controller reported both bottom samples, corrected electrodes 52,
+57, 62 and 67 on scan 25 and detected all three center retap samples
+on scans 27–29. It reported release on scan 30.
+
+The [untouched panel](examples/distant-idle-a4lite.log.gz) produced
+no corrections, screen points or Home reports. Across the two
+1,025-scan trials, the largest screen and Home readings above each
+trial's own baseline were 42 and 37. Both stayed below 180.
+
+| Input | Scans | Minimum wait loop iterations |
+|---|---:|---:|
+| Shortened Lite round 6 | 14 | 16,493 |
+| Six other fixed cases | 84 | 16,502 |
+| All 140 screen cells active on the first scan | 14 | 13,924 |
+| Two untouched references | 64 | 17,912 |
+| Two untouched trials through expiry | 2,050 | 17,912 |
+
+The [hardware check](docs/experiments/startup.md#93-check-distant-recovery-on-the-lite)
+measured spare loop iterations on these inputs. The retap came from a
+recording. We still need to repeat the gestures with the live program
+to see whether a real retap survives a second contact.

@@ -1635,3 +1635,32 @@ For a follow-up on hardware, record a small movement of the held
 finger just before lift. Check which electrodes reach 180 and whether
 a subsequent tap on the original spot still registers. Keep the
 standard bottom-tap test separate so the results remain comparable.
+
+## 93. Check distant recovery on the Lite
+
+Replay the [hardware results](../../FINDINGS.md#93-can-the-lite-keep-up-with-distant-recovery)
+without a reader.
+
+```sh
+python3 -m lab.held examples/distant-replay-a4lite.log.gz
+python3 -m lab.held examples/distant-idle-a4lite.log.gz
+python3 -m unittest tests.test_distant_probe
+```
+
+To repeat on a Lite, follow the [RAM test instructions](#91-test-distant-recovery-on-the-controller)
+through step 2. Keep the screen and bezel clear for both commands.
+
+1. The fixed program substitutes 14 grids per case after calibration.
+   Check the input, strongest screen point, Home flag, recovery state
+   and correction trace against Python. In the first case look for
+   bottom points on scans 17–18 and center points on scans 27–29.
+2. The live program reads the panel. Each trial starts with a fresh
+   32-scan reference, then a separate startup covering scans 17–1041.
+   Require no contacts or baseline corrections through expiry.
+3. Require consecutive scans and a positive wait count for every grid.
+   The controller counts loop iterations until the sensor index
+   changes. Compare the minimum within each run. The count depends
+   on the loop and cannot be read directly as a duration.
+
+These recordings cover the strongest point before tracking. Full
+two-finger reports and interrupt decisions were checked in simulation.

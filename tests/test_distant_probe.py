@@ -4,9 +4,11 @@ import unittest
 
 import run
 from lab import distant_probe, held
+from lab.baseline import starts_from_log
 from lab.coordinates import THRESHOLD, centroid
 from lab.distant_recovery import Distant
 from lab.drift import HOME_FLAG
+from lab.paths import EXAMPLES
 from lab.recovery import CLOSED
 
 
@@ -48,6 +50,31 @@ class DistantProbeTests(unittest.TestCase):
                     rule.step(17 + j, row)
                 self.assertEqual(rule.state, state)
                 self.assertEqual({c: v for c, v in enumerate(rule.shift) if v}, shifts)
+
+    def test_lite_fixed_replay(self):
+        path = EXAMPLES / "distant-replay-a4lite.log.gz"
+        trials = list(starts_from_log(path, expected="distant-replay"))
+        self.assertEqual([len(fs) for _, fs in trials], [14] * 8)
+        start, frames = trials[0]
+        self.assertEqual(start.decision, 25)
+        self.assertEqual([f.scan for f in frames if f.point], [17, 18, 27, 28, 29])
+        self.assertFalse(any(f.home for f in frames))
+        self.assertEqual(min(f.polls for _, fs in trials for f in fs), 13924)
+
+    def test_lite_idle_through_expiry(self):
+        path = EXAMPLES / "distant-idle-a4lite.log.gz"
+        segments = list(starts_from_log(path, expected="distant-idle"))
+        self.assertEqual([len(fs) for _, fs in segments], [32, 1025] * 2)
+        for start, frames in segments:
+            self.assertFalse(any(f.point or f.home for f in frames))
+            self.assertFalse(any(start.rule.shift))
+        for start, frames in segments[1::2]:
+            self.assertEqual(start.decision, 1041)
+            self.assertEqual(start.rule.state, CLOSED)
+            self.assertEqual(min(f.polls for f in frames), 17912)
+        idle = [f for _, frames in segments[1::2] for f in frames]
+        self.assertEqual(max(f.screen_peak for f in idle), 42)
+        self.assertEqual(max(f.samples[-1] for f in idle), 37)
 
     def test_reader_timing_and_independent_decision(self):
         first = reading(17, distant_probe.grid(contact=(0,)), 0)
