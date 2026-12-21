@@ -2989,3 +2989,54 @@ These are projections on recorded rows. They cannot establish the cause
 of the edge reports, how a second finger changes the raw readings, or
 how often a reader misses a tap. Keep the firmware unchanged while
 testing whether recovery can safely resume after a separate contact.
+
+## 85. Can recovery resume after another contact?
+
+**Pausing recovered all seven lost retaps in replay, but also allowed
+a simulated false press.** Keep the existing controller rule. The
+[offline candidate](docs/experiments/startup.md#85-pause-recovery-during-contact)
+discards its five-scan history on each screen or Home report and keeps
+looking for a lift within the original 1,024 scans.
+
+### How much time does the lift need?
+
+Each row uses the same 14 recorded returns with one added bottom-edge
+pulse. Without the pulse the [previous experiment](#84-can-an-early-edge-report-hide-a-later-tap)
+detected 12 taps over 44 of the 52 reference scans.
+
+| Pulse timing | Current taps | Pause taps | Current active scans | Pause active scans |
+|---|---:|---:|---:|---:|
+| During hold at scan 17 | 5 | 12 | 12 | 44 |
+| 7 scans before tap | 5 | 12 | 12 | 44 |
+| 6 scans before tap | 5 | 10 | 12 | 36 |
+| 5 scans before tap | 5 | 5 | 12 | 12 |
+
+A pulse five scans before the tap leaves only four intervening scans.
+Moving it closer gave no advantage over the current rule. Some later
+pulses arrived after correction, when neither rule can undo it.
+
+All 16 [lift controls](#83-can-a-lift-alone-look-like-a-retap) kept
+their original reports. Replaying all 99 bottom-edge peaks still let
+the pause rule correct the four affected starts on scans 186, 184, 182
+and 183. Reconstructing the 30 gestures against untouched calibration
+gave no corrections in the recorded rows. The lowest reading was −120.
+
+### A new opportunity for false presses
+
+Across the 97 original starts, the only change in screen activity was
+one extra scan inside an actual tap, scan 818 of [trial 10](examples/short-retaps-a4.log.gz).
+Home activity was unchanged. In [centered trial 6](examples/centered-retaps-a4.log.gz)
+the pause rule applied corrections of 230 and 595 to electrodes 52 and
+62 on scan 134, after the tap ended. Neither correction was needed to
+detect that tap.
+
+On the quiet scan 136, replacing just electrode 62's reading of −672
+with −416 gave a peak of 179. At −415 the corrected peak reached 180,
+producing a false press. The current rule stayed at 25 in both cases.
+Returning both electrodes to zero produced a peak of 595 with pause.
+These are injected disturbances. The recording itself stayed clear.
+
+A separate simulation also produced a false press after an ordinary
+contact. Five samples at −244 on two screen electrodes or on Home alone
+gave a correction of 180. Returning to zero then triggered that region.
+The frequency of such drops on real hardware is unknown.

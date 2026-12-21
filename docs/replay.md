@@ -73,6 +73,8 @@ Run `python3 -m lab.post_lift` to [measure the first scan after a proposal](expe
 and compare the recorded rises with a simulated false press.
 Run `python3 -m lab.early_contact` to [replay an early edge report](experiments/startup.md#84-replay-an-early-edge-report)
 and check later retaps at the original spot.
+Run `python3 -m lab.pause_recovery` to [pause recovery during contact](experiments/startup.md#85-pause-recovery-during-contact)
+and compare retaps, lift controls and simulated false presses.
 
 ## Terminal reports
 
