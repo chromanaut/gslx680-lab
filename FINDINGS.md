@@ -3557,3 +3557,59 @@ starts, both fallbacks added only scan 818 inside a known retap.
 
 These injections establish possible failure cases. They do not tell
 us how often a real panel produces those changes.
+
+## 98. Can simultaneous rises confirm a retap on its first scan?
+
+**Three rising neighbors kept every recorded report from
+[experiment 97](#97-can-a-raw-neighbor-confirm-the-missed-retap)
+and rejected the simulated pair, even when it lasted two scans.**
+A larger disturbance still passed. Keep the firmware unchanged.
+
+The [offline replay](docs/experiments/startup.md#98-compare-neighbor-rises-with-waiting)
+kept ordinary reports. For additional presses we checked how much
+the corrected peak and its neighbors rose together since the previous
+scan, after subtracting the median change. Three requires at least 64
+counts at the peak and two neighbors, plus 32 at a third neighbor.
+Strong raises that last requirement to 64.
+
+| Rule | Lite scans (70) | Marked A4 scans with early pulse (52) | Earlier Lite bottom trials (17) |
+|---|---:|---:|---:|
+| Independent fallback | 63 | 44 | 16 |
+| Wait for a second scan | 59 | 37 | 14 |
+| Two neighbors | 63 | 44 | 16 |
+| Three neighbors | 63 | 44 | 16 |
+| Strong | 63 | 44 | 11 |
+
+All five rules detected 12/12 full-grid Lite retaps and 12/14 marked
+A4 retaps with the simulated pulse. Strong lost the entire five-scan
+retap in [earlier Lite trial 6](examples/second-contact-a4lite.log.gz).
+Its third neighbor rose 52 counts at onset. Across 97 original starts
+only Wait changed a report, missing scan 818 of short-retaps-a4 trial 10.
+
+### Short taps and false presses
+
+In [the firmer-hold trial](examples/distant-movement-a4lite.log.gz),
+scan 618 had rises of 435 at the peak and 217, 189 and 75 nearby.
+All three neighbor checks kept that scan when we **simulated** an
+immediate lift. Wait missed the shortened tap and accepted the second
+scan of the simulated pair at 407–408. Returning a third electrode to
+zero at 407 fooled Two. A fourth fooled all three neighbor checks.
+
+We repeated all 14,128 single-scan returns to zero. Of these, 14,095
+followed a clear scan under independent fallback.
+
+| Electrodes changed after clear | Independent | Wait | Two | Three | Strong |
+|---|---:|---:|---:|---:|---:|
+| One | 4,075 | 0 | 0 | 0 | 0 |
+| Two | 6,435 | 0 | 1 | 0 | 0 |
+| Three | 3,585 | 0 | 3,585 | 4 | 0 |
+
+All four Three failures were different injections on scan 526 of
+Lite trial 2, one scan before the reference tap. The third neighbor
+rose 59 counts. Raising the cutoff enough to reject those cases would
+also reject the 52-count onset above.
+
+The other 33 injections immediately followed contact. Three accepted
+all 33 as extensions because it only checks onset. These cases expose
+a release risk. The simulations do not measure how often a panel
+produces such disturbances.

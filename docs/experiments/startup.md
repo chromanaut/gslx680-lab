@@ -1821,3 +1821,33 @@ python3 -m unittest tests.test_guarded_retaps
    and on neighbor 66 with 62 at zero. The tests also cover the
    earlier centered rebound, nearby and distant drops, Home and the
    partial three-cell rebound.
+
+## 98. Compare neighbor rises with waiting
+
+Reproduce the [results](../../FINDINGS.md#98-can-simultaneous-rises-confirm-a-retap-on-its-first-scan)
+without a reader.
+
+```sh
+python3 -m lab.retap_rises
+python3 -m unittest tests.test_retap_rises
+```
+
+1. Reuse [experiment 97](#97-check-raw-support-for-a-restored-retap)'s
+   trials and independent fallback. Keep ordinary reports immediately.
+   For an extra report, use the strongest corrected peak from distant
+   recovery if it detected contact, otherwise use the nearby correction.
+2. Subtract the previous raw scan and remove the median screen change.
+   Exclude Home and use only recorded neighbors. Require a rise of at
+   least 64 at the peak and two physical neighbors. Compare requiring
+   a third rise of at least 32 or 64. Retry on each candidate scan until
+   accepted, then keep reporting while the fallback stays active.
+   Separately compare requiring two consecutive fallback scans.
+3. In experiment 96 round 2, set electrode 62 to zero and 66 to 65
+   for scan 407 or scans 407–408. Separately add 52 at zero, then
+   both 52 and 67 at zero on scan 407. To simulate a one-scan tap,
+   keep the recorded history through scan 618 and replace the next
+   sample with scan 617. Score screen presence only.
+4. Repeat the single-scan returns to zero from experiment 97. Start
+   each injection with its own unmodified history. Separate them by
+   whether independent fallback reported the preceding scan. Count
+   extra active scans, including any that would delay release.
