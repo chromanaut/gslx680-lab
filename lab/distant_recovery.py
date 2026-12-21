@@ -29,11 +29,14 @@ class Distant(Pause):
                 self.state = CLOSED
                 return max(delta)
             self.blocked.add(140)
-            for c, value in zip(self.channels, delta, strict=True):
-                if value >= THRESHOLD:
-                    self.blocked.add(c)
-                    self.blocked.update(NEIGHBORS[c])
+            self.block_screen(delta)
         return super().step(scan, delta)
+
+    def block_screen(self, delta):
+        for c, value in zip(self.channels, delta, strict=True):
+            if value >= THRESHOLD:
+                self.blocked.add(c)
+                self.blocked.update(NEIGHBORS[c])
 
     def changes(self):
         proposed = list(super().changes())

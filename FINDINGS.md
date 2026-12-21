@@ -3505,3 +3505,55 @@ stayed clear. Neither rule produced extra reports after lift or any
 Home reports. [Simulation](docs/experiments/startup.md#96-vary-one-held-finger-before-lift)
 matched the model on all 6,150 held-start scans. This is one Lite
 with two trials per cue. The release program is unchanged.
+
+## 97. Can a raw neighbor confirm the missed retap?
+
+**Yes in replay, but two disturbed electrodes can also pass the check.**
+Keep the firmware unchanged. This [offline experiment](docs/experiments/startup.md#97-check-raw-support-for-a-restored-retap)
+scores whether the screen reports a contact on each scan.
+
+In [experiment 96](#96-can-a-firmer-hold-or-small-slide-hide-the-next-tap)
+round 2, distant recovery missed the entire retap after a firmer hold.
+Allowing nearby corrections restored electrode 62 on scan 405. It
+became the strongest corrected cell on all five retap scans. The
+larger raw reading on its uncorrected neighbors 56 and 66 was 66,
+125, 168, 168 and 70 respectively. All exceeded the existing
+64-count cutoff for centroid weights.
+
+We compared two ways to use those readings. **Raw support** allows
+nearby corrections but requires an original reading above 64 at the
+corrected peak or a neighbor for each new report after a press.
+**Fallback** keeps every distant report and uses that check only on
+otherwise quiet scans. **Independent fallback** requires the support
+to come from a neighbor with no correction of its own.
+
+| Rule | Lite retaps (12) | Lite scans (70) | Marked A4 retaps (14) | Marked A4 scans (52) |
+|---|---:|---:|---:|---:|
+| Ordinary | 9 | 48 | 5 | 12 |
+| Distant | 11 | 58 | 12 | 44 |
+| Raw support | 12 | 64 | 9 | 30 |
+| Fallback | 12 | 66 | 12 | 44 |
+| Independent fallback | 12 | 63 | 12 | 44 |
+
+The Lite rounds used recorded gestures. The marked A4 comparison
+injected an early bottom pulse. No rule changed activity during
+these holds or outside the retap windows. The extra reports during
+the firmer holds and slides remain. Across the separate 97 original
+starts, both fallbacks added only scan 818 inside a known retap.
+
+### False presses
+
+* On [round 2](examples/distant-movement-a4lite.log.gz)'s quiet scan
+  407, changing electrode 62 from −765 to 65 let it confirm itself.
+  Independent fallback rejected that case. Returning 62 to zero and
+  raising neighbor 66 from −192 to 65 fooled both fallbacks. At 64
+  on the neighbor, both stayed clear.
+* The [centered rebound](#85-can-recovery-resume-after-another-contact)
+  and the nearby and Home drops stayed clear. Both fallbacks inherited
+  the [distant drop](#86-does-distance-protect-recovery-from-a-second-touch)
+  and all 14,128 simulated returns to zero from
+  [experiment 88](#88-can-neighboring-sensors-distinguish-a-retap-from-a-rebound).
+  Raw support alone rejected all 14,128 but lost three marked A4 taps.
+
+These injections establish possible failure cases. They do not tell
+us how often a real panel produces those changes.
