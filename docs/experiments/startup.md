@@ -1737,3 +1737,52 @@ python3 -m unittest tests.test_held_noise
    94. Recheck the two earlier Lite logs from [experiment 39](peaks.md#39-measure-the-idle-cycle)
    for screen threshold crossings. Keep the recorded scan times fixed
    even if a different filter would delay a placement cue.
+
+## 96. Vary one held finger before lift
+
+Replay the [Lite results](../../FINDINGS.md#96-can-a-firmer-hold-or-small-slide-hide-the-next-tap)
+offline. Only the last command needs LLVM and `qemu-system-sparc`.
+
+```sh
+python3 -m lab.held examples/distant-movement-idle-a4lite.log.gz
+python3 -m lab.held_movement
+python3 -m unittest tests.test_held_movement
+python3 -m tools.distant_sim
+```
+
+For a new run, follow the [reader setup](../reader.md) and rebuild
+with `./build.sh`. Lay the Lite flat. Leave it clear for both idle
+trials and wait for the reboot between commands.
+
+```sh
+python run.py a4lite captures/movement-idle.log --held-start distant-idle
+python run.py a4lite captures/movement.log --held-start distant-movement
+python3 -m lab.held_movement captures/movement.log
+```
+
+Use one finger. Start each round with a normal center hold and follow
+the next cue once. Maintain that position and pressure until **Lift**.
+At **Tap center**, tap the original spot once and lift.
+
+| Rounds | Action after the hold starts |
+|---|---|
+| 1 and 6 | Stay still. |
+| 2 and 5 | Press a little more firmly without deliberately sliding. |
+| 3 and 4 | Slide down about 2 mm without lifting, then stop. |
+
+Use the fresh untouched reference to locate the hold, lift and retap.
+Compare the first 64 scans after calibration with the last 64 before
+the lift cue. To allow for reaction time, also check a late window of
+64 scans ending 16 scans before the observed lift. Use the late window
+for the comparison in the findings. In a five-by-five patch around the center
+electrode, subtract the screen median and 64 counts. Use the positive
+remainder as the weight. Compare median centroid coordinates in units
+of electrode spacing and the ratio of median total weights. These
+measurements describe the signal. They cannot measure force or verify
+the exact distance moved.
+
+During each screen report before lift, check the eight physical
+neighbors of the strongest cell for a drop of at least 180 counts
+relative to the held baseline. Repeat on the earlier full-grid holds
+and bottom taps. Score the retap against the untouched reference and
+compare the live result with [pause replay](#85-pause-recovery-during-contact).

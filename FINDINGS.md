@@ -3461,3 +3461,47 @@ and reference scans stayed clear. The quarter setting still lowered
 [touch sample](examples/two-finger-touch.log.gz) at scan 602 from 180
 to 176. The next sampled scan was active. These logs cannot establish
 the effect on a shorter touch or how much the finger moved.
+
+## 96. Can a firmer hold or small slide hide the next tap?
+
+**Yes. Both firmer holds and both slides produced screen reports
+before lift. The controller missed one of the two retaps after a
+firmer hold and shortened both retaps after slides.** Both steady
+holds stayed quiet.
+
+We repeated the [six rounds](examples/distant-movement-a4lite.log.gz)
+after clarifying that each action was required. Only the repeat is
+included. There was no second finger. The table compares the final
+part of each hold with its start. Downward movement is in electrode
+spacings. Signal is the ratio of summed contact weights. The last
+three columns count scans of the retap.
+
+| Round | Cue | Down | Signal | Reports before lift | Reference | Live | Pause replay |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 1 | Still | 0.00 | 1.06 | 0 | 6 | 6 | 6 |
+| 2 | Firmer | 0.28 | 2.31 | 163 | 5 | 0 | 5 |
+| 3 | Slide | 0.23 | 1.09 | 68 | 5 | 3 | 5 |
+| 4 | Slide | 0.35 | 1.08 | 79 | 6 | 3 | 6 |
+| 5 | Firmer | 0.30 | 2.07 | 191 | 7 | 7 | 7 |
+| 6 | Still | 0.00 | 1.08 | 0 | 6 | 5 | 5 |
+
+In round 2, the extra reports made electrodes 52, 62 and 67 ineligible
+for correction. The retap peaked at 168 against the held baseline,
+below the threshold of 180. [Pause replay](#85-can-recovery-resume-after-another-contact)
+without the exclusion corrected those three electrodes on scan 405
+and recovered all five retap scans. That rule also allowed a false
+press in experiment 85. Keep the exclusion while testing alternatives.
+
+Both firmer presses shifted the signal center about as far down as
+the slides. Neither action reproduced the large neighboring drops from
+[experiment 94](#94-does-the-lite-recover-real-retaps-after-a-bottom-tap).
+There, a neighbor of the strongest cell fell at least 180 counts below
+baseline on 294 of 310 extra scans in round 1. Here that happened on
+zero of 501 scans. We cannot attribute that earlier event to one
+action or use this drop alone to recognize a slide.
+
+Both [idle starts](examples/distant-movement-idle-a4lite.log.gz)
+stayed clear. Neither rule produced extra reports after lift or any
+Home reports. [Simulation](docs/experiments/startup.md#96-vary-one-held-finger-before-lift)
+matched the model on all 6,150 held-start scans. This is one Lite
+with two trials per cue. The release program is unchanged.
