@@ -1156,3 +1156,38 @@ Finally replace the tap in centered trial 8 with copies of scan 128.
 For one or four scans set 52 and 57 to −128 and add 64, 142, 143 or
 160 to both 62 and 67. Repeat with 52 at −256 and both neighbors
 raised by 208. End with a clear sample.
+
+## 82. Measure the first scan after a proposal
+
+Replay the [measurements](../../FINDINGS.md#82-how-large-are-the-first-rises-after-lift)
+without a reader.
+
+```sh
+python3 -m lab.post_lift
+python3 -m unittest tests.test_post_lift
+```
+
+Use the 97 starts from [experiment 81](#81-isolate-the-four-scan-gap).
+Freeze the first four-scan correction. Skip starts without a screen
+proposal or an adjacent pair. Measure only the very next scan. Require
+four reference-clear samples during the proposal and no bezel contact
+through the following two scans where bezel readings are available.
+
+Classify the measured scan by the untouched reference. A return reaches
+180. A last clear scan stays below 180 but the following scan reaches
+it. Otherwise both scans are clear. Separately mark long-hold trials
+7 onward in the retap series where the measurement preceded the tap
+cue. Reconstruct the cue from the 576 initial frames and the first
+24 consecutive clear frames after the lift cue.
+
+1. Subtract the median screen change from each electrode's change.
+2. For each adjacent shifted pair take the smaller rise. Report the
+   largest such value for the scan.
+3. At each possible peak in those pairs, rank the rises of its recorded
+   unshifted neighbors. Maximize first and second place independently
+   across peaks. Never fill missing readings with zeros.
+4. Compute the projected screen peak and run experiment 81's Two check
+   on the original geometry. Count each scan at most once.
+5. Separately replay the +142 and +143 injections from centered trial 8.
+   Recompute the reference from the modified samples using the matching
+   bank on scan 129. Exclude both injections from the recorded counts.

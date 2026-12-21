@@ -14,10 +14,15 @@ from lab.retap_timing import replay
 from lab.short_gap import wide_tap
 
 
+def reference_values(start, frame):
+    """Apply the untouched baseline for this scan's bank to the supplied samples."""
+    bank = 0 if (start.index + frame.scan) & 1 else 1
+    return [d + offset for d, offset in zip(frame.samples, start.offsets[bank], strict=True)]
+
+
 def peak_channels(start, frame):
     """Return all tied maxima relative to the matching untouched bank."""
-    bank = 0 if (start.index + frame.scan) & 1 else 1
-    values = [d + offset for d, offset in zip(frame.samples, start.offsets[bank], strict=True)]
+    values = reference_values(start, frame)
     if max(values[:start.width]) != frame.peak:
         raise ValueError("reference peak mismatch")
     return {c for c, v in zip(start.channels[:start.width], values[:start.width], strict=True)
