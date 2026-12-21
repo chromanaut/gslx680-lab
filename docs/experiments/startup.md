@@ -1280,3 +1280,40 @@ python3 -m unittest tests.test_early_contact
 The extra electrode stands in for activity outside the sampled rows.
 No bottom-row waveform or coordinates are inferred. This tests the
 recovery decision before ID assignment or reader gesture handling.
+
+## 85. Pause recovery during contact
+
+Reproduce the [comparison](../../FINDINGS.md#85-can-recovery-resume-after-another-contact)
+offline.
+
+```sh
+python3 -m lab.pause_recovery
+python3 -m unittest tests.test_pause_recovery
+```
+
+While still searching, publish each screen or Home contact and clear
+the lift history. Require five new clear scans before a correction.
+Preserve the original deadline, stability limits, one follow-up scan
+and cap of twelve corrections. Never reopen a completed decision.
+
+1. Repeat [experiment 84](#84-replay-an-early-edge-report) at scan 17.
+   Move the pulse from seven scans before the first reference tap scan
+   to one scan before it. Score the tap interval only. Verify that the
+   pulse survives and the following 24 release scans stay clear.
+2. Replay the 16 lift controls with each reported bottom peak on an
+   extra electrode at its original scan. Other samples on that electrode
+   are zero. Check the current rule against the archived reports first.
+3. Reconstruct ordinary contacts by adding back each matching bank's
+   calibration offset in the 14 retaps and 16 lifts. Use these separate
+   runs to check for corrections after an untouched startup.
+4. Compare the two rules on all 97 original starts, including the five
+   screen and Home overlap trials. Check changes to the signed samples
+   on scan 136 of centered trial 6 after its new correction.
+5. The tests also check the earlier single and correlated disturbances
+   on the split hold, a temporary negative step after ordinary contact,
+   and interruptions at the original deadline.
+
+Only the recorded rows and available Home readings enter the model,
+apart from the explicit edge pulses. They cannot reproduce electrical
+interactions across the whole panel. The output counts active scans
+before tracking or interrupt delivery.
