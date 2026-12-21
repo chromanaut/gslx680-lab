@@ -90,18 +90,23 @@ def measure(channels, frames, tap):
     return tuple(sum(run[begin:end]) for run in runs)
 
 
-def grid_trials():
+def grid_recordings():
     recordings = ((90, "grid-lifts", GRID_RETAPS), (94, "distant-lifts", GRID_RETAPS),
                   (96, "distant-movement", (True,) * len(MOVEMENT_CUES)))
     for exp, name, schedule in recordings:
         rounds = held(name + "-a4lite")
         for n, ((start, frames), retap) in enumerate(zip(rounds, schedule, strict=True), 1):
-            _, down = center_contact(start, frames)
+            center, down = center_contact(start, frames)
             lift = down.index(False)
             begin, end = wide_tap(frames) if retap else (len(frames),) * 2
             if down[lift:] != [begin <= i < end for i in range(lift, len(frames))]:
                 raise ValueError("unexpected reference activity")
-            yield exp, n, start.channels, frames, (begin, end)
+            yield exp, n, start, frames, center, lift, (begin, end)
+
+
+def grid_trials():
+    for exp, n, start, frames, _, _, tap in grid_recordings():
+        yield exp, n, start.channels, frames, tap
 
 
 def full_grid():

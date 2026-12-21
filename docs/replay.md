@@ -106,6 +106,8 @@ Run `python3 -m lab.retap_rises` to
 [compare simultaneous rises with waiting for a second scan](experiments/startup.md#98-compare-neighbor-rises-with-waiting).
 Run `python3 -m lab.retap_release` to
 [check delayed releases against the last clear scan](experiments/startup.md#99-check-retaps-against-the-last-clear-scan).
+Run `python3 -m lab.retap_home` to
+[check Home and nearby contacts during recovery](experiments/startup.md#100-check-home-and-nearby-contacts).
 
 ## Terminal reports
 

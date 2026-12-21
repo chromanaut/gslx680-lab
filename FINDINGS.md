@@ -3658,3 +3658,55 @@ The four early triggers on scan 526 of trial 2 and the separate
 four-cell false press on scan 407 still passed. The continuation
 check leaves onset unchanged. The frequency of such disturbances on a
 reader remains unknown.
+
+## 100. Can Home or a nearby contact still hide a retap?
+
+**Yes. Home just before lift stopped recovery. Nearby screen contacts
+could leave the two onset checks passing on different scans.** The
+[offline replay](docs/experiments/startup.md#100-check-home-and-nearby-contacts)
+preserved all ordinary reports on the same inputs. Keep the firmware
+unchanged.
+
+### Recorded Home overlaps
+
+Across five held starts on the marked A4 and Lite, the
+[three-neighbor rule](#99-can-a-retap-end-on-time-after-a-rebound)
+matched all 4,834 recorded Home flags. Home was active on 2,128 scans,
+including 1,052 with a center report. The two recorded center rows
+gave the same reports as ordinary replay. Both still missed the
+[center touch on scan 566](examples/combined-touch.log.gz) while
+Home was down. These rows cannot resolve bottom-edge contacts.
+
+### Simulated short contacts
+
+We added a threshold pulse to 18 full-grid Lite recordings. Twelve
+included a retap and six ended after lift. The nearby sweep tested
+the held electrode and its eight physical neighbors separately.
+
+| Pulse | Retap cases | Ordinary taps | Three-neighbor taps | Three-neighbor scans |
+|---|---:|---:|---:|---:|
+| Home at retap onset | 12 | 9 | 12 | 63/70 |
+| Home just before lift | 12 | 8 | 8 | 40/70 |
+| Nearby screen just before lift | 108 | 72 | 92 | 495/630 |
+
+The one- and three-scan pulses before lift gave identical counts.
+Each row above counts one duration. No extra screen activity appeared
+outside the pulses and retaps. Home followed each injected Home pulse
+exactly. A 179-count Home reading before lift changed nothing.
+At 180, Home closed the search for a lift correction. The same pulse
+at retap onset left the existing correction intact.
+
+### Why did 16 nearby placements lose a tap?
+
+| Recording | Placements losing the tap | Strongest uncorrected neighbor at onset with a pulse at center |
+|---|---:|---:|
+| [90, round 6](examples/grid-lifts-a4lite.log.gz) | 4/9 | 43 |
+| [94, round 3](examples/distant-lifts-a4lite.log.gz) | 6/9 | 61 |
+| [96, round 6](examples/distant-movement-a4lite.log.gz) | 6/9 | 34 |
+
+With the pulse at the held center, all three first scans passed the
+simultaneous-rise check. None had an uncorrected neighbor above 64.
+In the last two recordings that neighbor cleared 64 later, when
+the rise was already too small. The checks never passed together.
+These are repeated perturbations of three gestures. They cannot
+estimate the probability of a missed tap in use.

@@ -1881,3 +1881,34 @@ python3 -m unittest tests.test_retap_release
 4. On Lite trial 3, scan 524, set 67, 72 and 77 to zero. Compare
    adding 0, 6 and 7 counts to electrode 62. Score screen presence
    only. Coordinates, finger IDs and host delivery remain untested.
+
+## 100. Check Home and nearby contacts
+
+Reproduce the [results](../../FINDINGS.md#100-can-home-or-a-nearby-contact-still-hide-a-retap)
+without a reader. The command sweeps all 18 full-grid rounds.
+The tests use selected rounds for faster regression checks.
+
+```sh
+python3 -m lab.retap_home
+python3 -m unittest tests.test_retap_home
+```
+
+1. Run [experiment 99](#99-check-retaps-against-the-last-clear-scan)'s
+   Three rule on the five Home and center starts from experiment 64.
+   Compare Home with the controller flags and center activity with
+   ordinary recovery on the same two rows. Use the untouched reference
+   from the first lift onward to check both regions.
+2. Fix the center, lift and retap window from the unmodified recordings
+   in experiments 90, 94 and 96. Raise Home to 179 on the last held
+   scan, then separately to 180 on the first retap scan. Verify that
+   neither control changes the screen reports.
+3. Raise one reading to at least 180 for the last one or three held
+   scans. Test Home separately from the held center and each physical
+   neighbor. Keep stronger readings intact. Check every Home flag,
+   preserve ordinary screen detections on the same inputs and require
+   unchanged screen activity outside the pulse and retap. Include the
+   six rounds with no retap. Score screen presence only.
+4. Where a one-scan pulse at center loses a tap, inspect each possible
+   onset under the nearby correction. Record the strongest uncorrected
+   neighbor and check simultaneous rises independently. A missing
+   result means the corrected screen peak stayed below 180.

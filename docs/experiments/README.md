@@ -165,3 +165,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [97. Check raw support for a restored retap](startup.md#97-check-raw-support-for-a-restored-retap) | [Can a raw neighbor confirm the missed retap?](../../FINDINGS.md#97-can-a-raw-neighbor-confirm-the-missed-retap) |
 | [98. Compare neighbor rises with waiting](startup.md#98-compare-neighbor-rises-with-waiting) | [Can simultaneous rises confirm a retap on its first scan?](../../FINDINGS.md#98-can-simultaneous-rises-confirm-a-retap-on-its-first-scan) |
 | [99. Check retaps against the last clear scan](startup.md#99-check-retaps-against-the-last-clear-scan) | [Can a retap end on time after a rebound?](../../FINDINGS.md#99-can-a-retap-end-on-time-after-a-rebound) |
+| [100. Check Home and nearby contacts](startup.md#100-check-home-and-nearby-contacts) | [Can Home or a nearby contact still hide a retap?](../../FINDINGS.md#100-can-home-or-a-nearby-contact-still-hide-a-retap) |
