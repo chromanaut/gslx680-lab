@@ -25,12 +25,12 @@ def confirm(raw, shifts, anchors, neighbor_checks, *, local):
     return tuple(row)
 
 
-def proposals(channels, frames):
+def proposals(channels, frames, *, pause_home=False):
     """Yield ordinary screen activity and any extra candidate before updating shifts."""
     width = len(channels) - (channels[-1] == 140)
     ordinary = project(frames, width, pause=False)
-    distant = Distant(channels, frames[0].scan - 1)
-    nearby = ScreenPause(channels, frames[0].scan - 1)
+    distant = Distant(channels, frames[0].scan - 1, pause_home=pause_home)
+    nearby = ScreenPause(channels, frames[0].scan - 1, pause_home=pause_home)
     for f, screen, home in zip(frames, ordinary.screen, ordinary.home, strict=True):
         extra = None
         for rule in (distant, nearby):
@@ -71,8 +71,11 @@ def replay(channels, frames, *, neighbor_checks=()):
 
 
 def score(channels, frames, tap, *, model=replay):
+    return score_rows(model(channels, frames), tap)
+
+
+def score_rows(rows, tap):
     begin, end = tap
-    rows = model(channels, frames)
     if any(len(set(row)) > 1 for row in rows[:begin] + rows[end:]):
         raise ValueError("changed activity outside retap")
     if any(row[0] and not row[1] for row in rows):

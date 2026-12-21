@@ -3865,3 +3865,51 @@ With both 589 and 590 disturbed, keeping scan 588 as the reference
 let the second reading pass. The earlier release controls were
 unchanged, including the two known four-cell failures. These
 simulations cannot estimate how often a reader produces a rebound.
+
+## 104. Can screen recovery resume after Home?
+
+**Pausing recovered all four taps hidden by a simulated Home press
+just before lift. A simulated return to zero could also start a
+touch early.** Keep the change in [offline replay](docs/experiments/startup.md#104-pause-screen-recovery-during-home).
+
+### Recorded starts
+
+Both policies agreed on all 97 original starts. In the five
+[Home overlap trials](#100-can-home-or-a-nearby-contact-still-hide-a-retap),
+both matched all 4,834 recorded Home flags. Home was active on 2,128
+scans, including 1,052 with a center report. The same two center rows
+still missed scan 566 on the marked A4.
+
+### Simulated Home presses
+
+Each entry counts detected taps out of 12 and active scans out of 70
+on the Lite. Closing ends recovery at the first Home report. Pausing
+discards the quiet history and keeps the original deadline.
+
+| Home input | Close | Pause |
+|---|---:|---:|
+| Below threshold or at retap onset | 12 / 68 | 12 / 68 |
+| One or three scans just before lift | 8 / 40 | 12 / 68 |
+| Same pulse with a simultaneous center press | 8 / 40 | 12 / 68 |
+| Held through lift, four scans left before retap | 8 / 40 | 8 / 40 |
+| Five scans left | 8 / 40 | 10 / 50 |
+| Six scans left | 8 / 40 | 12 / 67 |
+
+Five quiet scans are necessary, but their readings must also be
+stable. In [round 3 of experiment 94](examples/distant-lifts-a4lite.log.gz),
+channels 62 and 67 spanned 67 and 77 counts over scans 586–590.
+In [round 2 of experiment 96](examples/distant-movement-a4lite.log.gz),
+channel 62 spanned 75 over scans 613–617. Each exceeded the 64-count
+limit. Starting one scan earlier let both corrections take effect.
+The six trials without retaps gained no unexpected screen reports.
+
+### Simulated returns to zero
+
+After a Home pulse alone, all three four-cell returns triggered a
+report one scan early. The distant recovery path had no screen
+contact to exclude. With a simultaneous center pulse, the nearby
+path required a rise on an uncorrected neighbor. Only
+[scan 590](#103-can-the-previous-clear-scan-save-the-next-tap)
+still passed. Returning just three cells produced no early reports
+but hid all three taps in both setups. These are constructed inputs.
+The recordings cannot tell us how often this happens on a reader.
