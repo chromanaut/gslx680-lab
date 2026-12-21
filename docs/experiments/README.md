@@ -132,3 +132,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [64. Replay lift recovery](startup.md#64-replay-lift-recovery) | [Can nearby electrodes help recover a split hold?](../../FINDINGS.md#64-can-nearby-electrodes-help-recover-a-split-hold) |
 | [65. Retry after a retap](startup.md#65-retry-after-a-retap) | [Can a second check reject a rebound?](../../FINDINGS.md#65-can-a-second-check-reject-a-rebound) |
 | [66. Test neighbor support](startup.md#66-test-neighbor-support) | [Can two neighbors distinguish a light touch from a rebound?](../../FINDINGS.md#66-can-two-neighbors-distinguish-a-light-touch-from-a-rebound) |
+| [67. Record the neighborhood after a retap](startup.md#67-record-the-neighborhood-after-a-retap) | [What do the eight neighbors see after a retap?](../../FINDINGS.md#67-what-do-the-eight-neighbors-see-after-a-retap) |

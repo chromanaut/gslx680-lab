@@ -203,17 +203,21 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 #define BOUNDARY_SHORT_SIGNATURE 0x47534c4d
 #define BOUNDARY_PAIRED_SIGNATURE 0x47534c4e
 #define BOUNDARY_SECOND_SIGNATURE 0x47534c4f
+#define HELD_NEIGHBORHOOD 0x04
 #define HELD_EIGHT 0x06
 #define HELD_SECOND 0x08
 
-static bool held_short(char tag) { return tag == HELD_EIGHT || tag == HELD_SECOND; }
+// HELD_NEIGHBORHOOD uses the second-lowest image with two more rows from the same scan slot.
+static bool held_second(char tag) { return tag == HELD_SECOND || tag == HELD_NEIGHBORHOOD; }
+static bool held_short(char tag) { return tag == HELD_EIGHT || held_second(tag); }
+static unsigned held_width(char tag) { return tag == HELD_NEIGHBORHOOD ? 40 : 20; }
 static bool held_bezel(char tag) { return tag == 'P' || held_short(tag); }
 static unsigned held_first(char tag) { return held_short(tag) ? 17 : 65; }
 
 // All held-start images save the original differences for the middle two sensor rows.
 static uint32_t held_signature(char tag) {
   if (tag == HELD_EIGHT) return SHORT_SIGNATURE;
-  if (tag == HELD_SECOND) return SECOND_SIGNATURE;
+  if (held_second(tag)) return SECOND_SIGNATURE;
   if (tag == 'P') return 0x47534c3f;
   if (tag == '.') return 0x47534c3d;
   if (tag == '#') return 0x47534c3c;
@@ -228,6 +232,7 @@ static bool held_start(char tag) {
     case '(': if (!upload(irq_touch, sizeof irq_touch)) return false; break;
     case '{': if (!upload(recovery, sizeof recovery)) return false; break;
     case HELD_EIGHT: if (!upload(combined8, sizeof combined8)) return false; break;
+    case HELD_NEIGHBORHOOD:
     case HELD_SECOND: if (!upload(combined_second, sizeof combined_second)) return false; break;
     case 'P': if (!upload(bezel5, sizeof bezel5)) return false; break;
     case '.': if (!upload(recovery5, sizeof recovery5)) return false; break;
@@ -236,7 +241,8 @@ static bool held_start(char tag) {
     default: return false;
   }
   if (!set(0xe0, 0, held_short(tag) ? 200 : 1100)) return false;
-  uint32_t state[3], sums[2][21];
+  unsigned width = held_width(tag);
+  uint32_t state[3], sums[2][41];
   int64_t deadline = esp_timer_get_time() + 500000;
   do {
     if (!read_reg(0xb0, state, sizeof state)) return false;
@@ -247,21 +253,26 @@ static bool held_start(char tag) {
   } while (state[0] != held_signature(tag) || state[1] != held_first(tag));
   for (unsigned bank = 0; bank < 2; ++bank) {
     unsigned base = 0x4e80 + 640 * bank;
-    if (!memory(base + 4 * 60, (uint8_t*)sums[bank], 4 * 20)) return false;
-    if (held_bezel(tag) && !memory(base + 4 * 140, (uint8_t*)&sums[bank][20], 4)) return false;
+    if (!memory(base + 4 * (70 - width / 2), (uint8_t*)sums[bank], 4 * width)) return false;
+    if (held_bezel(tag) && !memory(base + 4 * 140, (uint8_t*)&sums[bank][width], 4)) return false;
   }
-  char line[400];
-  char label = tag == HELD_SECOND ? 'S' : tag == HELD_EIGHT ? '8' : tag;
+  char line[768];
+  char label = tag == HELD_NEIGHBORHOOD ? 'n' : tag == HELD_SECOND ? 'S' : tag == HELD_EIGHT ? '8' : tag;
   int pos = snprintf(line, sizeof line, "%c %lu", label, state[2]);
   for (unsigned bank = 0; bank < 2; ++bank)
-    for (unsigned i = 0; i < (held_bezel(tag) ? 21 : 20); ++i)
+    for (unsigned i = 0; i < width + held_bezel(tag); ++i)
       pos += snprintf(line + pos, sizeof line - pos, " %08lx", sums[bank][i]);
   send_line(line);
   return true;
 }
 
+// Four rows exceed one scan interval at 100 kHz. Only the neighborhood
+// recorder uses faster reads. Keep uploads and other probes at 100 kHz.
+static i2c_master_dev_handle_t neighborhood_reader;
+
 static bool held_frame(unsigned scan, char tag) {
-  uint32_t state[2], header[3], values[10], bezel_delta;
+  unsigned width = held_width(tag);
+  uint32_t state[2], header[3], values[20], bezel_delta;
   bool recover = tag != '(';
   uint32_t signature = held_signature(tag);
   int64_t deadline = esp_timer_get_time() + 100000;
@@ -274,7 +285,7 @@ static bool held_frame(unsigned scan, char tag) {
   } while (state[1] < scan);
   unsigned addr = 0x5400 + 320 * (scan & 7);
   if (!memory(addr, (uint8_t*)header, recover ? 12 : 8) ||
-      !memory(addr + 12 + 2 * 60, (uint8_t*)values, sizeof values) ||
+      !memory(addr + 12 + 2 * (70 - width / 2), (uint8_t*)values, 2 * width) ||
       (held_bezel(tag) && !memory(addr + 12 + 2 * 140, (uint8_t*)&bezel_delta, 4)) ||
       !read_reg(0xb0, state, sizeof state)) return false;
   // Leave one scan of margin for the controller invalidating the next slot.
@@ -282,10 +293,10 @@ static bool held_frame(unsigned scan, char tag) {
     snprintf(error, sizeof error, "ERROR expected held scan %u, got %lu at %lu", scan, header[0], state[1]);
     return false;
   }
-  char line[288];
+  char line[384];
   int pos = snprintf(line, sizeof line, ") %u %lu %08lx", scan, state[1], header[1]);
   if (recover) pos += snprintf(line + pos, sizeof line - pos, " %08lx", header[2]);
-  for (unsigned i = 0; i < 10; ++i) pos += snprintf(line + pos, sizeof line - pos, " %08lx", values[i]);
+  for (unsigned i = 0; i < width / 2; ++i) pos += snprintf(line + pos, sizeof line - pos, " %08lx", values[i]);
   if (held_bezel(tag)) pos += snprintf(line + pos, sizeof line - pos, " %08lx", bezel_delta);
   // After the follow-up scan the list is immutable until the next reset.
   if ((tag == '#' || tag == '.' || held_bezel(tag)) && (header[2] >> 16) + 1 == scan) {
@@ -1221,6 +1232,7 @@ void app_main(void) {
         continue;
       case HELD_EIGHT:
       case HELD_SECOND:
+      case HELD_NEIGHBORHOOD:
       case 'P':
       case '.':
       case '#':
@@ -1233,10 +1245,20 @@ void app_main(void) {
         ok = held_start(cmd);
         if (ok) tag = cmd;
         break;
-      case ')':
+      case ')': {
+        i2c_master_dev_handle_t normal = touch;
+        if (tag == HELD_NEIGHBORHOOD) {
+          if (!neighborhood_reader) {
+            i2c_device_config_t cfg = {.device_address = 0x40, .scl_speed_hz = 200000};
+            if (i2c_master_bus_add_device(bus, &cfg, &neighborhood_reader) != ESP_OK) break;
+          }
+          touch = neighborhood_reader;
+        }
         ok = held_signature(tag) && held_frame(row, tag);
+        touch = normal;
         if (ok) ++row;
         break;
+      }
       case BOUNDARY_CMD: {
         tag = 0;
         scanning = false;

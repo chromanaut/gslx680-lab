@@ -667,3 +667,45 @@ python3 -m unittest tests.test_lift_support
 The test isolates the decision to use an extra correction. It assumes
 the A4 offsets transfer to the new positions and to the Lite. It does
 not replay startup timing or tracking. See the [results](../../FINDINGS.md#66-can-two-neighbors-distinguish-a-light-touch-from-a-rebound).
+
+## 67. Record the neighborhood after a retap
+
+Use the [RAM probe](../reader.md) on the marked A4. Leave the screen
+and bezel clear through the idle run and the next reference startup.
+
+```sh
+./build.sh
+python run.py a4 captures/neighborhood-idle-a4.log --held-start neighborhood-idle
+python run.py a4 captures/neighborhood-touch-a4.log --held-start neighborhood-touch
+```
+
+Require a clear reference through scan 1,041 and 30/30 clear resets.
+For each of the six rounds follow the terminal cues.
+
+1. **Hold center** on the visible screen until the controller restarts.
+2. On **Again**, lift and immediately tap the same spot once. Lift again.
+3. On **Gentle hold**, press lightly on the same spot or about half a
+   fingertip to the left or right of center as indicated. Keep still
+   until **Lift**, then leave the screen clear until the next cue.
+
+The [recorder](../../bridge/main/probe.c) reads channels 50–89 plus Home
+on each scan of the second-lowest image. It keeps the upload and startup
+reads at 100 kHz and reads four-row frames at 200 kHz. A missing scan,
+stale slot or inconsistent correction stops the run.
+
+Score retaps as in [experiment 63](#63-retap-after-second-lowest-calibration).
+A complete gentle hold requires one uninterrupted reference interval,
+screen points on exactly those scans and no Home. The reference compares
+the four rows with the untouched startup, using the matching scan bank.
+
+The [analysis](../../lab/neighborhood.py) picks the electrode with the
+largest average startup offset. Skip incomplete neighborhoods and
+unsettled corrections. Count reference scans during the gentle hold
+where only that electrode crosses 180 within the four rows and only
+with its correction. Compare two checks on those scans.
+
+- At least one adjacent electrode from the initial correction reaches 32.
+- At least two of the eight adjacent electrodes reach 32, including
+  electrodes outside the correction group.
+
+See the [findings](../../FINDINGS.md#67-what-do-the-eight-neighbors-see-after-a-retap).

@@ -2164,3 +2164,56 @@ predict how often a reader would see a false touch.
 Next, record the whole neighborhood during held starts and gentle
 retaps. Check whether the remaining neighbors distinguish a real touch
 from a local disturbance across placements. Firmware is unchanged.
+
+## 67. What do the eight neighbors see after a retap?
+
+**All eight neighbors can be quiet on the last scan of a real hold.**
+In the first [higher placement](examples/neighborhood-touch-a4-higher.log.gz),
+the marked A4 reported all 132 reference scans. On 14 of them only
+channel 72 crossed 180 in the four recorded rows, and only with its
+567-count correction. On 13 of those scans, an originally corrected
+neighbor reached 32 and at least two of the eight neighbors reached 32.
+Both checks failed on the final scan.
+
+At scan 479 the reference peak was 209, the controller peak was 196
+and the highest neighbor reading was 10. The next scan was clear
+(9 reference, 5 controller). A rule requiring
+support on every scan would have stopped accepting 72 one scan early.
+This example tests an ordinary correction. We did not apply a retry
+or measure what the reader would do after tracking.
+
+### Where the recorder could see the finger
+
+The [four-row probe](docs/experiments/startup.md#67-record-the-neighborhood-after-a-retap)
+saved channels 50–89 and Home, covering a horizontal band across the
+middle of the display. Only the inner two rows give us neighbors both
+above and below. We excluded incomplete neighborhoods from the support
+comparison. Neither recording showed a Home flag.
+
+| Marked A4 | Clean retaps | Holds matching the reference throughout | Complete neighborhoods |
+|---|---:|---:|---:|
+| [First placement](examples/neighborhood-touch-a4.log.gz) | 5/6 | 3/6 | 1/6 |
+| [Higher placement](examples/neighborhood-touch-a4-higher.log.gz) | 5/6 | 3/6 | 2/6 |
+
+- First placement, trial four was a missed retap. After five clear
+  scans the return lasted from 140 through 143. The reference reached
+  524 but the controller peaked at 136. Recovery committed at 149.
+- Higher placement, trial six registered the tap and reported one more
+  point beyond the four-row interval. During the following hold, the
+  controller reported 78 points while the four-row peak never reached
+  180. The reference can miss touches outside its band.
+- Every gentle hold produced screen points. The strict score also
+  rejects gaps shared by the controller and reference, as in trial
+  three of the first placement. For more complete neighborhoods,
+  center the recorded rows on the measured touch before the next reset.
+
+### Capture checks
+
+At 100 kHz the four-row read fell seven scans behind at scan 27 and
+the recorder stopped. At 200 kHz for frame reads only, the maximum
+lag across the four completed logs was five scans. Uploads stayed
+at 100 kHz. The [first idle run](examples/neighborhood-idle-a4-edge.log.gz)
+showed five points moving up the left edge during reset 25. Contact
+was possible. On the [repeat](examples/neighborhood-idle-a4.log.gz)
+all 30 resets passed and all 3,905 scans were clear. The highest
+screen peak was 39. The controller image is unchanged.
