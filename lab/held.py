@@ -28,7 +28,7 @@ MODES = {
     "second-idle": "S", "second-retaps": "S",
     "follow-idle": "n", "follow-touch": "n", "follow-retaps": "n", "follow-lifts": "n",
     "grid-idle": "g", "grid-lifts": "g",
-    "distant-idle": "d", "distant-lifts": "d", "distant-replay": "t",
+    "distant-idle": "d", "distant-lifts": "d", "distant-movement": "d", "distant-replay": "t",
     "follow-pairs": "n", "follow-second-lifts": "n",
     "neighborhood-idle": "n", "neighborhood-touch": "n",
     "five-idle": ".", "five-window": ".",
@@ -572,10 +572,22 @@ GRID_RETAPS = (False, True, True, False, False, True)
 GRID_TAP_DELAY = 192
 
 
-def grid_trials(read, cue, idle, tag):
+# Repeat in reverse order so each cue has one early and one late trial.
+MOVEMENT_CUES = ("Stay still", "Press a little firmer", "Slide down two millimeters")
+MOVEMENT_CUES += MOVEMENT_CUES[::-1]
+
+
+def grid_trials(read, cue, mode):
     """Capture the entire grid through expiry, even if a touch returns."""
-    schedule = (False,) * 2 if idle else GRID_RETAPS
-    for trial, retap in enumerate(schedule, 1):
+    tag = MODES[mode]
+    idle = mode.endswith("-idle")
+    if idle:
+        schedule = ((None, False),) * 2
+    elif mode == "distant-movement":
+        schedule = [(action, True) for action in MOVEMENT_CUES]
+    else:
+        schedule = [("Tap bottom", retap) for retap in GRID_RETAPS]
+    for trial, (action, retap) in enumerate(schedule, 1):
         clear = clear_start(read, tag)
         if not idle:
             cue(f"{trial}/{len(schedule)} Hold center")
@@ -585,7 +597,7 @@ def grid_trials(read, cue, idle, tag):
         for i in range(start.rule.last_scan + 1 - start.scan):
             if not idle:
                 if i == BEFORE_SECOND:
-                    cue("Tap bottom")
+                    cue(action)
                 if i == BEFORE_SECOND + SECOND_WINDOW:
                     cue("Lift")
                 if retap and i == BEFORE_SECOND + SECOND_WINDOW + GRID_TAP_DELAY:
@@ -745,7 +757,7 @@ def experiment(mode, read, cue, *, model=False, compare=False):
         from lab.distant_probe import fixed_trials
         return fixed_trials(read, cue)
     if op in GRID_TAGS:
-        return grid_trials(read, cue, mode.endswith("-idle"), op)
+        return grid_trials(read, cue, mode)
     if mode == "follow-idle":
         return follow_idle(read, cue)
     if mode == "follow-lifts":

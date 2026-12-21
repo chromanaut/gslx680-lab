@@ -98,6 +98,8 @@ Run `python3 -m lab.grid_recovery --distant examples/distant-lifts-a4lite.log.gz
 to [compare live Lite retaps with ordinary replay](experiments/startup.md#94-repeat-the-bottom-tap-with-live-recovery).
 Run `python3 -m lab.held_noise` to
 [check median subtraction during held starts](experiments/startup.md#95-subtract-the-screen-median-during-recovery).
+Run `python3 -m lab.held_movement` to
+[compare steady holds, firmer presses and slides](experiments/startup.md#96-vary-one-held-finger-before-lift).
 
 ## Terminal reports
 
