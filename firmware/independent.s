@@ -4,6 +4,15 @@
     nop
     nop
     nop
+.ifdef COMBINED
+    ! On the marked A4, window 3 aliases %i0/%i1 with the scan pointers
+    ! in %o0/%o1. Select window 0 before using any windowed register.
+    rd %psr, %g2
+    andn %g2, 31, %g2
+    wr %g2, 0, %psr
+    ! Three instructions before %l7. The two below the nop use globals.
+    nop
+.endif
     sethi %hi(0xff030000), %g1
     st %g0, [%g1 + 4]
     mov -1, %l7

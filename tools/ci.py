@@ -161,6 +161,13 @@ def check_independent(out):
         ("80a46046", "80a46045"), ("96102006", "96102005"), ("9001e007", "9001e008")
     ]:
         raise SystemExit("Unexpected changes in five-scan recovery")
+    live = (out / "combined.text").read_bytes()
+    # Check the release entry before the first windowed operand (%l7).
+    # Preserve the reset nops, clear just PSR.CWP, then allow three
+    # instructions for the write to take effect (nop, sethi, st).
+    if not live.startswith(bytes.fromhex(
+            "01000000 01000000 01000000 85480000 8428a01f 8188a000 01000000 033fc0c0 c0206004")):
+        raise SystemExit("Expected combined to select SPARC window zero at startup")
     # Experiment 52 changes only the B0 signature and the release IRQ decision.
     normal = (out / "combined_replay.text").read_bytes()
     missing = (out / "combined_missing.text").read_bytes()
