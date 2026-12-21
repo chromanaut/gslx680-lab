@@ -2361,3 +2361,52 @@ These are sensitivity tests on recorded rows. They give no frequency
 for correlated rebounds on a reader. Next, check whether the signals
 **start rising together**. In the partial-pair simulation the first
 two electrodes had already been high for 110 scans when 62 rose.
+
+## 71. Can timing separate a returning finger from a rebound?
+
+**Timing rejected a delayed rise, but a simultaneous disturbance still
+looked like a finger.** Keep the existing firmware. The
+[offline replay](docs/experiments/startup.md#71-time-the-returning-signal)
+reused 89 starts and 47,790 recorded scans. It tested extra reports only
+where the ordinary rule was quiet.
+
+On the first scan of the [missed tap](examples/neighborhood-touch-a4.log.gz),
+52 and 57 rose by 567.5 and 289.5 counts after subtracting the median
+change. The next two rises were only 38.5 and 37.5. Requiring both to
+reach 32 made the decision depend on a single weak sample. Reducing
+56 by six counts now lost the entire tap. The next scan had no fresh
+rise large enough to qualify.
+
+| Check | Clean retaps | Added scans | Missed tap recovered | Same tap with 56 reduced | Split hold recovered |
+|---|---:|---:|---:|---:|---:|
+| Five stable scans | 77/83 | 0 | 0/4 | 0/4 | 7/16 |
+| Every scan | 78/83 | 4 | 1/4 | 1/4 | 8/16 |
+| Third at onset | 78/83 | 15 | 4/4 | 4/4 | 16/16 |
+| Fourth at onset | 78/83 | 15 | 4/4 | 0/4 | 16/16 |
+| Strong third at onset | 77/83 | 11 | 0/4 | 0/4 | 16/16 |
+| Sustained support | 78/83 | 15 | 4/4 | 4/4 | 16/16 |
+
+A single scan can pass the clean retap score. The duration columns
+show what that score misses. No rule removed ordinary reports, changed
+Home or added activity outside a recorded reference contact.
+
+### When the disturbance arrives
+
+In the [111 clear scans before the split hold](examples/second-retaps-a4.log.gz),
+we simulated a partial rebound on 67 and 77 and a 64-count rise on
+62 and 72. These are variations of one recording.
+
+- **Delayed neighbors.** All rules rejected every delay from one to
+  110 scans, including the late rise that fooled experiment 70.
+- **Simultaneous onset.** Moving all four changes together to each
+  of the 111 scans fooled the strong check 60 times and every other
+  candidate 111 times. These counts score only the onset.
+- **Brief neighbor rise.** With the pair elevated throughout and the
+  extra rise lasting one scan, Third and Fourth stayed active for all
+  111 scans. Rechecking support limited that to one false scan.
+  Sustained support still failed all 111 scans if the extra rise lasted.
+
+We have no estimate of how often these disturbances occur on a reader.
+Before choosing another cutoff, look for simultaneous local rises in
+untouched recordings and compare them with the four measured onsets
+that supplied the 15 extra scans.

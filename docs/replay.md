@@ -51,6 +51,8 @@ compares earlier corrections on short retaps and simulates a rebound
 on one electrode.
 Run `python3 -m lab.retap_confirm` to [check the returning signal](experiments/startup.md#70-confirm-a-provisional-correction)
 against simultaneous rebounds on neighboring electrodes.
+Run `python3 -m lab.retap_timing` to [compare onset and sustained support](experiments/startup.md#71-time-the-returning-signal)
+with delayed and simultaneous disturbances.
 
 ## Terminal reports
 
