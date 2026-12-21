@@ -1352,3 +1352,70 @@ deadline and overflow check before exclusions.
 
 The extra electrode represents reported activity. Its raw waveform
 and any interactions with the center were outside the recorded band.
+
+## 87. Pair center retaps with a second contact
+
+Does a separate bottom-screen touch during a held start change the
+next center tap? Replay the [Lite results](../../FINDINGS.md#87-can-a-real-bottom-tap-interfere-with-a-center-retap)
+without a reader.
+
+```sh
+python3 -m lab.held examples/second-contact-idle-a4lite.log.gz
+python3 -m lab.second_contact examples/second-contact-a4lite.log.gz
+```
+
+To collect new data, follow the [reader setup](../reader.md). The
+commands below use the Lite. For a marked A4 substitute `a4` for
+`a4lite` in the device name and filenames.
+Run the first command with the display and bezel untouched. Wait for
+11/11 clear bands and a reboot before the second command.
+
+```sh
+python run.py a4lite captures/second-contact-idle-a4lite.log --held-start follow-idle
+python run.py a4lite captures/second-contact-a4lite.log --held-start follow-pairs
+python3 -m lab.second_contact captures/second-contact-a4lite.log
+```
+
+Lay the reader flat. Leave it clear until the terminal prompts you.
+Use the same center spot throughout the eight rounds.
+
+| Cue | Action |
+|---|---|
+| Hold center | Hold one fingertip still in the middle of the screen. |
+| Keep holding | Keep that finger down. Do nothing with the other hand. |
+| Tap bottom | Keep holding the center. With the other hand, tap once about 1 cm above the bottom of the visible display. Avoid the bezel. |
+| Lift | Remove the center finger. Wait for the next cue. |
+| Tap center | Tap the original spot once and lift. Keep clear until the next round. |
+
+### Scoring
+
+Run four pairs. The control comes first in pairs 1 and 3. Each trial
+starts with fresh untouched calibration, then resets with the center
+held. Give the second cue after 64 scans and the lift cue 208 scans
+later. Wait for 24 clear center scans before prompting for the retap.
+Allow 288 scans for it to start. Use the untouched reference to find
+the tap even if the controller reports nothing.
+
+Require one center hold, a release, one retap and a final release.
+Reject Home activity. A control needs a quiet hold. In the other trial,
+require one continuous run of bottom reports (y ≥ 768) after the second
+cue, with at least 24 scans of continued center contact after it ends.
+Verify that the first bottom report closed recovery. Keep the sampled
+band clear of the bottom three rows.
+
+Reject ties for the strongest retap electrode, including ties across
+scans. Match the startup and retap electrodes within
+one physical neighbor, both within a trial and across its assigned pair.
+Keep invalid trials visible and exclude their pairs from the totals.
+Count detection if the controller reported a screen point during the
+reference tap. Count extra reports outside that interval separately.
+
+Replay [experiment 86](#86-exclude-the-area-around-a-contact) using the
+recorded center rows and each bottom report's screen peak as a separate
+input. Only compare projections when the current model reproduces the
+recorded screen activity, Home, recovery state and sampled shifts in
+both trials. Count any other changed reports separately. This does not
+reconstruct the raw bottom waveform or test reader gestures.
+
+Run `python3 -m unittest tests.test_second_contact` without a reader.
+The tests cover the Lite results and a synthetic recording with missed taps.

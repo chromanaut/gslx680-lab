@@ -26,6 +26,7 @@ MODES = {
     "short-idle": "8", "short-retaps": "8",
     "second-idle": "S", "second-retaps": "S",
     "follow-idle": "n", "follow-touch": "n", "follow-retaps": "n", "follow-lifts": "n",
+    "follow-pairs": "n",
     "neighborhood-idle": "n", "neighborhood-touch": "n",
     "five-idle": ".", "five-window": ".",
     "join-idle": "#", "join-window": "#",
@@ -533,6 +534,36 @@ def follow_lifts(read, cue):
     return f"Recorded {LIFT_TRIALS} lifts, {AFTER_LIFT} scans per trial after the cue"
 
 
+# Reverse the order within alternating pairs to spread out practice effects.
+SECOND_CONTACT = (False, True, True, False) * 2
+BEFORE_SECOND = 64
+SECOND_WINDOW = 208
+
+
+def follow_pairs(read, cue):
+    """Use the untouched center reference even when a screen report is missed."""
+    for trial, second in enumerate(SECOND_CONTACT, 1):
+        reference = clear_start(read)
+        cue(f"{trial}/{len(SECOND_CONTACT)} Hold center")
+        first = select_band(reference, read)
+        start = follow_start(reference, first, read)
+        for _ in range(BEFORE_SECOND):
+            start.frame(read(")"))
+        cue("Tap bottom" if second else "Keep holding")
+        for _ in range(SECOND_WINDOW):
+            start.frame(read(")"))
+        cue("Lift")
+        wait_for(start, read, False, 24)
+        cue("Tap center")
+        for _ in range(288):
+            if start.frame(read(")")).down:
+                wait_for(start, read, False, 24)
+                break
+        else:
+            cue("No center return in the reference")
+    return f"Recorded {len(SECOND_CONTACT)} paired-start trials"
+
+
 def follow_retaps(read, cue):
     """Center each short retap independently, with a fresh untouched reference."""
     clean = 0
@@ -637,6 +668,8 @@ def experiment(mode, read, cue, *, model=False, compare=False):
         return follow_idle(read, cue)
     if mode == "follow-lifts":
         return follow_lifts(read, cue)
+    if mode == "follow-pairs":
+        return follow_pairs(read, cue)
     if mode == "follow-retaps":
         return follow_retaps(read, cue)
     if mode == "follow-touch":
