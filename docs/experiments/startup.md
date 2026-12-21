@@ -971,3 +971,29 @@ startup of `None` or a return with fewer than eight neighbors means
 the recording has incomplete coverage. Keep unresolved gestures
 separate. Compare individual active scans, reports outside the tap
 and Home activity. The experimental rules run only in replay.
+
+## 75. Measure centered retaps
+
+Replay the [idle sweep](../../examples/centered-idle-a4.log.gz) and
+[eight physical retaps](../../examples/centered-retaps-a4.log.gz)
+from the marked A4.
+
+```sh
+python3 -m lab.held examples/centered-idle-a4.log.gz
+python3 -m lab.held examples/centered-retaps-a4.log.gz
+python3 -m lab.centered_retaps examples/centered-retaps-a4.log.gz
+python3 -m unittest tests.test_measured_retaps
+```
+
+For a fresh capture use the [eight-round protocol](#record-physical-retaps).
+Keep all attempts, including gaps shorter than five scans. Check the
+starting electrode and each returning reference peak separately. They
+can differ even when the finger aims for the same spot.
+
+Use the untouched reference to count consecutive clear scans between
+the initial hold and the tap. Group trials by that measured gap.
+Compare the actual screen reports with Five, Pair, Away and Sustained
+over the recorded four rows. Check for points before the tap, during
+the 24 clear scans after it and on Home. Score both tap detection and
+duration so a one-scan report cannot hide a truncated contact. See
+the [results](../../FINDINGS.md#75-what-did-the-a4-report-on-real-short-retaps).

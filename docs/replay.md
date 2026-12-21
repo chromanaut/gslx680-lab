@@ -59,6 +59,8 @@ Run `python3 -m lab.retap_coverage` to [hide a row of neighbors](experiments/sta
 and compare the result with the A4's recorded corrections.
 Run `python3 -m lab.centered_retaps` to [shorten the clear gap](experiments/startup.md#74-shorten-centered-retaps)
 in six retaps with complete neighborhoods.
+Pass `examples/centered-retaps-a4.log.gz` to the same command to
+[compare eight physical retaps](experiments/startup.md#75-measure-centered-retaps).
 
 ## Terminal reports
 
@@ -135,6 +137,8 @@ python3 -m lab.held examples/neighborhood-touch-a4.log.gz
 python3 -m lab.held examples/neighborhood-touch-a4-higher.log.gz
 python3 -m lab.held examples/follow-idle-a4.log.gz
 python3 -m lab.held examples/follow-touch-a4.log.gz
+python3 -m lab.held examples/centered-idle-a4.log.gz
+python3 -m lab.held examples/centered-retaps-a4.log.gz
 python3 -m lab.first_taps examples/first-taps-idle-a4.log.gz
 python3 -m lab.first_taps examples/first-taps-touch-a4.log.gz
 python3 -m lab.boundary examples/boundary-idle-a4.log.gz
