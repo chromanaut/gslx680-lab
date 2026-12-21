@@ -144,3 +144,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [74. Shorten centered retaps](startup.md#74-shorten-centered-retaps) | [What if a centered retap returns sooner?](../../FINDINGS.md#74-what-if-a-centered-retap-returns-sooner) |
 | [75. Measure centered retaps](startup.md#75-measure-centered-retaps) | [What did the A4 report on real short retaps?](../../FINDINGS.md#75-what-did-the-a4-report-on-real-short-retaps) |
 | [76. Separate onset and continuation](startup.md#76-separate-onset-and-continuation) | [Can we relax the rebound check after a tap starts?](../../FINDINGS.md#76-can-we-relax-the-rebound-check-after-a-tap-starts) |
+| [79. Compare neighbor rises at onset](startup.md#79-compare-neighbor-rises-at-onset) | [Can the size of a neighboring rise rule out a false press?](../../FINDINGS.md#79-can-the-size-of-a-neighboring-rise-rule-out-a-false-press) |
