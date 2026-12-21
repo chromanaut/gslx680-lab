@@ -2592,3 +2592,48 @@ firmware unchanged.
 The [idle sweep](examples/centered-idle-a4.log.gz) passed all 11
 positions with 1,408 clear scans. Maximum recorder lag was four scans
 in each log. See the [replay procedure](docs/experiments/startup.md#75-measure-centered-retaps).
+
+## 76. Can we relax the rebound check after a tap starts?
+
+**All three alternatives restored the last two scans of the marked
+A4's tap. All three could also keep reporting a touch after lift.**
+Keep the firmware unchanged.
+
+In [trial 4](examples/centered-retaps-a4.log.gz), Sustained gave peaks
+of 254, 173 and 176 against a threshold of 180. Relaxing the distance
+check after onset gave 254, 277 and 307. Even the variant requiring
+a positive reading on an additional unshifted electrode passed. On
+the last two scans, channel 62 was 170.5 and 150 counts above the
+background.
+
+Those were the only two additional active scans relative to Sustained
+in the [offline comparison](docs/experiments/startup.md#76-separate-onset-and-continuation)
+of 97 starts and 48,892 scans. All four rules scored 85/91 clean retaps.
+A single scan already counted as a tap. All kept the 16/16 split hold,
+the weakened retap and the weak onset and lift. None added points
+outside recorded reference contacts. Trial 6 still ended one scan early.
+Trial 8 still had only four clear scans, too few to propose a correction.
+
+### What happens when the evidence fades?
+
+The table counts **simulated active scans** during a quiet interval.
+The first two rows begin with a false onset. The last three keep
+trial 4 through the real tap and change only the samples after lift.
+
+| Disturbance | Scans tested | Sustained | Onset only | One | Witness |
+|---|---:|---:|---:|---:|---:|
+| Peak returns to zero after a false onset | 111 | 1 | 111 | 111 | 1 |
+| Same, with a positive neighbor | 111 | 1 | 111 | 111 | 111 |
+| Both electrodes return to zero after lift | 24 | 0 | 1 | 0 | 0 |
+| One returns to zero, one stays at −128 | 24 | 0 | 1 | 1 | 0 |
+| Same, with a positive neighbor | 24 | 0 | 24 | 24 | 24 |
+
+Witness rejected the simpler rebounds. A nearby reading of +96
+satisfied its extra check and extended the false report throughout
+both test windows. The ordinary five-scan replay stayed clear in
+all five cases. These injections test a failure mode. They do not
+establish how often such signals occur on a reader.
+
+Changing continuation left the earlier onset problem intact. All
+four rules rejected all 110 delayed disturbances and accepted all
+111 simultaneous onsets in the experiment 71 sweep.

@@ -997,3 +997,44 @@ over the recorded four rows. Check for points before the tap, during
 the 24 clear scans after it and on Home. Score both tap detection and
 duration so a one-scan report cannot hide a truncated contact. See
 the [results](../../FINDINGS.md#75-what-did-the-a4-report-on-real-short-retaps).
+
+## 76. Separate onset and continuation
+
+Run the [offline comparison](../../lab/retap_continuation.py) and
+[regression tests](../../tests/test_retap_continuation.py).
+
+```sh
+python3 -m lab.retap_continuation
+python3 -m unittest tests.test_retap_continuation
+```
+
+Combine the [experiment 71](#71-time-the-returning-signal) recordings
+with the eight [measured retaps](#75-measure-centered-retaps). Check
+Sustained against the original replay on every start. Use its onset
+check unchanged. On subsequent scans require the same directed pair,
+corrected readings of at least 180 and 64 respectively, and another
+neighbor still at least 32 up relative to the pre-contact scan after
+median subtraction. If the pair fails, require a new onset.
+
+Compare the following distance checks during continuation. Use raw
+differences relative to the current median of the unshifted screen
+electrodes. Leave ordinary reports, recovery decisions and Home alone.
+
+- **Sustained** requires both members more than 64 from that median.
+- **Onset only** skips the distance check during continuation.
+- **One** requires at least one member more than 64 away.
+- **Witness** accepts both members as in Sustained. If just one
+  qualifies, an extra neighbor satisfying the 32-count rise must
+  also be unshifted and more than 64 above the current median.
+
+Repeat the earlier rebound, timing and weakened-tap checks. Add two
+tests that change the evidence after an accepted onset.
+
+1. On the split-hold recording, start the simultaneous disturbance
+   on scan 140 as in experiment 71. From 141 through 250 set 67 to
+   zero. Repeat with 72 also set to +96.
+2. Keep centered trial 4 through scan 132. During the next 24 scans
+   set 52 and 57 to zero. Repeat with 57 at −128, then with 57 at
+   −128 and 62 at +96. Keep all other readings as recorded.
+
+See the [results](../../FINDINGS.md#76-can-we-relax-the-rebound-check-after-a-tap-starts).

@@ -141,3 +141,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [73. Hide one row of neighbors](startup.md#73-hide-one-row-of-neighbors) | [Can missing neighbors make a real tap disappear in replay?](../../FINDINGS.md#73-can-missing-neighbors-make-a-real-tap-disappear-in-replay) |
 | [74. Shorten centered retaps](startup.md#74-shorten-centered-retaps) | [What if a centered retap returns sooner?](../../FINDINGS.md#74-what-if-a-centered-retap-returns-sooner) |
 | [75. Measure centered retaps](startup.md#75-measure-centered-retaps) | [What did the A4 report on real short retaps?](../../FINDINGS.md#75-what-did-the-a4-report-on-real-short-retaps) |
+| [76. Separate onset and continuation](startup.md#76-separate-onset-and-continuation) | [Can we relax the rebound check after a tap starts?](../../FINDINGS.md#76-can-we-relax-the-rebound-check-after-a-tap-starts) |
