@@ -2806,3 +2806,68 @@ the median change, electrodes 52 and 57 rose another 45 and 48 counts.
 Lowering just the second sample on 52 by 13 counts preserved the tap.
 Lowering it by 14 lost the entire tap. These injections cannot estimate
 how often a false press occurs on a reader.
+
+## 81. Why did the four-scan retap disappear?
+
+**The finger returned before five scans could establish a correction.
+The earlier rebound check would also have rejected the tap.** A
+temporary four-scan correction recovered this example with help from
+two neighboring electrodes, but also admitted a simulated false press.
+Keep the firmware unchanged.
+
+In [centered trial 8](examples/centered-retaps-a4.log.gz), electrodes
+52 and 57 stayed low through the four clear scans, 125–128. Their
+readings spanned 36 counts each, within the 64-count stability limit.
+Four scans would have proposed shifts of +435 and +427. Five-scan
+recovery acted at 137, after the entire tap.
+
+| Scan | Untouched reference peak | Controller peak | Four-scan projection |
+|---|---:|---:|---:|
+| 129 | 542 | 164 | 457 |
+| 130 | 545 | 177 | 456 |
+| 131 | 532 | 158 | 447 |
+| 132 | 512 | 109 | 423 |
+
+At scan 129, the unshifted background was 27. Electrodes 52 and 57
+were −69 and +3 relative to it. Only 52 cleared the required distance
+of 64. Neighbors 62 and 67 were +61 and +137. Counting both neighbors
+let us recover the tap. Raising 52 by just five counts on that first
+scan left neither member far enough from background and lost all four
+reports.
+
+### What else changed?
+
+The [offline comparison](docs/experiments/startup.md#81-isolate-the-four-scan-gap)
+covered 97 starts and 48,892 scans. The last four rules allow an extra
+report only for a return starting immediately after the four-scan
+decision. Changes are relative to ordinary five-scan recovery.
+
+| Rule | Clean retaps | Added scans | Lost scans | Centered trial 8 |
+|---|---:|---:|---:|---:|
+| Five stable scans | 83/91 | 0 | 0 | 0/4 |
+| Four stable scans | 86/91 | 22 | 1 | 4/4 |
+| Both pair members far from background | 85/91 | 5 | 0 | 0/4 |
+| One positive neighbor | 85/91 | 7 | 0 | 4/4 |
+| Two positive neighbors | 85/91 | 7 | 0 | 4/4 |
+| Two strong neighbors | 84/91 | 3 | 0 | 0/4 |
+
+Switching recovery to four scans lost scan 797 of [trial 7](examples/second-retaps-a4.log.gz).
+The two-neighbor check preserved ordinary reports and Home. Its only
+additions were the three scans in centered trial 4 and four in trial 8.
+It still missed the [five-scan-gap tap](examples/neighborhood-touch-a4.log.gz).
+On four longer gestures shortened to a four-scan gap in replay it
+reported only 3 of 16 tap scans.
+
+### A false press in the same window
+
+Two neighbors rejected the previous overshoots, late disturbances and
+post-lift cases. The late disturbances arrived after the opportunity
+for an extra report had closed. So we moved a disturbance to the first
+scan after the four-scan decision in trial 8.
+
+Starting with the last clear sample, set 52 and 57 to −128. Adding
+142 counts to both 62 and 67 produced no report. Adding 143 produced
+a peak of 307 against the threshold of 180. A one-scan disturbance
+gave one report and a four-scan disturbance gave four. Ordinary
+five-scan recovery stayed clear. These injections demonstrate a
+failure mode. Its frequency on a real panel remains unknown.

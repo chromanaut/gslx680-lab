@@ -146,3 +146,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [76. Separate onset and continuation](startup.md#76-separate-onset-and-continuation) | [Can we relax the rebound check after a tap starts?](../../FINDINGS.md#76-can-we-relax-the-rebound-check-after-a-tap-starts) |
 | [79. Compare neighbor rises at onset](startup.md#79-compare-neighbor-rises-at-onset) | [Can the size of a neighboring rise rule out a false press?](../../FINDINGS.md#79-can-the-size-of-a-neighboring-rise-rule-out-a-false-press) |
 | [80. Wait one scan on ambiguous presses](startup.md#80-wait-one-scan-on-ambiguous-presses) | [Can one more scan confirm an ambiguous tap?](../../FINDINGS.md#80-can-one-more-scan-confirm-an-ambiguous-tap) |
+| [81. Isolate the four-scan gap](startup.md#81-isolate-the-four-scan-gap) | [Why did the four-scan retap disappear?](../../FINDINGS.md#81-why-did-the-four-scan-retap-disappear) |
