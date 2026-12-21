@@ -49,6 +49,8 @@ on light holds and simulated disturbances.
 [Experiment 69](experiments/startup.md#69-replay-the-five-scan-gap)
 compares earlier corrections on short retaps and simulates a rebound
 on one electrode.
+Run `python3 -m lab.retap_confirm` to [check the returning signal](experiments/startup.md#70-confirm-a-provisional-correction)
+against simultaneous rebounds on neighboring electrodes.
 
 ## Terminal reports
 

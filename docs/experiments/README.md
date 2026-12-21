@@ -135,3 +135,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [67. Record the neighborhood after a retap](startup.md#67-record-the-neighborhood-after-a-retap) | [What do the eight neighbors see after a retap?](../../FINDINGS.md#67-what-do-the-eight-neighbors-see-after-a-retap) |
 | [68. Follow the starting touch](startup.md#68-follow-the-starting-touch) | [Can the recorder follow a held touch?](../../FINDINGS.md#68-can-the-recorder-follow-a-held-touch) |
 | [69. Replay the five-scan gap](startup.md#69-replay-the-five-scan-gap) | [Can five clear scans be enough for a retap?](../../FINDINGS.md#69-can-five-clear-scans-be-enough-for-a-retap) |
+| [70. Confirm a provisional correction](startup.md#70-confirm-a-provisional-correction) | [Can the return confirm an early correction?](../../FINDINGS.md#70-can-the-return-confirm-an-early-correction) |

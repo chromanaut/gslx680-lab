@@ -2315,3 +2315,49 @@ that electrode. This simulation shows a failure mode. It gives no
 estimate of how often the panel does this. Next, test whether the return
 itself can confirm a provisional correction without dropping weak
 touches at either end of a hold.
+
+## 70. Can the return confirm an early correction?
+
+**A check on four electrodes recovered the missed retap and the split
+hold, but its margin was only six counts.** Keep this in replay. A
+wider disturbance still fooled it.
+
+The [comparison](docs/experiments/startup.md#70-confirm-a-provisional-correction)
+reused all 89 starts from experiment 69. Every candidate kept the ordinary
+reports and only added points on quiet scans. All five recovered scans
+140–143 of the [missed tap](examples/neighborhood-touch-a4.log.gz)
+and all 16 scans of the [following hold](examples/second-retaps-a4.log.gz)
+that previously split. Clean retaps rose from 77 to 78 of 83. Home
+stayed unchanged. None of the additions fell outside reference contacts.
+
+To test a false return, let channels 67 and 77 rise partway back to
+their startup values (−128 each) over the 111 clear scans before that
+hold. Keep the recorded background, then add 64 counts to one or two
+more neighbors. The last three columns count active scans in these
+simulations.
+
+| Check | Added scans in recordings | Pair alone | Also raise 62 | Also raise 62 and 72 |
+|---|---:|---:|---:|---:|
+| Five stable scans | 0 | 0 | 0 | 0 |
+| Pair | 15 | 111 | 111 | 111 |
+| Away from baseline | 15 | 111 | 111 | 111 |
+| Positive neighbor | 13 | 0 | 0 | 0 |
+| Third electrode | 15 | 1 | 111 | 111 |
+| Fourth electrode | 15 | 0 | 0 | 111 |
+
+- Every check rejected the isolated rebound from experiment 69.
+  Returning both 52 and 57 to zero fooled Pair. Setting them to −128
+  and +64 fooled Positive too. Positive also missed the extra onsets
+  in trials five and six of experiment 63.
+- Third accepted the partial pair on scan 250, immediately before
+  the next hold. Channel 62 rose 39.5 counts above the median change.
+  On the missed tap's first scan its rise was only 38.5. Raising that
+  threshold enough to reject the former would lose the latter.
+- Fourth also needed 56, which rose 37.5 counts on the first scan.
+  [Reducing that reading by six](tests/test_retap_confirm.py) delayed
+  the tap by one scan. The projected peak fell from 501 to 106.
+
+These are sensitivity tests on recorded rows. They give no frequency
+for correlated rebounds on a reader. Next, check whether the signals
+**start rising together**. In the partial-pair simulation the first
+two electrodes had already been high for 110 scans when 62 rose.

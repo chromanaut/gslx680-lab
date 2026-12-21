@@ -785,3 +785,40 @@ the tap, repeat the final sample with just electrode 52 back at zero.
 Check whether the resulting peak reaches 180. The tests also cover a
 pair of drops returning together and weak contact at onset and lift.
 See the [results](../../FINDINGS.md#69-can-five-clear-scans-be-enough-for-a-retap).
+
+## 70. Confirm a provisional correction
+
+Run the [offline comparison](../../lab/retap_confirm.py) and the
+[regression cases](../../tests/test_retap_confirm.py).
+
+```sh
+python3 -m lab.retap_confirm
+python3 -m unittest tests.test_retap_confirm
+```
+
+Use the [same inputs and scoring](#69-replay-the-five-scan-gap).
+Run the ordinary five-scan rule and settling +64 independently.
+Keep ordinary peaks at or above 180 and all Home decisions. On a
+quiet screen, allow a proposed peak of at least 180 for this scan only.
+Neither history sees that decision. Save the raw screen readings on
+the scan that first proposes the correction.
+
+Compare these checks on physical neighbors in the recorded rows.
+
+- **Pair** requires another provisionally shifted electrode reaching
+  64 after correction.
+- **Away** adds a requirement that both original differences be more
+  than 64 counts from the current median of unshifted screen electrodes.
+- **Positive** starts from Pair. The peak electrode must be more than
+  64 below that median and any neighbor at least 32 above it.
+- **Third** and **Fourth** start from Away. Require one or two other
+  neighbors of the peak to rise at least 32 counts above the median
+  change of all recorded screen electrodes since the saved scan.
+
+Repeat scan 139 of the missed tap as scan 140. Return 52 to zero alone,
+then with 57. Also test 52 at −128 with 57 at +64 or +128. On the split
+hold recording, repeat the [late rebound](#65-retry-after-a-retap) and
+inject partial returns on scans 140–250. Count screen activity before
+tracking. The tests also vary channel 56 on the actual tap and preserve
+the weak onset and lift from experiments 68 and 67.
+See the [results](../../FINDINGS.md#70-can-the-return-confirm-an-early-correction).
