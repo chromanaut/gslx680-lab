@@ -85,6 +85,8 @@ on recorded retaps and simulated rebounds.
 Run `python3 -m lab.second_lift examples/second-lift-a4lite.log.gz` to
 [check for false presses after lift](experiments/startup.md#89-lift-after-a-bottom-tap)
 without a deliberate retap.
+Run `python3 -m lab.grid_recovery examples/grid-lifts-a4lite.log.gz` to
+[compare full-grid recovery with four recorded rows](experiments/startup.md#90-record-the-full-grid-through-lift).
 
 ## Terminal reports
 

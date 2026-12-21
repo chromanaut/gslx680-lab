@@ -180,11 +180,11 @@ static bool read_window(uint8_t reg, void* data, unsigned n) {
   return result('M', reg, n, i2c_master_receive(touch, data, n, timeout));
 }
 
-static bool memory(unsigned addr, uint8_t* data, size_t left) {
+static bool read_pages(unsigned addr, uint8_t* data, size_t left, unsigned chunk) {
   while (left) {
     unsigned off = addr % 128;
     unsigned n = left < 128 - off ? left : 128 - off;
-    if (n > 32) n = 32;
+    if (n > chunk) n = chunk;
     uint32_t discard;
     uint32_t page = addr / 128;
     if (!write_reg(0xf0, (uint8_t*)&page, 4)) return false;
@@ -197,12 +197,17 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
   return true;
 }
 
+static bool memory(unsigned addr, uint8_t* data, size_t left) {
+  return read_pages(addr, data, left, 32);
+}
+
 #define SHORT_SIGNATURE 0x47534c4a
 #define SECOND_SIGNATURE 0x47534c50
 #define BOUNDARY_SIGNATURE 0x47534c4c
 #define BOUNDARY_SHORT_SIGNATURE 0x47534c4d
 #define BOUNDARY_PAIRED_SIGNATURE 0x47534c4e
 #define BOUNDARY_SECOND_SIGNATURE 0x47534c4f
+#define HELD_GRID 0x0d
 #define HELD_REFERENCE 0x0b
 #define HELD_FOLLOW 0x0c
 #define HELD_NEIGHBORHOOD 0x04
@@ -210,9 +215,9 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 #define HELD_SECOND 0x08
 
 // HELD_NEIGHBORHOOD uses the second-lowest image with two more rows from the same scan slot.
-static bool held_second(char tag) { return tag == HELD_SECOND || tag == HELD_NEIGHBORHOOD; }
+static bool held_second(char tag) { return tag == HELD_SECOND || tag == HELD_NEIGHBORHOOD || tag == HELD_GRID; }
 static bool held_short(char tag) { return tag == HELD_EIGHT || held_second(tag); }
-static unsigned held_width(char tag) { return tag == HELD_NEIGHBORHOOD ? 40 : 20; }
+static unsigned held_width(char tag) { return tag == HELD_GRID ? 140 : tag == HELD_NEIGHBORHOOD ? 40 : 20; }
 static bool held_bezel(char tag) { return tag == 'P' || held_short(tag); }
 static unsigned held_first(char tag) { return held_short(tag) ? 17 : 65; }
 
@@ -228,16 +233,28 @@ static uint32_t held_signature(char tag) {
   return tag == '(' ? 0x47534c37 : 0;
 }
 
+// Larger snapshots need faster page reads. Keep reset, upload and other probes at 100 kHz.
+static i2c_master_dev_handle_t neighborhood_reader, grid_reader;
+
 static bool held_sums(char tag, unsigned first, uint32_t index, char phase) {
   unsigned width = held_width(tag);
-  uint32_t sums[2][41];
+  static uint32_t sums[2][141];
   for (unsigned bank = 0; bank < 2; ++bank) {
     unsigned base = 0x4e80 + 640 * bank;
+    if (tag == HELD_GRID) {
+      if (!read_pages(base, (uint8_t*)sums[bank], sizeof sums[bank], 64)) return false;
+      continue;
+    }
     if (!memory(base + 4 * first, (uint8_t*)sums[bank], 4 * width)) return false;
     if (held_bezel(tag) && !memory(base + 4 * 140, (uint8_t*)&sums[bank][width], 4)) return false;
   }
-  char line[768];
-  char label = tag == HELD_NEIGHBORHOOD ? 'n' : tag == HELD_SECOND ? 'S' : tag == HELD_EIGHT ? '8' : tag;
+  // The longest grid header is 2,541 bytes. Keep it off the main task stack.
+  static char line[2560];
+  char label = tag;
+  if (tag == HELD_GRID) label = 'g';
+  if (tag == HELD_NEIGHBORHOOD) label = 'n';
+  if (tag == HELD_SECOND) label = 'S';
+  if (tag == HELD_EIGHT) label = '8';
   int pos = phase ? snprintf(line, sizeof line, "%c %u ", phase, first) : 0;
   pos += snprintf(line + pos, sizeof line - pos, "%c %lu", label, index);
   for (unsigned bank = 0; bank < 2; ++bank)
@@ -253,6 +270,7 @@ static bool held_start(char tag, unsigned first, char phase) {
     case '(': if (!upload(irq_touch, sizeof irq_touch)) return false; break;
     case '{': if (!upload(recovery, sizeof recovery)) return false; break;
     case HELD_EIGHT: if (!upload(combined8, sizeof combined8)) return false; break;
+    case HELD_GRID:
     case HELD_NEIGHBORHOOD:
     case HELD_SECOND: if (!upload(combined_second, sizeof combined_second)) return false; break;
     case 'P': if (!upload(bezel5, sizeof bezel5)) return false; break;
@@ -271,16 +289,17 @@ static bool held_start(char tag, unsigned first, char phase) {
       return false;
     }
   } while (state[0] != held_signature(tag) || state[1] != held_first(tag));
-  return held_sums(tag, first, state[2], phase);
+  // Fetch both full banks before scan 17 leaves the eight-slot ring.
+  i2c_master_dev_handle_t normal = touch;
+  if (tag == HELD_GRID) touch = grid_reader;
+  bool ok = held_sums(tag, first, state[2], phase);
+  touch = normal;
+  return ok;
 }
-
-// Four rows exceed one scan interval at 100 kHz. Only the neighborhood
-// recorder uses faster reads. Keep uploads and other probes at 100 kHz.
-static i2c_master_dev_handle_t neighborhood_reader;
 
 static bool held_frame(unsigned scan, char tag, unsigned first) {
   unsigned width = held_width(tag);
-  uint32_t state[2], header[3], values[21], bezel_delta;
+  uint32_t state[2], header[3], values[70], bezel_delta;
   bool recover = tag != '(';
   uint32_t signature = held_signature(tag);
   int64_t deadline = esp_timer_get_time() + 100000;
@@ -296,16 +315,23 @@ static bool held_frame(unsigned scan, char tag, unsigned first) {
   // Include the previous word so that the page ends with an 8-byte read.
   unsigned begin = addr + 12 + 2 * first;
   unsigned skip = begin % 128 == 0x5c ? 1 : 0;
-  if (!memory(addr, (uint8_t*)header, recover ? 12 : 8) ||
-      !memory(begin - 4 * skip, (uint8_t*)values, 2 * width + 4 * skip) ||
-      (held_bezel(tag) && !memory(addr + 12 + 2 * 140, (uint8_t*)&bezel_delta, 4)) ||
-      !read_reg(0xb0, state, sizeof state)) return false;
+  if (tag == HELD_GRID) {
+    // Aligned reads include the slot header, all screen cells, Home and padding.
+    uint32_t slot[74];
+    if (!read_pages(addr, (uint8_t*)slot, sizeof slot, 64)) return false;
+    memcpy(header, slot, sizeof header);
+    memcpy(values, slot + 3, 2 * width);
+    bezel_delta = slot[73];
+  } else if (!memory(addr, (uint8_t*)header, recover ? 12 : 8) ||
+             !memory(begin - 4 * skip, (uint8_t*)values, 2 * width + 4 * skip) ||
+             (held_bezel(tag) && !memory(addr + 12 + 2 * 140, (uint8_t*)&bezel_delta, 4))) return false;
+  if (!read_reg(0xb0, state, sizeof state)) return false;
   // Leave one scan of margin for the controller invalidating the next slot.
   if (header[0] != scan || state[0] != signature || state[1] < scan || state[1] >= scan + 7) {
     snprintf(error, sizeof error, "ERROR expected held scan %u, got %lu at %lu", scan, header[0], state[1]);
     return false;
   }
-  char line[384];
+  char line[832];
   int pos = snprintf(line, sizeof line, ") %u %lu %08lx", scan, state[1], header[1]);
   if (recover) pos += snprintf(line + pos, sizeof line - pos, " %08lx", header[2]);
   for (unsigned i = 0; i < width / 2; ++i) pos += snprintf(line + pos, sizeof line - pos, " %08lx", values[i + skip]);
@@ -1222,7 +1248,7 @@ static bool combined_row(unsigned row, char tag) {
 }
 
 void app_main(void) {
-  usb_serial_jtag_driver_config_t cfg = {.tx_buffer_size = 2048, .rx_buffer_size = 256};
+  usb_serial_jtag_driver_config_t cfg = {.tx_buffer_size = 4096, .rx_buffer_size = 256};
   ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&cfg));
   bool ready = board(), scanning = false;
   unsigned row = 16, trial = 0, first = 0;
@@ -1254,6 +1280,7 @@ void app_main(void) {
       case '?':
         send_line("A4");
         continue;
+      case HELD_GRID:
       case HELD_EIGHT:
       case HELD_SECOND:
       case HELD_NEIGHBORHOOD:
@@ -1265,6 +1292,10 @@ void app_main(void) {
       case '(':
         tag = 0;
         scanning = false;
+        if (cmd == HELD_GRID && !grid_reader) {
+          i2c_device_config_t cfg = {.device_address = 0x40, .scl_speed_hz = 400000};
+          if (i2c_master_bus_add_device(bus, &cfg, &grid_reader) != ESP_OK) break;
+        }
         row = held_first(cmd);
         first = 70 - held_width(cmd) / 2;
         ok = held_start(cmd, first, 0);
@@ -1300,6 +1331,7 @@ void app_main(void) {
           }
           touch = neighborhood_reader;
         }
+        if (tag == HELD_GRID) touch = grid_reader;
         ok = held_signature(tag) && held_frame(row, tag, first);
         touch = normal;
         if (ok) ++row;

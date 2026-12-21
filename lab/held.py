@@ -9,7 +9,7 @@ import re
 import struct
 from statistics import median
 
-from lab.coordinates import PITCH, THRESHOLD
+from lab.coordinates import PITCH, THRESHOLD, centroid
 from lab.drift import HOME_FLAG
 from lab.home import BOTTOM_ROW, HomeButton, weak_edge
 from lab.neighborhood import support
@@ -18,7 +18,7 @@ from lab.reports import unpack_point
 
 
 # Printable tags already select other probes on the wire.
-SHORT_COMMANDS = {"n": "\x04", "8": "\x06", "S": "\x08"}
+SHORT_COMMANDS = {"g": "\x0d", "n": "\x04", "8": "\x06", "S": "\x08"}
 MODES = {
     "idle": "(", "touch": "(",
     "recover-idle": "{", "recover-touch": "{", "recover-window": "{",
@@ -26,6 +26,7 @@ MODES = {
     "short-idle": "8", "short-retaps": "8",
     "second-idle": "S", "second-retaps": "S",
     "follow-idle": "n", "follow-touch": "n", "follow-retaps": "n", "follow-lifts": "n",
+    "grid-idle": "g", "grid-lifts": "g",
     "follow-pairs": "n", "follow-second-lifts": "n",
     "neighborhood-idle": "n", "neighborhood-touch": "n",
     "five-idle": ".", "five-window": ".",
@@ -37,7 +38,7 @@ LABELS = {
     "P": "combined recovery ", "8": "short baseline ", "S": "second-lowest ",
     "#": "join recovery ", ".": "five-scan recovery ",
 }
-STABLE_SCANS = {"|": 6, "#": 6, ".": 5, "P": 5, "8": 5, "S": 5, "n": 5}
+STABLE_SCANS = {"|": 6, "#": 6, ".": 5, "P": 5, "8": 5, "S": 5, "n": 5, "g": 5}
 
 
 @dataclass(frozen=True)
@@ -82,7 +83,7 @@ class Start:
         self.separate = tag == "P" or short
         samples = 8 if short else 32
         self.scan = self.heartbeat = 2 * samples
-        self.width = 40 if tag == "n" else 20
+        self.width = 140 if tag == "g" else 40 if tag == "n" else 20
         if first is None:
             first = 70 - self.width // 2
         elif tag != "n" or first not in range(0, 101, 10):
@@ -108,7 +109,7 @@ class Start:
         if max(sums) > samples * 65535:
             raise ValueError("invalid baseline sum")
         # The second-lowest program stores the selected reading times eight.
-        if tag in ("S", "n") and any(value % samples for value in sums):
+        if tag in ("S", "n", "g") and any(value % samples for value in sums):
             raise ValueError("invalid scaled second-lowest reading")
         means = [(value + samples // 2) // samples for value in sums]
         self.means = (means[:count], means[count:])
@@ -147,7 +148,13 @@ class Start:
             screen = status & 0xffff
             if home != (corrected >= THRESHOLD) or bool(point) != (screen >= THRESHOLD):
                 raise ValueError("independent report disagrees with corrected peaks")
-            if screen < max(d + s for d, s in zip(delta[:self.width], self.rule.shift)):
+            levels = [d + s for d, s in zip(delta[:self.width], self.rule.shift)]
+            if self.tag == "g":
+                if screen != max(0, max(levels)):
+                    raise ValueError("full grid disagrees with screen peak")
+                if point and unpack_point(point) != centroid(levels, levels.index(screen)):
+                    raise ValueError("full grid disagrees with screen coordinates")
+            elif screen < max(levels):
                 raise ValueError("screen peak below recorded channels")
             # Recovery closes on either region. The slot stores the screen peak only.
             status = (status & 0xffff0000) | max(screen, corrected)
@@ -454,6 +461,13 @@ def compare_join(trial, start):
     return peaks[::-1] if start.rule.join else peaks
 
 
+def band_start(ys):
+    # Sensor rows run bottom to top. Round the start of a four-row
+    # band centered on the median y to the nearest row.
+    y = median(ys)
+    return 10 * max(0, min(10, 12 - int((y + PITCH / 2) // PITCH)))
+
+
 def select_band(start, read):
     # Screen coordinates cover every row, even outside the four recorded rows.
     ys = []
@@ -466,10 +480,7 @@ def select_band(start, read):
             continue
         ys.append(frame.point[1])
         if len(ys) == 16:
-            # Sensor rows run bottom to top. Round the start of a four-row
-            # band centered on the median y to the nearest row.
-            y = median(ys)
-            return 10 * max(0, min(10, 12 - int((y + PITCH / 2) // PITCH)))
+            return band_start(ys)
     raise ValueError("timed out waiting for a steady screen hold")
 
 
@@ -494,8 +505,8 @@ def follow_start(clear, first, read):
     return selected_start(read("\x0c"), "f", first, reference.means)
 
 
-def clear_start(read):
-    start = Start(read("n"), tag="n")
+def clear_start(read, tag="n"):
+    start = Start(read(tag), tag=tag)
     for _ in range(32):
         if start.frame(read(")")).point is not None or start.rule.state:
             raise ValueError("reference startup was not clear")
@@ -539,6 +550,34 @@ SECOND_CONTACT = (False, True, True, False) * 2
 BEFORE_SECOND = 64
 SECOND_WINDOW = 208
 SECOND_LIFTS = 6
+GRID_RETAPS = (False, True, True, False, False, True)
+GRID_TAP_DELAY = 192
+
+
+def grid_trials(read, cue, idle):
+    """Capture the entire grid through expiry, even if a touch returns."""
+    schedule = (False,) * 2 if idle else GRID_RETAPS
+    for trial, retap in enumerate(schedule, 1):
+        clear = clear_start(read, "g")
+        if not idle:
+            cue(f"{trial}/{len(schedule)} Hold center")
+            select_band(clear, read)  # Same 16 consecutive screen reports as the four-row test.
+        start = Start(read("g"), clear.means, tag="g")
+        for i in range(start.rule.last_scan + 1 - start.scan):
+            if not idle:
+                if i == BEFORE_SECOND:
+                    cue("Tap bottom")
+                if i == BEFORE_SECOND + SECOND_WINDOW:
+                    cue("Lift")
+                if retap and i == BEFORE_SECOND + SECOND_WINDOW + GRID_TAP_DELAY:
+                    cue("Tap center")
+            frame = start.frame(read(")"))
+            if idle and (frame.point is not None or max(frame.peak, frame.bezel) >= THRESHOLD
+                         or (start.rule.state and frame.scan <= start.rule.last_scan)):
+                raise ValueError(f"activity during idle scan {frame.scan}")
+        if idle:
+            cue(f"{trial}/{len(schedule)} grid clear through scan {start.scan}")
+    return f"Recorded {len(schedule)} full-grid trials through expiry"
 
 
 def second_start(read, cue, trial, total, second):
@@ -679,6 +718,8 @@ def experiment(mode, read, cue, *, model=False, compare=False):
     op = MODES[mode]
     if op != "(" and model:
         raise ValueError("use the model with an original held-start recording")
+    if op == "g":
+        return grid_trials(read, cue, mode == "grid-idle")
     if mode == "follow-idle":
         return follow_idle(read, cue)
     if mode == "follow-lifts":

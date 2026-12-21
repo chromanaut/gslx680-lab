@@ -1502,3 +1502,54 @@ pair of scans, take the smaller rise on each physically adjacent pair
 in the four screen rows, then the largest across pairs. Repeat after
 subtracting the median change across the 40 screen electrodes on that
 transition. Never compare scans across resets.
+
+## 90. Record the full grid through lift
+
+Check the [Lite results](../../FINDINGS.md#90-does-distant-recovery-work-across-the-full-grid)
+offline. The paired counts show the current rule first and distant
+recovery second.
+
+```sh
+python3 -m lab.held examples/grid-idle-a4lite.log.gz
+python3 -m lab.grid_recovery examples/grid-lifts-a4lite.log.gz
+python3 -m unittest tests.test_grid_recovery
+```
+
+For a new run, follow the [reader setup](../reader.md) and rebuild the
+bridge with `./build.sh`. Lay the reader flat. Leave the display and
+bezel clear for the first command. Wait for two clear trials and a
+reboot before the second.
+
+```sh
+python run.py a4lite captures/grid-idle-a4lite.log --held-start grid-idle
+python run.py a4lite captures/grid-lifts-a4lite.log --held-start grid-lifts
+python3 -m lab.grid_recovery captures/grid-lifts-a4lite.log
+```
+
+Repeat the [hold, bottom tap and lift](#89-lift-after-a-bottom-tap)
+six times. In rounds 2, 3 and 6, wait for **Tap center** after
+lifting, then tap the original spot once. Otherwise keep both hands
+clear until the next prompt. Every round gets a fresh untouched
+reference and continues through scan 1041 regardless of activity.
+
+The RAM bridge uses 400 kHz for full-grid reads and 100 kHz for
+uploads. The first 32-byte reads fell seven scans behind by scan
+35. Page-bounded reads of up to 64 bytes kept the maximum lag to
+four scans during idle and three during gestures. Reject missing
+or stale slots and check each screen peak, strongest-point centroid
+and Home flag against the recorded differences.
+
+1. Reproduce the controller's ordinary recovery independently from the
+   141 readings per scan. Replay [distant recovery](#86-exclude-the-area-around-a-contact)
+   on those same readings.
+2. Use the strongest calibration offset across both banks and its
+   eight neighbors to locate the center hold and first return after
+   a retap cue against the untouched reference. Count only reports
+   peaking there during that return. Keep other post-lift reports
+   and all Home activity separate. Flag interruptions or additional
+   reports during the hold.
+3. Repeat distant recovery with only the four rows selected from the
+   last 16 placement reports, Home and a proxy for the bottom reports.
+   Compare the decision scan, every correction amount and screen
+   and Home activity on every scan. This checks detection before
+   finger tracking.
