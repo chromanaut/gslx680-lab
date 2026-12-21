@@ -1945,3 +1945,32 @@ python3 -m unittest tests.test_retap_rise_only
    history each time and verify every other report stays unchanged.
    Distinguish a new press from a delayed release by the preceding
    screen report. Score screen presence only.
+
+## 102. Require a rise on an uncorrected neighbor
+
+Reproduce the [results](../../FINDINGS.md#102-can-a-rise-on-an-uncorrected-neighbor-reject-rebounds)
+without a reader.
+
+```sh
+python3 -m lab.retap_neighbor_rise
+python3 -m unittest tests.test_retap_neighbor_rise
+```
+
+1. Repeat [experiment 101](#101-remove-the-raw-neighbor-cutoff).
+   Keep the 180-count peak threshold and the three-neighbor test
+   for onset and continuation. For the nearby correction only, compare
+   requiring a physical neighbor with zero correction to rise by at
+   least 16, 24, 32 or 64. Use each rule's own last clear screen scan.
+   Remove the median change and exclude Home and unrecorded cells.
+2. Replay both pulse durations, the original starts, the marked A4
+   pulse, the earlier release controls and the shortened tap. Repeat
+   the 82 center injections from experiment 101 with full histories.
+3. For the same three center placements, independently return 52, 57,
+   62 and 67 to zero on every quiet scan after corrections are final.
+   Score only the injected scan using the unchanged preceding history.
+   Exclude the reference retap. The six four-cell cases above are
+   included in this sweep.
+4. Separately replay each full sequence with that rebound one or two
+   scans before the tap. Compare the rise at the original onset with
+   the rise on the injected scan. Count reports during the original
+   tap window even if the rebound was rejected.

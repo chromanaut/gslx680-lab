@@ -18,12 +18,17 @@ CLEAR = (False,) * len(RULES)
 ACTIVE = (True,) * len(RULES)
 
 
-def evidence(raw, shifts, previous):
-    """Return the peak rise and the largest neighboring rises, excluding Home."""
+def peak_rises(raw, shifts, previous):
+    """Locate the corrected peak, then measure changes on the raw screen."""
     peak = max(raw, key=lambda c: (raw[c] + shifts.get(c, 0), -c))
     if raw[peak] + shifts.get(peak, 0) < THRESHOLD:
         raise ValueError("missing corrected peak")
-    delta = rises(raw, raw.values(), previous)
+    return peak, rises(raw, raw.values(), previous)
+
+
+def evidence(raw, shifts, previous):
+    """Return the peak rise and the largest neighboring rises, excluding Home."""
+    peak, delta = peak_rises(raw, shifts, previous)
     near = sorted((delta[j] for j in NEIGHBORS[peak] if j in raw), reverse=True)
     return delta[peak], near
 
