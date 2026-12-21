@@ -72,6 +72,10 @@ def main():
     notes = f"""Independent touch firmware for the Eegoread A4 and A4 Lite.
 It tracks up to two screen fingers and reports the bottom-center Home sensor independently.
 
+**Startup fix for v0.2.0 readers.** The program selects SPARC register
+window zero before using the scan pointers. This fixes a startup failure
+observed on the marked A4. The loader and report format are unchanged.
+
 **Breaking change for v0.1.0 readers.** Keep the old release pinned until
 the loader and report decoder are updated together.
 
@@ -90,9 +94,10 @@ the loader and report decoder are updated together.
 
 See [gesture tests]({root}/FINDINGS.md#51-do-finger-ids-survive-live-gestures),
 [interrupt delivery]({root}/FINDINGS.md#52-can-interrupts-deliver-multi-touch-reports)
-and [startup results]({root}/FINDINGS.md#53-does-multi-touch-survive-a-controller-reset).
-Finger identity can be ambiguous when peaks merge. The idle test on this program
-covered two minutes per reader. Overnight stability remains unverified.
+and [register window tests]({root}/REVERSE_ENGINEERING.md#startup-register-window).
+The patched program passed six USB-powered starts on the marked A4.
+Battery cold starts and A4 Lite validation remain open for this patch.
+Finger identity can be ambiguous when peaks merge. Overnight stability remains unverified.
 """
     (args.out / "notes.md").write_text(notes)
     print(notes, end="")

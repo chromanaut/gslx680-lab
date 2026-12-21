@@ -176,6 +176,12 @@ def check_independent(out):
     # Check the wait slot, both scan limits, rounded mean, recovery deadlines,
     # earliest lift and experimental signature, in instruction order.
     live = (out / "combined.text").read_bytes()
+    # Check the release entry before the first windowed operand (%l7).
+    # Preserve the reset nops, clear just PSR.CWP, then allow three
+    # instructions for the write to take effect (nop, sethi, st).
+    if not live.startswith(bytes.fromhex(
+            "01000000 01000000 01000000 85480000 8428a01f 8188a000 01000000 033fc0c0 c0206004")):
+        raise SystemExit("Expected combined to select SPARC window zero at startup")
     short = (out / "combined8.text").read_bytes()
     changes = [(live[i:i+4].hex(), short[i:i+4].hex()) for i in range(0, len(live), 4)
                if live[i:i+4] != short[i:i+4]]

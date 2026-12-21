@@ -80,12 +80,21 @@ The release notes give the SHA-256 hashes of the source archive and the packed p
 Biblionaut checks for new releases separately. A maintainer updates the
 pinned version and both hashes after the reader supports the new protocol.
 
+### Upgrade from v0.2.0
+
+The startup fix keeps the 22-page loader, signature, report and calibration
+unchanged. Update the version and both hashes together. Test each reader
+after a full power-off with USB disconnected. A GPIO3 reset can retain the
+[register window](../REVERSE_ENGINEERING.md#startup-register-window)
+from an earlier program. Check for an advancing counter, then try a page
+turn in each direction and tap Home.
+
 ### Upgrade from v0.1.0
 
 Keep readers on v0.1.0 until they can load and decode the new program.
 The following values describe the live images on the A4 and A4 Lite.
 
-| Reader requirement | v0.1.0 | v0.2.0 |
+| Reader requirement | v0.1.0 | v0.2.x |
 |---|---|---|
 | Assembly entry point | `firmware/recovery5.s` | `firmware/combined.s` |
 | Numbered pages, 129 bytes each | 12 (1,548 bytes) | 22 (2,838 bytes) |

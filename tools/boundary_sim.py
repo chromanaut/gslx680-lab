@@ -18,6 +18,25 @@ def assemble(out, *, names=("boundary", "boundary8", "boundary_pair", "boundary_
     # a latch for the transient GPIO assertion. Never package these images.
     fw = ROOT / "firmware"
     source = (fw / "independent.s").read_text().replace("0xff0", "0x010")
+    # Check the PSR explicitly. The simulator need not reproduce the
+    # physical register alias observed on the A4.
+    if source.count(".text\n") != 1 or source.count("    mov -1, %l7") != 1:
+        raise ValueError("unexpected startup layout for the window test")
+    source = source.replace(".text\n", """.text
+    rd %psr, %g5
+    or %g5, 3, %g5
+    wr %g5, 0, %psr
+    nop
+    nop
+    nop
+    rd %psr, %g5
+""")
+    source = source.replace("    mov -1, %l7", """    rd %psr, %g4
+    xor %g5, %g4, %g4
+    cmp %g4, 3
+    bne sim_done
+    nop
+    mov -1, %l7""")
     source = source.replace("wait_index:\n", 'wait_index:\n.include "boundary_sim.inc"\n')
     (out / "independent.s").write_text(source + "\nsim_done:\n    ba sim_done\n    nop\n")
     coords = (fw / "coordinates.inc").read_text()
@@ -106,6 +125,13 @@ def verify(trial, records):
 if __name__ == "__main__":
     with TemporaryDirectory() as tmp:
         out = Path(tmp)
+        assemble(out, names=("combined",))
+        (out / "sim.bin").write_bytes((out / "combined.text").read_bytes())
+        for scan, words in enumerate(record(out, 65, 24, "combined window 3 startup"), 65):
+            header = (scan << 16) | 0x8000
+            if words != (header, 0, 0, 0, scan, header, 0, 0):
+                raise ValueError(f"unexpected idle report or interrupt after window 3 startup at {scan}")
+        print("Combined selected window zero and delivered 24 clear reports")
         assemble(out)
         trials = list(dict.fromkeys(t for mode in boundary.MODES for t in boundary.schedule(mode)))
         # Simulation only. Exercise both signs immediately around the cutoff.

@@ -199,7 +199,7 @@ done
 wc -c "$out"/*.text
 ```
 
-Each live variant should be 2,696 bytes before packing. Shift 5 is the
+Each live variant should be 2,712 bytes before packing (2,696 at v0.2.0). Shift 5 is the
 release setting. Shift 3 means eight samples per bank. The 13-sample
 and progressive models exist only in Python.
 
