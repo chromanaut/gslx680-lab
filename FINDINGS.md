@@ -2755,3 +2755,54 @@ three simulated tails after lift.
 Ordinary five-scan recovery stayed clear in both simulations. These
 are sensitivity tests on recorded strips. They cannot tell us how often
 the panel produces such signals.
+
+## 80. Can one more scan confirm an ambiguous tap?
+
+**Waiting selectively kept the centered tap that a blanket delay lost.**
+Two real retaps started one scan later. A stronger simulated disturbance
+could still appear as a tap on the first scan. Keep the firmware unchanged.
+
+The [offline replay](docs/experiments/startup.md#80-wait-one-scan-on-ambiguous-presses)
+used 97 starts and 48,892 scans. Each check only affected provisional
+presses. Selective waited when the strongest other neighbor rose less
+than half as much as the stronger member of the pair. Growth also
+required both members of a waiting pair to rise another 32 counts.
+
+| Check | Clean retaps | Missed entirely | Delayed retaps | Centered trial 4 |
+|---|---:|---:|---:|---|
+| [Either](#79-can-the-size-of-a-neighboring-rise-rule-out-a-false-press) | 85/91 | 5 | 0 | One scan |
+| Wait on every provisional press | 84/91 | 6 | 2 | Missed |
+| Selective | 85/91 | 5 | 2 | One scan |
+| Growth | 85/91 | 5 | 2 | One scan |
+
+One further trial had activity before the tap under every check.
+All 24 scans after each retap were clear, including the three simulated
+post-lift variants from experiment 76. The two delays were in
+[second-lowest trial 6](examples/second-retaps-a4.log.gz) and the
+[five-scan-gap tap](examples/neighborhood-touch-a4.log.gz). Both went
+from four active scans to three. Wait also delayed the next holds after
+second-lowest trials 4 and 5.
+
+### What fooled the checks?
+
+Each cell counts simulated presses across 109 placements in one quiet
+recording. The first three rows use the same starting disturbance on
+four electrodes. Ordinary five-scan recovery stayed clear throughout.
+
+| Injected signal | Either | Wait | Selective | Growth |
+|---|---:|---:|---:|---:|
+| One scan | 109 | 0 | 0 | 0 |
+| Two scans, same pair values | 109 | 109 | 109 | 0 |
+| Two scans, pair rises another 32 | 109 | 109 | 109 | 52 |
+| One scan, stronger neighboring rise | 109 | 0 | 105 | 105 |
+
+The stronger neighbors often qualified for immediate reporting.
+When held across all 111 quiet scans, that disturbance kept Selective
+and Growth active for all 111. The separate three-electrode overshoot
+from experiment 79 also fooled Growth when both members rose again.
+
+Growth had little margin on the real five-scan-gap tap. After subtracting
+the median change, electrodes 52 and 57 rose another 45 and 48 counts.
+Lowering just the second sample on 52 by 13 counts preserved the tap.
+Lowering it by 14 lost the entire tap. These injections cannot estimate
+how often a false press occurs on a reader.

@@ -1071,3 +1071,45 @@ Count only the injected scan. Each variation uses the same recording.
 Separately, in trial 4 of `neighborhood-touch-a4`, copy scan 139 over
 140, set 52 to −128 and 57 to +96, then add 0, 31 or 32 to 62.
 Compare the corrected peak with the ordinary five-scan result.
+
+## 80. Wait one scan on ambiguous presses
+
+Replay the [results](../../FINDINGS.md#80-can-one-more-scan-confirm-an-ambiguous-tap)
+without a reader.
+
+```sh
+python3 -m lab.retap_delay
+python3 -m unittest tests.test_retap_delay
+```
+
+Start with [Either](#79-compare-neighbor-rises-at-onset). Keep ordinary
+reports, Home and persistent corrections intact. For delayed presses,
+require the same peak and partner to pass Sustained continuation on the
+next scan. Report only the current scan. Never backfill the first
+scan or extend a release.
+
+- **Wait** delays every provisional pair.
+- **Selective** reports immediately if the largest other rise reaches
+  half the larger rise in the pair. Otherwise it waits.
+- **Growth** uses the same immediate path. For a waiting pair, both
+  electrodes must also rise at least 32 above the median change between
+  the first and second scans. A failed pair stays suppressed until it breaks.
+
+Compare the first report within each reference tap with Either. Count
+a miss if the whole interval is clear. Check the next 24 scans for late
+reports. Repeat the weakened tap and post-lift checks. In the five-scan-gap
+tap reduce electrode 52 by 13 or 14 on scan 141 only.
+
+For experiment 79's three-electrode overshoot, follow the pulse with
+a clear scan, a repeated pulse or a pulse with both pair members 32
+higher. End each trial clear.
+
+For the split-hold recording, inject at each of the first 109 of 111
+quiet scans. This leaves room for a second sample and a clear control.
+Set 67 and 77 to −128 and add 160 to the recorded readings on 62 and 72.
+For the stronger relative rise set 67 to −256 and add 208 instead.
+Also repeat with −128 and 128, and −256 and 96. Test one scan, two
+scans with the same pair values, and two scans with both members raised
+by 32 on the second. Count each placement once if any of those three
+scans reports a press. Separately hold each disturbance across all
+111 scans and count active scans.
