@@ -2637,3 +2637,35 @@ establish how often such signals occur on a reader.
 Changing continuation left the earlier onset problem intact. All
 four rules rejected all 110 delayed disturbances and accepted all
 111 simultaneous onsets in the experiment 71 sweep.
+
+## 77. Does one scan deliver a complete tap?
+
+**One active scan sufficed if the host read it.** The next clear
+completed the tap. Losing the first read erased the one-scan tap.
+The three-scan tap still had two chances to reach the host.
+
+The [offline check](docs/experiments/multi-touch.md#77-compare-one-scan-and-three-scan-taps)
+uses the Python controller model and synthetic interrupt times. Each
+cell counts complete press–release pairs out of 64 attempts.
+
+| Host behavior | One scan | Three scans |
+|---|---:|---:|
+| Read every pulse | 64 | 64 |
+| Recover a missing release pulse after 30 ms | 64 | 64 |
+| Ignore the first press pulse | 0 | 64 |
+
+With the first pulse skipped, 64 clears arrived while idle. None
+counted as releases. The timeout helps only after a press has armed
+it. A separate host check fed the simulated bursts to Biblionaut's
+A4 input driver at `0aea389b`. It emitted the same counts of touch and
+lift events, including when the first read returned an I²C error
+instead of skipping the pulse.
+
+These are simulated inputs. They establish the effect of a lost
+read, without measuring how often the reader misses a pulse under
+load. The RAM probe is ready for the same three runs on hardware.
+
+A false onset lasting just one scan can also reach the reader.
+Keep the [post-lift safeguards](#76-can-we-relax-the-rebound-check-after-a-tap-starts)
+and the controller program unchanged. Extending an ambiguous contact
+would give false touches the same extra chances as real ones.

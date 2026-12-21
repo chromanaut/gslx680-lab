@@ -87,6 +87,9 @@ python3 -m lab.irq examples/irq-oem.log.gz
 python3 -m lab.reader examples/reader-idle.log.gz
 python3 -m lab.reader examples/reader-touch.log.gz
 python3 -m lab.reader examples/reader-missing.log.gz
+python3 -m lab.delivery examples/delivery-normal-a4.log.gz
+python3 -m lab.delivery examples/delivery-missing-a4lite.log.gz
+python3 -m unittest tests.test_delivery
 python3 -m lab.wake examples/wake-control.log.gz
 python3 -m lab.wake examples/wake-periodic.log.gz
 python3 -m lab.wake examples/wake-contact.log.gz

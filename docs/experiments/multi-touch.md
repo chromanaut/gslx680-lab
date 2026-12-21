@@ -205,3 +205,43 @@ touches, corrections or interrupts and a two-minute idle watch. For held
 starts, put the first finger in place before reset. Both held recordings
 now cover 1,512 scans to allow enough time for the last release. Require
 the same lift, overlap and release sequence as before.
+
+## 77. Compare one-scan and three-scan taps
+
+Use the [interrupt recorder](../../REVERSE_ENGINEERING.md#interrupt-driven-multi-touch-reads)
+from experiment 52. The two taps alternate on electrode 52. One reaches
+254 for a single scan. The other reaches 254, 277 and 307 on consecutive
+scans. Each tap ends with two clear scans. These levels come from
+[trial 4](../../FINDINGS.md#75-what-did-the-a4-report-on-real-short-retaps).
+Holding the location fixed isolates duration from finger motion.
+
+Build with `./build.sh`. Leave the screen and bezel clear, and let the
+reader reboot between runs. The bridge supplies the inputs in RAM.
+
+```sh
+python run.py a4 captures/delivery-taps-a4.log --delivery taps
+python run.py a4 captures/delivery-taps-missing-a4.log --delivery taps-missing
+python run.py a4 captures/delivery-taps-skip-a4.log --delivery taps-skip
+```
+
+Each run has 64 pairs. Check every scan number, contact ID and position.
+Count a tap only when a press is followed by a clear. Consecutive active
+reports belong to the same press.
+
+- `taps` reads every interrupt.
+- `taps-missing` suppresses release pulses on the controller. Expect the
+  30 ms active timeout to read each clear before the next tap.
+- `taps-skip` discards the first press interrupt of every tap on the
+  ESP32. A clear without a preceding press counts as a miss.
+
+Run the offline check without a reader.
+
+```sh
+python3 -m unittest tests.test_delivery
+```
+
+The test builds synthetic reports from the Python controller model.
+Its timestamps are illustrative. To check a recording from the bridge,
+run `python3 -m lab.delivery` with the corresponding log path.
+
+See the [results](../../FINDINGS.md#77-does-one-scan-deliver-a-complete-tap).
