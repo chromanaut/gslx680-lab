@@ -25,16 +25,14 @@ def confirm(raw, shifts, anchors, neighbor_checks, *, local):
     return tuple(row)
 
 
-def replay(channels, frames, *, neighbor_checks=()):
-    """Compare experiment 100 and rises alone, with separate last-clear scans."""
+def proposals(channels, frames):
+    """Yield ordinary screen activity and any extra candidate before updating shifts."""
     width = len(channels) - (channels[-1] == 140)
     ordinary = project(frames, width, pause=False)
     distant = Distant(channels, frames[0].scan - 1)
     nearby = ScreenPause(channels, frames[0].scan - 1)
-    anchors = [None] * (2 + len(neighbor_checks))
-    rows = []
     for f, screen, home in zip(frames, ordinary.screen, ordinary.home, strict=True):
-        row = (screen,) * len(anchors)
+        extra = None
         for rule in (distant, nearby):
             if width < len(channels) and (f.samples[-1] + rule.shift[-1] >= THRESHOLD) != home:
                 raise ValueError("changed Home report")
@@ -48,14 +46,27 @@ def replay(channels, frames, *, neighbor_checks=()):
                 raw = dict(zip(channels[:width], f.samples[:width], strict=True))
                 shifts = dict(zip(channels, rule.shift, strict=True))
                 local = rule is nearby and bool(rule.blocked)
-                row = confirm(raw, shifts, anchors, neighbor_checks, local=local)
+                extra = raw, shifts, local
                 break
+        yield screen, extra
+        for rule in (distant, nearby):
+            rule.step(f.scan, f.samples)
+
+
+def replay(channels, frames, *, neighbor_checks=()):
+    """Compare experiment 100 and rises alone, with separate last-clear scans."""
+    width = len(channels) - (channels[-1] == 140)
+    anchors = [None] * (2 + len(neighbor_checks))
+    rows = []
+    for f, (screen, extra) in zip(frames, proposals(channels, frames), strict=True):
+        row = (screen,) * len(anchors)
+        if extra is not None:
+            raw, shifts, local = extra
+            row = confirm(raw, shifts, anchors, neighbor_checks, local=local)
         for j, active in enumerate(row):
             if not active:
                 anchors[j] = f.samples[:width]
         rows.append(row)
-        for rule in (distant, nearby):
-            rule.step(f.scan, f.samples)
     return rows
 
 

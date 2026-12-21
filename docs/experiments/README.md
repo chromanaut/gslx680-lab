@@ -168,3 +168,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [100. Check Home and nearby contacts](startup.md#100-check-home-and-nearby-contacts) | [Can Home or a nearby contact still hide a retap?](../../FINDINGS.md#100-can-home-or-a-nearby-contact-still-hide-a-retap) |
 | [101. Remove the raw neighbor cutoff](startup.md#101-remove-the-raw-neighbor-cutoff) | [Can simultaneous rises replace the raw neighbor cutoff?](../../FINDINGS.md#101-can-simultaneous-rises-replace-the-raw-neighbor-cutoff) |
 | [102. Require a rise on an uncorrected neighbor](startup.md#102-require-a-rise-on-an-uncorrected-neighbor) | [Can a rise on an uncorrected neighbor reject rebounds?](../../FINDINGS.md#102-can-a-rise-on-an-uncorrected-neighbor-reject-rebounds) |
+| [103. Retain the previous clear scan](startup.md#103-retain-the-previous-clear-scan) | [Can the previous clear scan save the next tap?](../../FINDINGS.md#103-can-the-previous-clear-scan-save-the-next-tap) |

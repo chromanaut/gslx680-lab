@@ -112,6 +112,8 @@ Run `python3 -m lab.retap_rise_only` to
 [compare retaps and rebounds without the raw neighbor cutoff](experiments/startup.md#101-remove-the-raw-neighbor-cutoff).
 Run `python3 -m lab.retap_neighbor_rise` to
 [test an uncorrected neighbor's rise against simulated rebounds](experiments/startup.md#102-require-a-rise-on-an-uncorrected-neighbor).
+Run `python3 -m lab.retap_reference` to
+[check retaps after one or more rejected readings](experiments/startup.md#103-retain-the-previous-clear-scan).
 
 ## Terminal reports
 
