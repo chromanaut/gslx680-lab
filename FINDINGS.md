@@ -2267,3 +2267,51 @@ The bridge now starts one word earlier and discards that word, so the
 last transfer on the page starts at `0x78`. Both middle rounds then
 showed clear releases on both scan parities. The logs above contain
 the completed repeat. The underlying bus behavior remains unconfirmed.
+
+## 69. Can five clear scans be enough for a retap?
+
+Yes for the [miss in experiment 67](examples/neighborhood-touch-a4.log.gz),
+but acting on that evidence alone can create a false touch. Keep the
+controller unchanged.
+
+In trial four the finger lifted for scans 135–139. Only two recorded
+electrodes reached a drop of 180 counts during that gap.
+
+| Channel | 135 | 136 | 137 | 138 | 139 | Span, last four |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 52 | −628 | −698 | −700 | −708 | −685 | 23 |
+| 57 | −156 | −189 | −189 | −197 | −181 | 16 |
+
+Channel 52 spans 80 counts over five scans, above the limit of 64.
+Channel 57 starts too shallow. Both neighbors qualify on the last four
+scans. Applying shifts of 621 and 117 after scan 139 brings the tap
+peaks on scans 140–143 from 106, 133, 136 and 118 to 501, 525, 517 and
+498. The controller originally corrected at scan 149, after the tap.
+
+The [offline comparison](docs/experiments/startup.md#69-replay-the-five-scan-gap)
+covered 47,790 scans from 89 starts. The settling rules allow a shallower
+first sample on neighboring electrodes. Changes count individual active
+screen scans relative to the five-scan replay, including later holds.
+
+| Rule | Clean retaps | Gained | Lost | Split hold recovered | Simulated rebound peak |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Five stable scans | 77/83 | 0 | 0 | 7/16 | 29 |
+| Four stable scans | 78/83 | 15 | 1 | 16/16 | 621 |
+| Settling +0 | 78/83 | 9 | 0 | 12/16 | 621 |
+| Settling +64 | 78/83 | 15 | 0 | 16/16 | 621 |
+
+Four scans lose the end of [trial seven](examples/second-retaps-a4.log.gz)
+at scan 797 (195 → 159, below 180). Settling +64 keeps that scan and
+recovers all nine missing scans of the hold after trial four, two other
+onsets and the four-scan retap. All six experiment 68 retaps retain
+their original projected peaks. No extra activity fell outside a
+reference contact and Home activity never changed in the recordings.
+Five retaps still fail the replay score. Missing rows can hide a real
+correction, so these scores describe the recorded channels only.
+
+For the last column, replace the retap with a copy of scan 139 and let
+only channel 52 return to zero. Every faster rule reports a touch on
+that electrode. This simulation shows a failure mode. It gives no
+estimate of how often the panel does this. Next, test whether the return
+itself can confirm a provisional correction without dropping weak
+touches at either end of a hold.

@@ -64,12 +64,16 @@ class Projection:
 def project(frames, span=NOISE, local=False):
     """Use only original deltas for decisions. A correction affects the next scan."""
     rule = Candidate(len(frames[0].samples), frames[0].scan - 1, span, local)
+    return project_with(frames, rule, 20)
+
+
+def project_with(frames, rule, width):
     peaks, home = [], []
     for f in frames:
         values = [d + s for d, s in zip(f.samples, rule.shift, strict=True)]
         rule.step(f.scan, f.samples)
-        peaks.append(max(0, *values[:20]))
-        home.append(len(values) == 21 and values[20] >= THRESHOLD)
+        peaks.append(max(0, *values[:width]))
+        home.append(len(values) > width and values[width] >= THRESHOLD)
     return Projection(rule.state, tuple(rule.shift), tuple(peaks), tuple(home))
 
 
