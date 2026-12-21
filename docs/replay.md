@@ -53,6 +53,8 @@ Run `python3 -m lab.retap_confirm` to [check the returning signal](experiments/s
 against simultaneous rebounds on neighboring electrodes.
 Run `python3 -m lab.retap_timing` to [compare onset and sustained support](experiments/startup.md#71-time-the-returning-signal)
 with delayed and simultaneous disturbances.
+Run `python3 -m lab.idle_rises` to [measure local rises](experiments/startup.md#72-measure-local-rises-at-idle)
+in untouched recordings and around retaps.
 
 ## Terminal reports
 

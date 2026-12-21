@@ -859,3 +859,38 @@ with any activity through scan 250. Also try the extra rise for scan
 keeping the entire original prefix before each injection. Count only
 the injected scan in this last sweep.
 See the [results](../../FINDINGS.md#71-can-timing-separate-a-returning-finger-from-a-rebound).
+
+## 72. Measure local rises at idle
+
+Run the [comparison](../../lab/idle_rises.py) and its
+[tests](../../tests/test_idle_rises.py) offline.
+
+```sh
+python3 -m lab.idle_rises
+python3 -m unittest tests.test_idle_rises
+```
+
+Use the 13 untouched recordings listed in `IDLE`. They contain the
+original screen differences on consecutive scans in two or four rows.
+Keep every reference and reset separate. Exclude Home. Full-grid
+snapshots in the earlier idle logs skip scans, so they cannot supply
+the same measurement. Score the possible edge contact from experiment
+67 separately.
+
+1. Difference successive samples of each electrode. Compare the raw
+   changes with the [experiment 71](#71-time-the-returning-signal)
+   rises after subtracting the median change of the recorded strip.
+2. Count transitions with an adjacent pair rising at least 32. Check
+   whether both rise at least 64 with another neighbor of either
+   member rising at least 32. Use physical adjacency. No proposed
+   correction or screen report is required for this signal check.
+3. Count a center as complete when all its physical neighbors are
+   in the strip. A panel edge has fewer neighbors than an interior
+   location. Never fill missing readings with zero.
+
+For each scorable retap, split off the final transition inside the
+reference-clear gap before the tap. Also measure the 23 transitions
+within the 24 reference-clear scans after the tap. Exclude transitions
+across contact boundaries. Replay Sustained to find new contact onsets
+absent from the ordinary path. Select the highest qualifying peak,
+breaking ties by channel numbers. See the [results](../../FINDINGS.md#72-how-often-do-nearby-electrodes-rise-together-at-idle).
