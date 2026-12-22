@@ -2223,3 +2223,35 @@ python3 -m unittest tests.test_four_scan_rise
    In centered trial 8 also raise channel 52 by five at onset, then
    separately replace the tap with the +194 and +195 disturbances.
    Pad the prefix with quiet scans to test the deadline.
+
+## 111. Shorten Lite retap gaps
+
+Reproduce the [results](../../FINDINGS.md#111-does-the-four-scan-rule-transfer-to-lite-taps)
+without a reader.
+
+```sh
+python3 -m lab.four_scan_lite
+python3 -m unittest tests.test_four_scan_lite
+```
+
+1. Use all twelve retaps from [90](../../examples/grid-lifts-a4lite.log.gz),
+   [94](../../examples/distant-lifts-a4lite.log.gz) and
+   [96](../../examples/distant-movement-a4lite.log.gz). Locate lift and
+   retap from the untouched reference. Replay the original timing first.
+2. Starting at lift, find the earliest four consecutive clear scans
+   that produce a temporary correction on their own and leave an even
+   number of scans to remove. Delete only those intervening pairs.
+   Renumber scans and keep every raw reading from tap through release.
+3. Replay the shortened trace with all earlier history intact. Then
+   replay it starting with only the four selected scans before the tap.
+   In both cases use the [unchanged rules from 110](#110-recheck-the-four-scan-gap).
+   A delay of zero means the tap starts on the only eligible scan.
+   A positive delay means the opportunity passed. `None` in the delay
+   column indicates recovery closed before lift.
+4. Repeat each replay on the same timeline using the four rows selected
+   from the last 16 placement points plus Home. Recalculate corrections
+   and neighbor evidence using only those readings.
+5. Compare the three tap traces (`x` for a report and `.` for a miss).
+   Count activity from lift to tap and after the reference release
+   separately. The onset level is the strongest qualifying neighbor
+   above background for an immediate opportunity.
