@@ -3963,3 +3963,63 @@ early reports. Only the return of 52, 57 and 67 at
 tap without an early report under the new checks. Simultaneous Home
 and center contact gave the same results under both checks.
 The frequency of these disturbances on a reader remains unknown.
+
+## 106. Can a partial rise preserve the next tap?
+
+**Holding the clear reference for one more scan recovered all nine
+missed taps after a single simulated three-cell return. With repeated
+disturbances around the tap, four cases started early and ended late.**
+Keep the firmware unchanged.
+
+The [offline replay](docs/experiments/startup.md#106-retain-the-reference-after-a-partial-rise)
+kept [experiment 105’s every-scan check](#105-can-a-neighbor-reject-rebounds-after-home).
+When the corrected peak and two neighbors rose together but the third
+neighbor fell short, the screen stayed clear. We compared the next scan
+with the last clear reading before that disturbance.
+
+### Three cells returning to zero just before a tap
+
+We used four groups of three electrodes on each of three recorded Lite
+taps. Each column counts placements out of 12. A tap can start early
+and still register during the reference interval.
+
+| Disturbed scans | Previous taps | New taps | Previous early starts | New early starts |
+|---|---:|---:|---:|---:|
+| One | 3 | 12 | 2 | 2 |
+| Two | 0 | 4 | 0 | 4 |
+| Three | 0 | 0 | 0 | 0 |
+
+With one disturbed scan, reports inside the tap rose from 15 to 52
+of 56 reference scans. Adding simultaneous center contact to the
+Home pulse gave identical results. All four taps recovered after two
+disturbed scans started one scan early. Returning all four electrodes
+to zero gave the same results under both rules.
+
+### Where the early reports occurred
+
+Across 29,115 simulated windows before and after the taps, the new rule
+reported activity in eight windows, up from four. Every one ended on
+[scan 590 of experiment 94](examples/distant-lifts-a4lite.log.gz).
+The original peak against the untouched baseline rose from 21 to 61 to
+491 counts on scans 589–591. The reference tap starts at 180 counts,
+so scan 590 counts as early. These simulations cannot establish when
+the finger first touched the glass. Disturbing the readings only
+after lift produced no reports.
+
+### Disturbing both ends of the same tap
+
+We replayed 45 combinations with the same electrodes disturbed
+before and after the tap. The previous rule extended one tap. The
+new rule extended five, including that one. All five started at
+scan 590 and ended on 596 instead of the reference interval 591–595.
+
+Disturbing scans 589 and 590 let the new rule carry scan 588 through
+the tap. At 596, an uncorrected neighbor rose exactly 24 counts
+relative to that older reading, enough to continue reporting contact.
+With disturbance only after lift, the reference was scan 590 and
+the strongest such rise was at most 11.5 counts. Testing each end
+separately missed this interaction.
+
+The 97 original starts, 4,834 recorded Home flags and earlier Home
+timing comparisons stayed unchanged. The shorter tap after a long
+Home press remains unresolved.

@@ -118,6 +118,8 @@ Run `python3 -m lab.home_pause` to
 [compare closing and pausing screen recovery during Home](experiments/startup.md#104-pause-screen-recovery-during-home).
 Run `python3 -m lab.home_neighbor` to
 [check a neighboring electrode after Home](experiments/startup.md#105-check-a-neighbor-after-home).
+Run `python3 -m lab.partial_rise` to
+[test retaps after a partial rise](experiments/startup.md#106-retain-the-reference-after-a-partial-rise).
 
 ## Terminal reports
 
