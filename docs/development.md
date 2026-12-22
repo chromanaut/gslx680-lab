@@ -24,9 +24,12 @@ uses the standard library and the same test discovery as `python3 -m unittest`.
 python3 -m tools.parallel_tests
 ```
 
-By default, up to four worker processes share the modules. Each module
-keeps its setup and teardown together and prints its results when it finishes.
-Use `python3 -m tools.parallel_tests -j 2` to limit the run to two workers.
+The runner defaults to one worker per available CPU, up to the number of
+nonempty suites. Use `python3 -m tools.parallel_tests -j 2` to select two workers.
+Each module keeps its setup and teardown together. After each suite, the
+runner reports the percentage of suites complete, the number of tests run
+and the number of failed suites. Individual suites vary in duration.
+
 For debugging, run `python3 -m unittest -v` sequentially or name one module,
 such as `python3 -m unittest -v tests.test_starts`.
 

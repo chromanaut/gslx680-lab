@@ -4,6 +4,9 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
+
+from tools import parallel_tests
 
 
 def run_tests(**modules):
@@ -20,6 +23,13 @@ def run_tests(**modules):
 
 
 class ParallelTests(unittest.TestCase):
+    def test_default_jobs_use_available_cpus(self):
+        with patch.object(os, "process_cpu_count", create=True) as cpus:
+            cpus.return_value = 10
+            self.assertEqual(parallel_tests.default_jobs(), 10)
+            cpus.return_value = None
+            self.assertEqual(parallel_tests.default_jobs(), 1)
+
     def test_discovery_and_shared_fixtures(self):
         module = """
 import unittest
@@ -42,6 +52,11 @@ class Second(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("Discovered 4 tests, using 2 workers", result.stdout)
         self.assertIn("Ran 4 tests", result.stdout)
+        progress = [s for s in result.stdout.splitlines() if s.startswith("Progress ")]
+        self.assertEqual(progress, [
+            "Progress 1/2 suites complete (50%) | 2/4 tests run | 0/2 suites failed",
+            "Progress 2/2 suites complete (100%) | 4/4 tests run | 0/2 suites failed",
+        ])
         self.assertEqual(result.stdout.count("test_one ("), 2)
         self.assertEqual(result.stdout.count("test_two ("), 2)
 
@@ -61,6 +76,8 @@ class Good(unittest.TestCase):
         self.assertIn("AssertionError: deliberate failure", result.stdout)
         self.assertIn("test_good (", result.stdout)
         self.assertIn("Ran 2 tests", result.stdout)
+        self.assertIn("Progress 2/2 suites complete (100%) | 2/2 tests run | 1/2 suites failed",
+                      result.stdout)
 
     def test_module_skip_does_not_fail_the_worker(self):
         result = run_tests(test_skip='import unittest\nraise unittest.SkipTest("optional tests")')
