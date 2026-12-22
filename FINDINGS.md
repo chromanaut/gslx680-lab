@@ -4541,3 +4541,53 @@ deliberately makes four corrected electrodes rise together. The
 [earlier quiet recordings](#109-do-real-readings-resemble-the-simulated-rebounds)
 never reached these levels. The table shows what can fool a rule,
 without estimating how often that happens on a reader.
+
+## 116. Does the older reference help on fresh A4 retaps?
+
+**No additional tap in this recording.** All three detected taps
+started below 180 and then crossed it without help. None of the three
+misses repeated [experiment 115](#115-can-a-rise-below-threshold-recover-the-marked-retap)'s
+weak crossing. This leaves too little evidence to add that fallback
+to the controller.
+
+The [marked A4 recording](examples/grid-onsets-a4.log.gz) used ordinary
+five-scan recovery after a finger was held through calibration. All
+three pairs matched by location. The untouched calibration provides a
+separate reference for each round. These six deliberately gentle
+retaps measure recovery from held startup on one reader.
+
+| Round | Bottom tap | Reference peak | Live screen levels during retap | Active scans |
+|---|---|---:|---|---:|
+| 1 | No | 198 | 122 | 0/1 |
+| 2 | Yes | 282 | 152, 182, 196, 185 | 3/4 |
+| 3 | Yes | 213 | 127, 119, 123 | 0/3 |
+| 4 | No | 280 | 147, 175, 205, 205, 137 | 2/5 |
+| 5 | No | 376 | 120, 256, 289, 310, 311, 265 | 5/6 |
+| 6 | Yes | 369 | 31, 78, 93, 77 | 0/4 |
+
+Guard and all four experiment 115 variants reproduced the live
+counts, 10 of 23 reference scans. There were no early, late, split
+or Home reports. Both lift-only controls stayed quiet after lift.
+Both [idle windows](examples/grid-onsets-idle-a4.log.gz) reached
+scan 1,041 without a report.
+
+### Why did three taps disappear?
+
+- Round 1 lasted one reference scan. Electrode 67 still had 76 counts
+  of bias after correction. Its peak of 122 could never trigger a retry.
+- In round 3 only electrode 67 qualified for correction in the stable
+  windows between lift and retap. Recovery needs two screen electrodes.
+  The retap peaked on neighboring 62.
+- In round 6 the bottom tap closed ordinary recovery. Replaying Distance
+  corrected electrodes 62 and 67 and recovered all four scans. On scan
+  605 the corrected peak jumped from −41 to 202. After subtracting common
+  movement the three largest neighbor rises were 82, 75 and 28. Guard
+  required 32 on the third. The previous scan was already clear, so
+  looking back an extra scan did not help.
+
+In a separate [replay](docs/experiments/startup.md#116-record-gentle-retaps-on-the-marked-a4),
+the existing [partial-rise rule](#106-can-a-partial-rise-preserve-the-next-tap)
+kept the reference from scan 604 after the failed check on 605. It
+recovered scans 606–608 with a clean release. This is one measured
+gain. The extra reports under [simulated disturbances](#114-which-recovery-rules-work-together)
+still matter when deciding whether to use it.

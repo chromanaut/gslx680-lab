@@ -2381,3 +2381,40 @@ and 77 to the same raw level for a corrected maximum of 152 once
 and 196 three times. Add the listed offsets to electrode 57 alone
 or to both 57 and 52. The later offset applies to each of the last
 three scans. Check the rest of the interval after lift for reports.
+
+## 116. Record gentle retaps on the marked A4
+
+Replay the [results](../../FINDINGS.md#116-does-the-older-reference-help-on-fresh-a4-retaps)
+using the fixed rules from [115](#115-test-a-rise-below-threshold).
+The last two columns separately compare Distance and Partial.
+
+```sh
+python3 -m lab.held examples/grid-onsets-idle-a4.log.gz
+python3 -m lab.grid_onsets examples/grid-onsets-a4.log.gz
+python3 -m unittest tests.test_grid_onsets
+```
+
+For a new run use the [reader setup](../reader.md) and `./build.sh`.
+Lay the reader flat. Keep the screen and Home clear for both idle
+windows and wait for reboot before starting the second command.
+
+```sh
+python run.py a4 captures/grid-onsets-idle-a4.log --held-start grid-idle
+python run.py a4 captures/grid-onsets-a4.log --held-start grid-onsets
+python3 -m lab.grid_onsets captures/grid-onsets-a4.log
+```
+
+1. At **Hold center** hold normally on the center of the screen.
+   Keep that finger still through the next cue.
+2. At **Tap bottom** use the other hand to tap 1 cm above the bottom
+   of the visible display. At **Keep holding** make no second contact.
+3. At **Lift** take both hands off. Only at **Tap center gently**
+   tap the original spot once. Wait for the next round.
+
+Pair rounds 1–2, 3–4 and 5–6. Require the held and returned peaks in
+each pair to match or be physical neighbors. Rounds 7 and 8 end with
+a lift alone, with and without a preceding bottom tap respectively.
+Record all 141 channels through expiry. Use the untouched reference
+to locate the tap independently of any controller report. Score
+reports before, during and after it separately. Check whether a
+rejected proposal actually followed a rise from 116–179.

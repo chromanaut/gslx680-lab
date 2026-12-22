@@ -27,7 +27,7 @@ MODES = {
     "short-idle": "8", "short-retaps": "8",
     "second-idle": "S", "second-retaps": "S",
     "follow-idle": "n", "follow-touch": "n", "follow-retaps": "n", "follow-lifts": "n",
-    "grid-idle": "g", "grid-lifts": "g",
+    "grid-idle": "g", "grid-lifts": "g", "grid-onsets": "g",
     "distant-idle": "d", "distant-lifts": "d", "distant-movement": "d", "distant-replay": "t",
     "follow-pairs": "n", "follow-second-lifts": "n",
     "neighborhood-idle": "n", "neighborhood-touch": "n",
@@ -570,6 +570,8 @@ SECOND_WINDOW = 208
 SECOND_LIFTS = 6
 GRID_RETAPS = (False, True, True, False, False, True)
 GRID_TAP_DELAY = 192
+# Three alternating control/bottom pairs, then two lift-only controls.
+ONSET_TRIALS = tuple((second, i < 6) for i, second in enumerate(SECOND_CONTACT))
 
 
 # Repeat in reverse order so each cue has one early and one late trial.
@@ -583,6 +585,9 @@ def grid_trials(read, cue, mode):
     idle = mode.endswith("-idle")
     if idle:
         schedule = ((None, False),) * 2
+    elif mode == "grid-onsets":
+        schedule = [("Tap bottom" if second else "Keep holding", retap)
+                    for second, retap in ONSET_TRIALS]
     elif mode == "distant-movement":
         schedule = [(action, True) for action in MOVEMENT_CUES]
     else:
@@ -601,7 +606,7 @@ def grid_trials(read, cue, mode):
                 if i == BEFORE_SECOND + SECOND_WINDOW:
                     cue("Lift")
                 if retap and i == BEFORE_SECOND + SECOND_WINDOW + GRID_TAP_DELAY:
-                    cue("Tap center")
+                    cue("Tap center gently" if mode == "grid-onsets" else "Tap center")
             frame = start.frame(read(")"))
             if frame.polls is not None:
                 waits.append(frame.polls)

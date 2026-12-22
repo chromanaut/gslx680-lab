@@ -138,6 +138,8 @@ Use [experiment 114](experiments/startup.md#114-compare-recovery-combinations)
 to compare recovery rules on recorded contacts and simulated disturbances.
 Run `python3 -m lab.below_threshold` to
 [test a rise starting below threshold](experiments/startup.md#115-test-a-rise-below-threshold).
+Run `python3 -m lab.grid_onsets examples/grid-onsets-a4.log.gz` to
+[compare gentle marked A4 retaps with the onset rules](experiments/startup.md#116-record-gentle-retaps-on-the-marked-a4).
 
 ## Terminal reports
 
