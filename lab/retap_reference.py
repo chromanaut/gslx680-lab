@@ -18,15 +18,18 @@ class Reference:
     anchor: tuple[int, ...] | None = None
     active: bool = False
     pending: bool = False
+    retain_partial: bool = False
 
     def step(self, samples, screen, extra, *, require_neighbor=False):
-        """Only a rejected neighbor check at onset may defer replacing the reference."""
+        """Only one rejected onset can defer replacing the clear reference."""
         keep = False
         if extra is not None and self.anchor is not None:
             raw, shifts, local = extra
-            screen = checks(*evidence(raw, shifts, self.anchor))[1]
+            two, three, _ = checks(*evidence(raw, shifts, self.anchor))
+            screen = three
             if screen and (local or require_neighbor) and not qualifies(24, raw, shifts, self.anchor):
                 screen = False
+            if not screen and (three or (self.retain_partial and two)):
                 keep = self.retain and not self.active and not self.pending
         if not screen and not keep:
             self.anchor = samples

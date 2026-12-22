@@ -171,3 +171,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [103. Retain the previous clear scan](startup.md#103-retain-the-previous-clear-scan) | [Can the previous clear scan save the next tap?](../../FINDINGS.md#103-can-the-previous-clear-scan-save-the-next-tap) |
 | [104. Pause screen recovery during Home](startup.md#104-pause-screen-recovery-during-home) | [Can screen recovery resume after Home?](../../FINDINGS.md#104-can-screen-recovery-resume-after-home) |
 | [105. Check a neighbor after Home](startup.md#105-check-a-neighbor-after-home) | [Can a neighbor reject rebounds after Home?](../../FINDINGS.md#105-can-a-neighbor-reject-rebounds-after-home) |
+| [106. Retain the reference after a partial rise](startup.md#106-retain-the-reference-after-a-partial-rise) | [Can a partial rise preserve the next tap?](../../FINDINGS.md#106-can-a-partial-rise-preserve-the-next-tap) |

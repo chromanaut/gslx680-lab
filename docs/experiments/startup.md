@@ -2064,3 +2064,36 @@ python3 -m unittest tests.test_home_neighbor
    immediately after the tap. Separately return all four cells or
    each group of three to zero one scan before the tap. Repeat the
    pre-tap cases with a center pulse simultaneous with Home.
+
+## 106. Retain the reference after a partial rise
+
+Reproduce the [results](../../FINDINGS.md#106-can-a-partial-rise-preserve-the-next-tap)
+without a reader.
+
+```sh
+python3 -m lab.partial_rise
+python3 -m unittest tests.test_partial_rise
+```
+
+1. Start with the [every-scan check](#105-check-a-neighbor-after-home).
+   On a proposed extra report, try retaining the previous clear scan
+   when the peak and two neighbors rise at least 64 counts but the
+   third neighbor rises less than 32. Keep the 24-count independent
+   neighbor check and all acceptance thresholds. Defer replacing the
+   reference only from clear and only once. Never defer a release.
+2. Repeat the original starts and Home pulse timings. Use the same
+   three full-grid Lite retaps as experiment 105. After a one-scan
+   Home pulse just before lift, wait for corrections to settle.
+3. At each quiet position before and after the tap, copy both histories.
+   Return channels 52, 57, 62 and 67 or any three of them to zero for
+   one to three scans. Keep the same channels throughout each run.
+   Stop at the tap boundary or the end of the recording.
+4. Count windows with activity separately from reports inside the
+   reference tap. For windows ending immediately before the tap, follow
+   both histories through release. Cross-check single returns against
+   full replays with Home alone and with simultaneous center contact.
+5. Pair every pre-tap duration and electrode group with a three-scan
+   return on the same cells starting at release. Replay each recording
+   from startup and keep the reference through the tap. Check the
+   pre-tap and tap counts against the isolated sweep, then record every
+   active scan after the reference tap.
