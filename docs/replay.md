@@ -124,6 +124,8 @@ Run `python3 -m lab.no_retap` to
 [check for reports after lift without a retap](experiments/startup.md#107-check-lifts-without-a-retap).
 Run `python3 -m lab.distant_neighbor` to
 [test a neighbor check for distant recovery without Home](experiments/startup.md#108-check-distant-recovery-without-home).
+Run `python3 -m lab.rebound_margins` to
+[compare measured movement with simulated returns to zero](experiments/startup.md#109-measure-recorded-rebounds).
 
 ## Terminal reports
 

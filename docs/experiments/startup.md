@@ -2156,3 +2156,36 @@ python3 -m unittest tests.test_distant_neighbor
    already corrected the screen. Count early, in-window and late
    reports separately, then count taps with neither early nor late
    activity.
+
+## 109. Measure recorded rebounds
+
+Reproduce the [results](../../FINDINGS.md#109-do-real-readings-resemble-the-simulated-rebounds)
+without a reader.
+
+```sh
+python3 -m lab.rebound_margins
+python3 -m unittest tests.test_rebound_margins
+```
+
+1. Use all 18 full-grid Lite trials from experiments 90, 94 and 96.
+   On the marked A4 use the 14 four-row retap trials and both
+   [lift controls](#83-hold-and-lift-without-retapping). Keep earlier
+   edge reports separate. Stop 24 scans after the marked retaps to
+   exclude the later gentle hold. Use the recorded readings throughout.
+2. Label the center lift and tap using the untouched reference.
+   Keep the three scans before and after each tap separate from the
+   remaining quiet scans. Keep trials without retaps separate as well.
+3. Replay both correction paths. Measure each scan before applying
+   decisions from that scan. Check that the nearby path contains
+   every distant correction at the same value. Use this wider set
+   once, including corrections absent from the installed program.
+   Skip scans without an active correction when measuring peaks.
+4. Require all physical neighbors to be visible. Form groups of three
+   and four corrected screen electrodes. If their raw differences
+   returned to zero, the largest correction must reach 180 and the
+   others must neighbor its electrode. Break ties by channel number.
+5. For each group take the largest absolute raw difference from the
+   held baseline. Keep the smallest such distance. Separately compare
+   with each of the prior three scans since lift. Subtract the median
+   change across the recorded screen channels, excluding Home. Keep
+   the largest minimum rise within a group over a common interval.
