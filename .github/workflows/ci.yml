@@ -25,7 +25,7 @@ jobs:
           persist-credentials: false
 
       - name: Run unit tests
-        run: python3 -m unittest -v
+        run: python3 -m tools.parallel_tests
 
       - name: Locate the LLVM tools
         run: |
