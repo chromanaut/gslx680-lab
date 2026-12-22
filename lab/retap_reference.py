@@ -19,6 +19,7 @@ class Reference:
     active: bool = False
     pending: bool = False
     retain_partial: bool = False
+    distant_limit: int | None = None
 
     def step(self, samples, screen, extra, *, require_neighbor=False):
         """Only one rejected onset can defer replacing the clear reference."""
@@ -27,7 +28,8 @@ class Reference:
             raw, shifts, local = extra
             two, three, _ = checks(*evidence(raw, shifts, self.anchor))
             screen = three
-            if screen and (local or require_neighbor) and not qualifies(24, raw, shifts, self.anchor):
+            limit = 24 if local or require_neighbor else self.distant_limit
+            if screen and limit is not None and not qualifies(limit, raw, shifts, self.anchor):
                 screen = False
             if not screen and (three or (self.retain_partial and two)):
                 keep = self.retain and not self.active and not self.pending

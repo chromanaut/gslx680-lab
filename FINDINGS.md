@@ -4062,3 +4062,63 @@ had to rise by 24 counts. Its largest rise at onset was 14. The
 difference comes from that extra check in replay. The experiment
 does not establish how often four electrodes rebound together on a
 reader.
+
+## 108. Can distant recovery require an uncorrected neighbor?
+
+**Both thresholds rejected all 1,962 simulated false touches from
+[experiment 107](#107-can-recovery-report-a-touch-when-no-retap-follows).
+Requiring 24 counts also lost a marked A4 tap after a simulated bottom
+contact. At 15 counts that tap survived by a single count over the
+strongest idle disturbance.** Keep the firmware unchanged.
+
+The [offline comparison](docs/experiments/startup.md#108-check-distant-recovery-without-home)
+changed only extra reports from distant recovery without Home.
+All 97 original starts agreed, including 4,834 recorded Home flags.
+Both reference rules kept 12/12 Lite retaps (68/70 scans) and 12/14
+marked A4 retaps (44/52 scans) on unmodified input. There were no
+spontaneous reports after lift in the six no-retap trials.
+
+### A narrow gap on the marked A4
+
+With a simulated bottom pulse at startup, only [marked A4 trial 5](examples/follow-touch-a4.log.gz)
+changed. All eight neighbors of the peak on electrode 82 were recorded.
+The strongest uncorrected neighbor rose 17, 21, 15 and 22 counts on
+scans 138–141 against the previous rule’s clear reference.
+
+| Required rise | Active scans in that tap | False windows in the affected Lite group |
+|---|---:|---:|
+| None | 4 | 1,962 |
+| 14 | 4 | 3 |
+| 15 | 4 | 0 |
+| 16 | 2 | 0 |
+| 24 | 0 | 0 |
+
+The full sweep at 15 and 24 stayed clear in all 127,746 windows per
+threshold. We chose 15 after seeing these recordings. The one-count
+gap needs independent validation.
+
+### Disturbances on both sides of a tap
+
+In 30 simulations without Home, a prior bottom touch left distant
+recovery responsible for the next tap. Each entry gives the number
+of trials with the specified activity. The last column requires a
+report inside the reference interval and none before or after it.
+
+| Reference rule | Required rise | Early | In tap | Late | In tap only |
+|---|---:|---:|---:|---:|---:|
+| Every scan | None | 8 | 8 | 8 | 0 |
+| Every scan | 24 | 4 | 5 | 1 | 1 |
+| Every scan | 15 | 4 | 5 | 5 | 0 |
+| Partial rise | None | 12 | 18 | 13 | 5 |
+| Partial rise | 24 | 8 | 15 | 5 | 7 |
+| Partial rise | 15 | 8 | 15 | 10 | 5 |
+
+Both thresholds lost activity inside three taps. In all three the old
+rule had reported a continuous touch through the disturbances on both
+sides. Neither threshold removed a tap that previously stayed within
+its reference interval.
+
+In the other 15 simulations without Home, ordinary recovery already
+reported the disturbances. All 15 started early and ended late under
+every variant. Adding Home left all 45 [paired controls](#106-can-a-partial-rise-preserve-the-next-tap)
+unchanged because they already required 24 counts.

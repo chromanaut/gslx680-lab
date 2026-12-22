@@ -35,7 +35,7 @@ class Control:
     first: int
     reports: tuple[int, int]
 
-    def windows(self, cells):
+    def windows(self, cells, *, distant_limit=None):
         """Replay independent starts, keeping history within each disturbance."""
         if not cells or not set(cells) <= self.shifts.keys():
             raise ValueError("expected corrected screen electrodes")
@@ -49,18 +49,19 @@ class Control:
                     yield Window(cells, run[0].scan, length, (0, 0), None)
                 continue
             anchor = self.frames[i - 1].samples[:140]
-            rules = Reference(True, anchor), Reference(True, anchor, retain_partial=True)
+            rules = tuple(Reference(True, anchor, retain_partial=partial, distant_limit=distant_limit)
+                          for partial in (False, True))
             for length, counts in disturbed(rules, run, self.shifts, cells, require_neighbor=guarded):
                 yield Window(cells, run[0].scan, length, counts, None)
 
-    def check(self, window):
+    def check(self, window, *, model=replay):
         """Check a single window against replay from startup, including the quiet tail."""
         frames = self.frames.copy()
         first = window.scan - frames[0].scan
         end = first + window.length
         for i in range(first, end):
             frames[i] = inject(self.trial.start, frames[i], dict.fromkeys(window.cells, 0))
-        rows = replay(self.trial.start.channels, frames)
+        rows = model(self.trial.start.channels, frames)
         if any(any(row) for row in rows[self.trial.lift:first] + rows[end:]):
             raise ValueError("activity outside the injected window")
         if tuple(map(sum, zip(*rows[first:end], strict=True))) != window.reports:

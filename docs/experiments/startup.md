@@ -2127,3 +2127,32 @@ python3 -m unittest tests.test_no_retap
    window on the second run. Check counts and look for reports outside
    each window. For active groups measure the strongest rise on an
    uncorrected neighbor at onset.
+
+## 108. Check distant recovery without Home
+
+Reproduce the [results](../../FINDINGS.md#108-can-distant-recovery-require-an-uncorrected-neighbor)
+without a reader.
+
+```sh
+python3 -m lab.distant_neighbor
+python3 -m unittest tests.test_distant_neighbor
+```
+
+1. Compare the previous rule with minimum rises of 24 and 15 counts on
+   one uncorrected neighbor. Apply this only to extra distant reports.
+   Leave ordinary reports alone and keep the 24-count check for nearby
+   recovery and Home. Run each setting with the every-scan reference
+   first and partial-rise retention second. Each has its own history.
+2. Compare original starts, Lite full-grid retaps, marked A4 retaps,
+   lift and bottom controls. Repeat the marked taps with an extra
+   bottom electrode at threshold on the first scan. Check for changes
+   outside each tap and split reports inside it.
+3. Repeat the [no-retap sweep](#107-check-lifts-without-a-retap)
+   without Home. Check the first and last complete three-scan windows
+   against full replays. Also try 14 and 16 on the four-cell return in
+   experiment 94 round 5 and on marked A4 trial 5 with the bottom pulse.
+4. Repeat the [paired disturbances](#106-retain-the-reference-after-a-partial-rise)
+   with and without Home. Separate trials where ordinary recovery had
+   already corrected the screen. Count early, in-window and late
+   reports separately, then count taps with neither early nor late
+   activity.

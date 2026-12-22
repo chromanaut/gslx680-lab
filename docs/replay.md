@@ -122,6 +122,8 @@ Run `python3 -m lab.partial_rise` to
 [test retaps after a partial rise](experiments/startup.md#106-retain-the-reference-after-a-partial-rise).
 Run `python3 -m lab.no_retap` to
 [check for reports after lift without a retap](experiments/startup.md#107-check-lifts-without-a-retap).
+Run `python3 -m lab.distant_neighbor` to
+[test a neighbor check for distant recovery without Home](experiments/startup.md#108-check-distant-recovery-without-home).
 
 ## Terminal reports
 
