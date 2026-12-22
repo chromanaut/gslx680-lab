@@ -3913,3 +3913,53 @@ path required a rise on an uncorrected neighbor. Only
 still passed. Returning just three cells produced no early reports
 but hid all three taps in both setups. These are constructed inputs.
 The recordings cannot tell us how often this happens on a reader.
+
+## 105. Can a neighbor reject rebounds after Home?
+
+**Checking an uncorrected neighbor on every scan rejected 1,946
+of 1,947 simulated four-cell returns. It also shortened one real
+tap when we simulated a long Home press.** Checking only at onset
+kept the full tap but allowed two delayed releases. Keep the
+firmware unchanged.
+
+The [offline comparison](docs/experiments/startup.md#105-check-a-neighbor-after-home)
+applied the existing 24-count rise check to extra screen reports
+after Home alone paused recovery. All three rules agreed on the
+97 recorded starts and matched all 4,834 Home flags in the overlap
+trials. The 1,024-scan deadline stayed fixed.
+
+### Retaps on the Lite
+
+Each entry gives taps out of 12 and active scans out of 70. The
+short pulses gave the same result with simultaneous center contact.
+None of the six no-retap trials gained a screen report.
+
+| Simulated Home press | [Pause](#104-can-screen-recovery-resume-after-home) | Check every scan | Check onset only |
+|---|---:|---:|---:|
+| One or three scans before lift | 12 / 68 | 12 / 68 | 12 / 68 |
+| Held through lift, four scans left before retap | 8 / 40 | 8 / 40 | 8 / 40 |
+| Five scans left | 10 / 50 | 10 / 48 | 10 / 50 |
+| Six scans left | 12 / 67 | 12 / 65 | 12 / 67 |
+
+Both losses came from [round 6 of experiment 90](examples/grid-lifts-a4lite.log.gz).
+The neighbor passed on scan 629 but rose only 21 counts on 630.
+Checking every scan ended the three-scan tap after its first report.
+
+### Returns to zero after a short Home pulse
+
+We independently returned all four corrected electrodes to zero
+for one scan at each quiet position in three recordings. Pausing
+alone accepted all 1,947. Both checks still accepted
+[scan 590](examples/distant-lifts-a4lite.log.gz) one scan early.
+Checking only at onset also accepted scans 632 and 596 immediately
+after lift in experiments 90 and 94. When those returns lasted three
+scans, the extra reports lasted all three. Checking every scan
+stopped both extensions.
+
+Returning **three** cells immediately before the tap hid it in
+9 of 12 placements under every rule. Two triples at 590 triggered
+early reports. Only the return of 52, 57 and 67 at
+[scan 592](examples/distant-movement-a4lite.log.gz) preserved the
+tap without an early report under the new checks. Simultaneous Home
+and center contact gave the same results under both checks.
+The frequency of these disturbances on a reader remains unknown.

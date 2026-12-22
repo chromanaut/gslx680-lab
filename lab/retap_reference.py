@@ -19,13 +19,13 @@ class Reference:
     active: bool = False
     pending: bool = False
 
-    def step(self, samples, screen, extra):
-        """Only a rejected nearby onset may defer replacing the reference."""
+    def step(self, samples, screen, extra, *, require_neighbor=False):
+        """Only a rejected neighbor check at onset may defer replacing the reference."""
         keep = False
         if extra is not None and self.anchor is not None:
             raw, shifts, local = extra
             screen = checks(*evidence(raw, shifts, self.anchor))[1]
-            if screen and local and not qualifies(24, raw, shifts, self.anchor):
+            if screen and (local or require_neighbor) and not qualifies(24, raw, shifts, self.anchor):
                 screen = False
                 keep = self.retain and not self.active and not self.pending
         if not screen and not keep:

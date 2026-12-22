@@ -37,18 +37,18 @@ def pulse(t, first, length, *, level=THRESHOLD, center=False):
     return frames
 
 
-def history():
-    """Check both policies on original starts, including recorded Home overlaps."""
+def history(*, model=replay):
+    """Check the policies on original starts, including recorded Home overlaps."""
     count = overlaps = scans = home = both = 0
     for name, start, frames, _ in cases():
         count += 1
-        rows = replay(start.channels, frames)
-        if any(a != b for a, b in rows):
+        rows = model(start.channels, frames)
+        if any(len(set(row)) != 1 for row in rows):
             raise ValueError(f"changed historical screen activity in {name}")
         if name.rsplit(" ", 1)[0] in OVERLAPS:
             overlaps += 1
             ordinary = project(frames, start.width, pause=False)
-            if ordinary.home != tuple(f.home for f in frames) or ordinary.screen != tuple(a for a, _ in rows):
+            if ordinary.home != tuple(f.home for f in frames) or ordinary.screen != tuple(row[0] for row in rows):
                 raise ValueError(f"changed overlap reports in {name}")
             scans += len(frames)
             home += sum(ordinary.home)
@@ -56,23 +56,23 @@ def history():
     return count, overlaps, scans, home, both
 
 
-def trials(t):
+def trials(t, *, model=replay, score=score_rows):
     """Compare each pulse with the same unmodified recording."""
     channels = t.start.channels
     begin, end = t.tap
-    original = replay(channels, t.frames)
-    if any(a != b for a, b in original):
+    original = model(channels, t.frames)
+    if any(len(set(row)) != 1 for row in original):
         raise ValueError("changed original grid recording")
 
     def check(first, length, *, center=False, level=THRESHOLD, control=False):
         frames = pulse(t, first, length, center=center, level=level)
-        rows = replay(channels, frames)
-        for i, ((before, _), row) in enumerate(zip(original, rows, strict=True)):
+        rows = model(channels, frames)
+        for i, (before, row) in enumerate(zip(original, rows, strict=True)):
             if control or not begin <= i < end:
-                expected = before or (center and first <= i < first + length)
-                if row != (expected, expected):
+                expected = before[0] or (center and first <= i < first + length)
+                if row != (expected,) * len(row):
                     raise ValueError(f"unexpected screen activity at scan {frames[i].scan}")
-        return score_rows(rows, t.tap)
+        return score(rows, t.tap)
 
     yield "Below threshold", check(t.lift - 1, 1, level=THRESHOLD - 1, control=True)
     for length in (1, 3):
@@ -85,13 +85,13 @@ def trials(t):
             yield f"Home until {gap} scans before retap", check(first, begin - gap - first)
 
 
-def rebound(t, center, cells):
+def rebound(t, center, cells, *, model=replay):
     """Simulate one return to zero just before the reference tap."""
     frames = pulse(t, t.lift - 1, 1, center=center)
     begin, end = t.tap
     i = begin - 1
     frames[i] = inject(t.start, frames[i], dict.fromkeys(cells, 0))
-    rows = replay(t.start.channels, frames)
+    rows = model(t.start.channels, frames)
     return frames[i].scan, rows[i], tuple(map(sum, zip(*rows[begin:end], strict=True)))
 
 
