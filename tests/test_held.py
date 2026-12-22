@@ -64,10 +64,11 @@ class HeldTests(unittest.TestCase):
         self.assertEqual(result, "short baseline idle  30/30 clean trials")
 
     def test_second_idle(self):
-        messages = []
-        result = held.replay(EXAMPLES / "second-idle-a4.log.gz", messages.append)
-        self.assertEqual(messages[0], "Idle reference stayed clear through scan 1041")
-        self.assertEqual(result, "second-lowest idle  30/30 clean trials")
+        for device in ("a4", "a4lite"):
+            messages = []
+            result = held.replay(EXAMPLES / f"second-idle-{device}.log.gz", messages.append)
+            self.assertEqual(messages[0], "Idle reference stayed clear through scan 1041")
+            self.assertEqual(result, "second-lowest idle  30/30 clean trials")
 
     def test_invalid_samples(self):
         for bad in (sums(index=4), sums()[:-1], sums(65536)):

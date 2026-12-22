@@ -132,6 +132,8 @@ Run `python3 -m lab.four_scan_lite` to
 [test measured Lite taps at shorter gaps](experiments/startup.md#111-shorten-lite-retap-gaps).
 Run `python3 -m lab.second_contact examples/second-contact-a4.log.gz` to
 [compare paired center retaps on the marked A4](experiments/startup.md#112-pair-center-retaps-on-the-marked-a4).
+See [experiment 113](experiments/startup.md#113-check-second-lowest-calibration-on-the-lite)
+to replay startup, edge taps, held starts and retaps on the Lite.
 
 ## Terminal reports
 

@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lab import baseline, held
+from lab.lift_replay import intervals
 from lab.paths import EXAMPLES
 from lab.recovery import CLOSED, Recovery
 from run import capture_held
@@ -145,6 +146,34 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(sum("screen 16/16, runs 1, Home 0" in m for m in holds), 8)
         self.assertEqual(holds[4], "Before reset 5, scans 251-266, screen 7/16, runs 2, Home 0")
         self.assertEqual(holds[5], "Before reset 6, scans 257-272, screen 15/16, runs 1, Home 0")
+
+    def test_lite_second_retaps_and_following_holds(self):
+        path = EXAMPLES / "second-retaps-a4lite.log.gz"
+        self.check_capture(path, short=True)
+        result = held.replay(path, lambda _: None)
+        self.assertEqual(result, "second-lowest retaps  6/6 quick, 4/4 long clean trials, 0 unresolved")
+        rounds = list(baseline.starts("second-retaps-a4lite"))
+        self.assertEqual(len(rounds), 11)
+        lengths = []
+        for n, (_, frames) in enumerate(rounds[1:], 1):
+            (begin, end), stop = intervals(frames, n == 10)
+            lengths.append(end - begin)
+            self.assertEqual([i for i, f in enumerate(frames[:stop]) if f.point is not None],
+                             list(range(begin, end)))
+            self.assertFalse(any(f.home for f in frames))
+
+        self.assertEqual(lengths, [3, 5, 5, 4, 4, 3, 20, 5, 4, 5])
+        # A new hold still uses the previous trial's correction until reset.
+        misses = []
+        for n, (start, frames) in enumerate(rounds[:-1], 1):
+            hold = frames[-16:]
+            self.assertTrue(all(f.down and not f.home for f in hold))
+            self.assertTrue(all(f.point is not None for f in hold[1:]))
+            if hold[0].point is None:
+                k = start.channels.index(67)
+                self.assertEqual(hold[0].samples[k] + start.rule.shift[k], hold[0].screen_peak)
+                misses.append((n, hold[0].peak, hold[0].screen_peak, hold[1].screen_peak))
+        self.assertEqual(misses, [(3, 218, 153, 487), (6, 226, 156, 472)])
 
     def test_split_after_partial_recovery(self):
         # Run zero is the untouched reference. The hold for trial five

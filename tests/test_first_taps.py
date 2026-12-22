@@ -10,15 +10,18 @@ from lab import first_taps, gestures, starts
 from lab.paths import EXAMPLES
 
 
-def rows(mode):
-    with gzip.open(EXAMPLES / f"first-taps-{mode}-a4.log.gz", "rt", encoding="ascii") as log:
+def rows(mode, device="a4"):
+    with gzip.open(EXAMPLES / f"first-taps-{mode}-{device}.log.gz", "rt", encoding="ascii") as log:
         return log.read().splitlines()
 
 
 class FirstTapTests(unittest.TestCase):
     def test_capture_and_replay(self):
-        for mode, commands in (("idle", [18, 2]), ("touch", [18, 2, 2, 18]), ("second-touch", [15, 15])):
-            data = rows(mode)
+        for mode, device, commands in (
+            ("idle", "a4", [18, 2]), ("touch", "a4", [18, 2, 2, 18]),
+            ("second-touch", "a4", [15, 15]), ("second-touch", "a4lite", [15, 15]),
+        ):
+            data = rows(mode, device)
             result = first_taps.verify(data)
             port = Mock()
             port.readline.side_effect = [(line + "\n").encode() for line in data[1:-1]]
