@@ -142,6 +142,8 @@ Run `python3 -m lab.grid_onsets examples/grid-onsets-a4.log.gz` to
 [compare gentle marked A4 retaps with the onset rules](experiments/startup.md#116-record-gentle-retaps-on-the-marked-a4).
 Run `python3 -m lab.partial_witness` to
 [check a rising neighbor before retaining a partial rise](experiments/startup.md#117-check-neighbor-support-before-retaining-a-partial-rise).
+Run `python3 -m lab.partial_growth` to
+[test peak growth after a partial rise](experiments/startup.md#118-test-peak-growth-after-a-partial-rise).
 
 ## Terminal reports
 

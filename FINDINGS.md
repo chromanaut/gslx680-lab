@@ -4646,3 +4646,46 @@ scan later. Results were identical with and without a Home pulse.
 These are false scans in four-scan simulations. The corrected peak
 stayed at 202. In the measured A4 tap it rose from 202 to 282 on
 the second scan. Check that difference before changing the firmware.
+
+## 118. Does peak growth confirm a partial rise?
+
+**A rising peak still allowed false touches, and a real tap could
+start while the peak fell.** Keep the firmware unchanged.
+
+We repeated [experiment 117](#117-can-an-uncorrected-neighbor-confirm-a-partial-rise)
+with one extra check on Witness24. Grow1 and Grow64 require the
+corrected peak to increase by at least 1 or 64 counts on the next scan.
+
+### What changed on the readers’ recordings?
+
+- On the [marked A4](examples/grid-onsets-a4.log.gz), the corrected
+  peak rose from 202 to 282. Both checks kept scans 606–608 in round
+  6 and released on time. Both detected 4/6 taps (13/23 scans). The
+  two lift-only controls stayed quiet.
+- In four simulations using [Lite 94, round 3](examples/distant-lifts-a4lite.log.gz),
+  the disturbance ended just as the finger landed. The peak fell
+  from 571 to 426. Both rules lost all five scans (591–595) that
+  Witness24 recovered in each simulation. These are four variations
+  of one measured tap.
+- Across the 90 paired disturbances both rules matched Guard, with
+  four clean taps, 38 early scans and 47 late scans. Across the
+  entire 114–116 replay each added only the three marked A4 scans
+  and lost no Guard reports.
+
+### Can a rising disturbance pass?
+
+Yes. We [raised electrode 67](docs/experiments/startup.md#118-test-peak-growth-after-a-partial-rise)
+on the second scan of the delayed disturbance. Each row gives false
+scans per four-scan window. Both electrode groups gave identical
+results with and without Home.
+
+| Peak increase | Guard | Witness24 | Grow1 | Grow64 |
+|---|---:|---:|---:|---:|
+| 0 | 0 | 3 | 0 | 0 |
+| 1 or 63 | 0 | 3 | 3 | 0 |
+| 64 or 80 | 0 | 3 | 3 | 3 |
+
+The 80-count step matches the measured A4 increase. Raising the
+minimum past that would also reject the tap. A separate signal worth
+testing is whether multiple neighbors rise together on the second
+scan, even when the peak falls.
