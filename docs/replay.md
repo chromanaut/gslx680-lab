@@ -120,6 +120,8 @@ Run `python3 -m lab.home_neighbor` to
 [check a neighboring electrode after Home](experiments/startup.md#105-check-a-neighbor-after-home).
 Run `python3 -m lab.partial_rise` to
 [test retaps after a partial rise](experiments/startup.md#106-retain-the-reference-after-a-partial-rise).
+Run `python3 -m lab.no_retap` to
+[check for reports after lift without a retap](experiments/startup.md#107-check-lifts-without-a-retap).
 
 ## Terminal reports
 

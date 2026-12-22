@@ -2097,3 +2097,33 @@ python3 -m unittest tests.test_partial_rise
    from startup and keep the reference through the tap. Check the
    pre-tap and tap counts against the isolated sweep, then record every
    active scan after the reference tap.
+
+## 107. Check lifts without a retap
+
+Reproduce the [results](../../FINDINGS.md#107-can-recovery-report-a-touch-when-no-retap-follows)
+without a reader.
+
+```sh
+python3 -m lab.no_retap
+python3 -m unittest tests.test_no_retap
+```
+
+1. Select the six full-grid Lite trials without a center retap.
+   Count recorded reports from the first clear reference scan through
+   the end. Replay both [experiment 106](#106-retain-the-reference-after-a-partial-rise)
+   rules on the original samples and with Home raised to 180 on the
+   last held scan. Count screen reports before altering any electrodes
+   on the screen.
+2. Resolve the corrections for each run. Use distant recovery first
+   and keep nearby-only trials separate. Skip the injection sweep
+   if neither path corrected any cells. Wait through the follow-up
+   scan and check that the preceding sample supplies a clear reference.
+3. At each remaining position, return every nonempty subset of the
+   corrected electrodes to zero for one, two or three scans where they
+   fit. Start each window independently and carry the reference through
+   the disturbed scans. Count each window once if any report occurred.
+4. Replay each recording from startup twice more. Disturb all corrected
+   cells in the first complete three-scan window, then in the last
+   window on the second run. Check counts and look for reports outside
+   each window. For active groups measure the strongest rise on an
+   uncorrected neighbor at onset.
