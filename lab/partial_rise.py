@@ -87,12 +87,18 @@ def follow(rules, frames, proposals, begin, end):
     return tap_counts(rows, (0, end - begin))
 
 
-def paired(t, cells, length, *, home=True, model=replay):
+def paired_frames(t, cells, length, *, home=True):
     """Disturb both sides of the tap without resetting its reference at lift."""
     frames = pulse(t, t.lift - 1, 1) if home else t.frames.copy()
     begin, end = t.tap
     for i in (*range(begin - length, begin), *range(end, end + 3)):
         frames[i] = inject(t.start, frames[i], dict.fromkeys(cells, 0))
+    return frames
+
+
+def paired(t, cells, length, *, home=True, model=replay):
+    frames = paired_frames(t, cells, length, home=home)
+    begin, end = t.tap
     rows = model(t.start.channels, frames)
     early = tuple(map(sum, zip(*rows[begin - length:begin], strict=True)))
     late = tuple((frames[i].scan, rows[i]) for i in range(end, len(rows)) if any(rows[i]))

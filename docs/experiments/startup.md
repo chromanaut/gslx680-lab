@@ -2305,3 +2305,47 @@ first. Let the reader reboot between runs.
 3. Run six quick retaps and four longer holds as in experiment 63.
    Compare each retap with the untouched reference. Inspect the
    16 scans before each reset separately for missed or split holds.
+
+## 114. Compare recovery combinations
+
+Run the [comparison](../../FINDINGS.md#114-which-recovery-rules-work-together)
+offline from the repository root.
+
+```sh
+python3 -m lab.combined_recovery
+python3 -m unittest tests.test_combined_recovery
+```
+
+Each rule runs on the same samples. Combine decisions only when
+reporting a screen point. Keep correction histories independent and
+check that ordinary reports and Home survive. This measures possible
+coverage before tracking, without modeling feedback between rules.
+
+| Rule | Decision |
+|---|---|
+| Five | Ordinary five stable scans. |
+| Distance | Resume away from earlier screen contacts as in 86. Home closes recovery. |
+| Guard | Test distant then nearby corrections, allowing a Home pause. Require simultaneous rises and a 24-count rise on an uncorrected neighbor. Retain the clear reference once if only the neighbor check fails. |
+| Partial | Also retain it once if the peak and two neighbors rise but the third falls short. |
+| Lower | Use 15 instead of 24 for distant corrections without a Home pause. Otherwise use Partial. |
+| Level | Add the temporary four-scan correction from 110 to Partial with the 116/64 level check. |
+| Rise | As Level, dropping the 116/64 check. |
+| Settle | Add the sustained pair check from 71 to Level. Cap temporary reports at the original 1,024-scan deadline. |
+
+Read missed, short (one incomplete run), split and full as mutually
+exclusive. The scans column counts all active samples inside the reference.
+Clean requires one run and zero early or late reports. A short tap
+can be clean. Score setup holds separately on their final 16 scans.
+
+- History uses the 91 reference taps from 110, checking from startup
+  through 24 scans after each tap. One start has no reference retap.
+  Score Lite 113 through the start of the next hold or the recording end.
+- For the matched pairs in 87 and 112, restore the measured bottom
+  peaks on a distant electrode outside the center rows. Check ordinary
+  reports against the recorder. Count early reports only from lift.
+  Grid uses all recorded electrodes at the original timing.
+- Short and Isolated use 111's bank-matched gaps with and without
+  earlier history. Bottom pulse adds a single startup contact.
+  Paired changes samples before and after a tap with and without
+  a Home pulse. The final rows count false scans in selected quiet
+  intervals from 71, 110 and 107.

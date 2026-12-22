@@ -179,3 +179,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [111. Shorten Lite retap gaps](startup.md#111-shorten-lite-retap-gaps) | [Does the four-scan rule transfer to Lite taps?](../../FINDINGS.md#111-does-the-four-scan-rule-transfer-to-lite-taps) |
 | [112. Pair center retaps on the marked A4](startup.md#112-pair-center-retaps-on-the-marked-a4) | [Can a bottom tap also interrupt recovery on the marked A4?](../../FINDINGS.md#112-can-a-bottom-tap-also-interrupt-recovery-on-the-marked-a4) |
 | [113. Check second-lowest calibration on the Lite](startup.md#113-check-second-lowest-calibration-on-the-lite) | [Does second-lowest calibration work on the A4 Lite?](../../FINDINGS.md#113-does-second-lowest-calibration-work-on-the-a4-lite) |
+| [114. Compare recovery combinations](startup.md#114-compare-recovery-combinations) | [Which recovery rules work together?](../../FINDINGS.md#114-which-recovery-rules-work-together) |
