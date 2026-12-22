@@ -4300,3 +4300,55 @@ in five starts. At the original timings this raised apparent detection
 from 9 to 11 taps and from 48 to 57 scans. In the isolated test the
 four rows and full grid agreed on every tap scan under every rule.
 The difference came from losing earlier contact history.
+
+## 112. Can a bottom tap also interrupt recovery on the marked A4?
+
+**Yes.** In two trials the bottom tap closed recovery while the
+center finger was still down. Replaying the same center readings
+without the bottom reports restored both missed retaps. Two control
+retaps also failed, so a bottom tap explains only some misses.
+
+The [idle check](examples/second-contact-idle-a4.log.gz) passed all
+11 bands with a peak of 31 against 180. All four pairs in the
+[gesture recording](examples/second-contact-a4.log.gz) met the
+[Lite matching criteria](docs/experiments/startup.md#87-pair-center-retaps-with-a-second-contact).
+The RAM probe used the experimental second-lowest calibration with
+ordinary five-scan recovery. It counted screen reports before finger
+tracking. These results describe held starts on one marked A4.
+
+### Which taps registered?
+
+Each cell counts active scans during the retap divided by scans in
+the untouched reference. The last column replays the [distance rule](#86-does-distance-protect-recovery-from-a-second-touch)
+on the recorded center rows using the observed bottom reports.
+
+| Pair | Control and bottom trials | Control | After bottom tap | After bottom tap in replay |
+|---|---|---:|---:|---:|
+| 1 | 1 and 2 | 1/3 | 0/6 | 4/6 |
+| 2 | 4 and 3 | 3/6 | 0/5 | 5/5 |
+| 3 | 5 and 6 | 0/6 | 0/6 | 0/6 |
+| 4 | 8 and 7 | 0/5 | 1/4 | 1/4 |
+
+Each bottom tap closed recovery on its first report. On trials 2 and
+3 the center retap peaked on electrode 62, the same one held during
+startup. The controller peaked at 102 and 128 against untouched peaks
+of 314 and 365. The distance rule corrected the center on scans 363
+and 362 respectively. Omitting the bottom reports in ordinary replay
+gave the same corrections and tap peaks. No control response changed.
+There were no Home reports or extra reports after lift.
+
+### Why did three retaps still fail in replay?
+
+- **Trial 5, control.** The controller corrected electrodes 62 and 67.
+  The retap peaked on neighboring 57, which retained 148 counts of
+  bias on that scan. Its reference peak of 292 became 144, below 180.
+- **Trials 6 and 8, bottom and control.** Only one recorded electrode
+  qualified in any five-scan window between lift and retap, 57 in
+  trial 6 and 62 in trial 8. Screen recovery needs two. Removing the
+  bottom reports in trial 6 still gave no correction.
+
+The [Lite](#87-can-a-real-bottom-tap-interfere-with-a-center-retap)
+also missed a same-spot retap after bottom contact. Both experiments
+recorded only four center rows plus bottom reports. The [replay](docs/experiments/startup.md#112-pair-center-retaps-on-the-marked-a4)
+cannot establish how a different controller program would respond
+to the full grid. Keep the release unchanged.
