@@ -4413,3 +4413,72 @@ measures screen points before tracking on one reader. The shortest
 gap was six scans. Shorter gaps, interference from a second touch
 and overnight stability remain separate checks. The release still
 uses 32 readings per bank.
+
+## 114. Which recovery rules work together?
+
+**Keep the release unchanged.** Guard recovered all 12 full-grid
+Lite retaps and kept the no-retap recordings quiet. It still missed
+two marked A4 retaps after bottom contact. The only combination that
+repaired the split hold also turned a simulated disturbance into
+111 consecutive screen reports.
+
+### Recorded contacts
+
+Each cell counts continuous retaps with no extra reports in the
+surrounding check. Parentheses show active scans within those
+reference windows, including taps with extra reports.
+The [replay](docs/experiments/startup.md#114-compare-recovery-combinations)
+scores screen presence before tracking. The groups overlap and
+should be read separately.
+
+| Rule | Earlier taps (91) | Lite full grid (12) | Lite after bottom (3) | A4 after bottom (4) |
+|---|---:|---:|---:|---:|
+| Five | 83 (1,771) | 9 (48) | 2 (8) | 1 (1) |
+| Distance | 83 (1,771) | 11 (58) | 3 (13) | 3 (10) |
+| Guard, Partial or Lower | 83 (1,772) | 12 (68) | 3 (13) | 2 (6) |
+| Level or Rise | 85 (1,779) | 12 (68) | 3 (13) | 2 (6) |
+| Settle | 86 (1,784) | 12 (68) | 3 (13) | 2 (6) |
+
+Guard covered 68 of 70 Lite grid scans. Ten taps were complete and
+two started or ended short. Without the bottom tap every rule detected
+three of three Lite and two of four A4 controls.
+
+On the earlier 59 setup holds, Five gave 57 full holds, one short
+and one split. Only Settle gave 59 full holds. All rules preserved
+[experiment 113](examples/second-retaps-a4lite.log.gz)'s 58/58 tap
+scans and the two one-scan delays in its ten setup holds. The five Home
+overlap recordings and 16 marked lift controls matched the recorded
+reports. All six Lite lifts without a retap stayed quiet after lift.
+
+### Why did Guard lose a marked A4 tap?
+
+In [trial 2](examples/second-contact-a4.log.gz) Distance recovered
+four of six scans. On scan 488 the untouched reference reached 263
+but the corrected peak was only 152. Guard treated that scan as
+clear. By scan 489 the peak reached 196, above 180. The rise after
+subtracting common drift was now just 42 against a required 64.
+Lowering the separate neighbor cutoff from 24 to 15 could not help.
+
+Measured from scan 487 instead, the peak rose 299 and the three
+strongest neighbors rose 192, 124 and 76. Test whether keeping that
+earlier reference for one scan can preserve the onset without
+accepting extra reports before or after the tap.
+
+### Simulated changes
+
+- With [shortened Lite gaps](#111-does-the-four-scan-rule-transfer-to-lite-taps),
+  Rise recovered 10/12 taps (51 scans). Removing the earlier history
+  raised that to 12/12 (65 scans). Level gave 9/12 and 8/12.
+- After a simulated bottom pulse, Lower gained one marked tap over
+  Partial (12/14 versus 11/14). In 45 paired disturbances without Home
+  it also raised late reports from 50 to 55. Partial gave seven clean
+  taps against Guard's one, but produced 38 early and 50 late scans
+  against Guard's 34 and 46.
+- Returning four electrodes to zero during a quiet lift produced three
+  reports with Distance. Guard and Partial stayed quiet. Rise accepted
+  all four scans of a +64 disturbance. Level rejected it but accepted
+  all four at +195. Settle also accepted the entire 111-scan disturbance
+  after a retap.
+
+These are deliberate stress cases. [Measured rebounds](#109-do-real-readings-resemble-the-simulated-rebounds)
+were much smaller. No new controller code ran on either reader.
