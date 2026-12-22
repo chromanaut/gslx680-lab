@@ -97,7 +97,7 @@ def starts_from_log(path, *, expected=None):
             if tag in ("g", "d"):
                 start = held.Start(line.strip(), reference, tag=tag)
                 reference = start.means if reference is None else None
-            elif tag == "t":
+            elif tag in ("t", "u"):
                 start = held.Start(line.strip(), tag=tag)
             elif mode.startswith("follow-"):
                 if line.startswith("r "):

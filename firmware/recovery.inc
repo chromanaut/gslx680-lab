@@ -15,12 +15,17 @@
     cmp %l1, (BASELINE_SCANS + LIFT_WINDOW)
     bg recovery_end
     nop
+.ifdef SINGLE_RECOVERY
+    cmp %l7, 180
+    bge recovery_end
+    nop
+.endif
     ld [%i4], %i5
     ba recovery_channels
     mov %i5, %i2
 recovery_first:
-.ifdef DISTANT
-    distant_wait
+.ifdef PAUSE_RECOVERY
+    pause_wait
 .endif
     cmp %l0, 0
 .else
@@ -109,8 +114,8 @@ recovery_next:
     nop
 
 .ifdef LIFT_JOIN
-.ifdef DISTANT
-    distant_filter
+.ifdef PAUSE_RECOVERY
+    pause_filter
 .endif
     cmp %i2, 2
 .ifdef SEPARATE_BEZEL

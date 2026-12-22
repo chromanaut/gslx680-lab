@@ -35,13 +35,13 @@ buffers_ready:
 """
     source = source.replace("BASELINE_SCANS + 24", "BASELINE_SCANS + 1025")
     (out / "boundary_sim.inc").write_text(source.replace("fake_index:", "fake_index:" + fill))
-    boundary_sim.assemble(out, names=("distant", "distant_replay"))
+    boundary_sim.assemble(out, names=("distant", "distant_replay", "single_replay"))
 
 
-def verify(out, name, rows, *, fixed=False):
+def verify(out, name, rows, *, fixed=False, single=False):
     # Even channels occupy the low half of each big-endian SPARC word.
     if fixed:
-        program, base = "distant_replay", 0x1000
+        program, base = "single_replay" if single else "distant_replay", 0x1000
         raw = b"".join(struct.pack("<142h", *row, 0) for row in rows)
         rows = rows + (rows[-1],) * (1025 - len(rows))
     else:
@@ -51,12 +51,18 @@ def verify(out, name, rows, *, fixed=False):
     inputs = b"".join(struct.pack(">I", word) for (word,) in struct.iter_unpack("<I", raw))
     (out / "sim.bin").write_bytes(code.ljust(base, b"\0") + inputs)
     records = boundary_sim.record(out, 17, 1025, name, shifts=True)
-    model = Distant(tuple(range(141)), 16)
+    from lab.single_recovery import Single
+    model = (Single if single else Distant)(tuple(range(141)), 16)
     active = False
     previous = {}
     for scan, (row, words) in enumerate(zip(rows, records, strict=True), 17):
         values = [x + y for x, y in zip(row, model.shift, strict=True)]
-        model.step(scan, row)
+        if single:
+            if model.paused:
+                values = row
+            model.report(scan, row)
+        else:
+            model.step(scan, row)
         _, points = screen(values)
         ids = assign(previous, points)
         previous = {} if ids is None else dict(zip(ids, points, strict=True))
@@ -76,6 +82,9 @@ def main():
     with TemporaryDirectory() as tmp:
         out = Path(tmp)
         assemble(out)
+        from lab.single_probe import cases
+        for name, rows in cases():
+            verify(out, "single " + name, rows, fixed=True, single=True)
         for name, rows in distant_probe.cases():
             verify(out, name, rows, fixed=True)
         for name in ("grid-lifts-a4lite", "distant-lifts-a4lite", "distant-movement-a4lite"):

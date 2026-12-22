@@ -13,8 +13,8 @@ recovery_init:
     subcc %o0, 4, %o0
     bne recovery_init
     st %g0, [%l2 + %o0]
-.ifdef DISTANT
-    distant_init
+.ifdef PAUSE_RECOVERY
+    pause_init
 .endif
 recovery_ready:
 .endif
@@ -62,8 +62,11 @@ combined_grid:
     umul %o6, 284, %o6
     add %o6, 0xc00, %o6
 .endif
-.ifdef DISTANT_REPLAY
-    distant_input
+.ifdef FIXED_INPUT
+    fixed_input
+.endif
+.ifdef SINGLE_RECOVERY
+    ld [%l2 + 580], %l0
 .endif
     mov 0, %l6                   ! channel
     mov 0, %l7                   ! signed sum
@@ -104,7 +107,7 @@ difference:
 .ifdef COMBINED_REPLAY
     ldsh [%o6 + %o3], %o4
 .endif
-.ifdef DISTANT_REPLAY
+.ifdef FIXED_INPUT
     ldsh [%o6 + %o3], %o4
 .endif
     ! Publish whole words. Halfword stores duplicated the last value on I2C.
@@ -118,7 +121,20 @@ even:
 .ifdef RECOVERY
     sll %l6, 2, %o3
     ld [%l2 + %o3], %o5
+.ifdef SINGLE_RECOVERY
+    ! Even a suppressed corrected peak vetoes the one-scan follow-up.
+    add %o4, %o5, %o5
+    cmp %o5, %l7
+    bg,a single_max
+    mov %o5, %l7
+single_max:
+    cmp %l0, 0
+    be,a single_level
+    mov %o5, %o4
+single_level:
+.else
     add %o4, %o5, %o4
+.endif
 .else
     add %l7, %o4, %l7
 .endif
@@ -211,10 +227,19 @@ offset:
     xor %o3, 2, %o3
     ldsh [%o2 + %o3], %o4
 .ifdef RECOVERY
+.ifdef SINGLE_RECOVERY
+    ld [%l2 + 580], %o5
+    cmp %o5, 0
+    bne single_weight
+    nop
+.endif
     xor %o3, 2, %o3
     sll %o3, 1, %o3
     ld [%l2 + %o3], %o5
     add %o4, %o5, %o4
+.endif
+.ifdef SINGLE_RECOVERY
+single_weight:
 .endif
     subcc %o4, 64, %o4
     ble next_column

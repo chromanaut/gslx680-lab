@@ -4922,3 +4922,38 @@ The 90 paired disturbances still produced 38 early and 47 late
 scans. This experiment checks equivalent behavior before contact
 tracking. Controller timing, two-finger tracking and interrupt
 delivery remain untested for this model. Keep the release unchanged.
+
+## 124. Can the controller pause and resume one recovery history?
+
+**Yes on fixed inputs.** The [A4 Lite recording](examples/single-replay-a4lite.log.gz)
+matched the [single-history model](#123-can-one-recovery-state-reproduce-the-nearby-path)
+on all 1,151 scans for ordinary reports, strongest position, Home,
+recovery state and the recorded correction groups. The probe keeps
+extra reports disabled until it can verify the rise in signal.
+
+* Home after four quiet scans restarted the five-scan wait. Channels
+  62 and 67 committed on scan 27 and 72 joined on scan 28. Home
+  stayed uncorrected. A separate paused search expired on scan 1041.
+* With identical final inputs, a contact at channel 0 and Home gave
+  (320, 480) after ordinary correction and the raw (32, 864) after
+  a pause. Both reported Home. On a later zero grid only the
+  ordinary case reported a point and Home.
+* Twelve screen drops plus Home closed the initial search. The same
+  overflow on the follow-up preserved the first two corrections.
+  A corrected peak of exactly 180 blocked an addition even though
+  there was no visible touch.
+* In the shortened Lite retap, the probe applied all four expected
+  corrections. It reported the bottom contact on scans 17–18 and
+  suppressed the three proposed center reports on scans 27–29.
+
+The fixed-input program uses 2,964 code bytes in 24 pages (3,096
+bytes packed), including the input selector. Every recorded scan
+finished before the next update. The shortest wait was 13,982 poll
+iterations with all 140 cells active and 16,264 across the other
+nine cases. These counts measure spare wait time on this Lite.
+
+The [simulator](docs/experiments/startup.md#124-check-single-recovery-on-the-lite)
+also matched contact IDs, both positions, the GPIO decision and
+final shifts across ten runs of 1,025 scans. The hardware recording
+checks the strongest point and Home. Live retaps, host IRQ delivery
+and the cost of the rise checks remain open. The release is unchanged.

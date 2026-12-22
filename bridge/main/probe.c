@@ -210,6 +210,7 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 #define HELD_DISTANT 0x0a
 // Keep the internal tag outside the printable sweep commands, including 't'.
 #define HELD_INJECTED ((char)0x80)
+#define HELD_SINGLE ((char)0x81)
 #define HELD_GRID 0x0d
 #define HELD_REFERENCE 0x0b
 #define HELD_FOLLOW 0x0c
@@ -218,8 +219,8 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 #define HELD_SECOND 0x08
 
 // HELD_NEIGHBORHOOD uses the second-lowest image with two more rows from the same scan slot.
-static bool held_distant(char tag) { return tag == HELD_DISTANT || tag == HELD_INJECTED; }
-static bool held_grid(char tag) { return tag == HELD_GRID || held_distant(tag); }
+static bool held_timed(char tag) { return tag == HELD_DISTANT || tag == HELD_INJECTED || tag == HELD_SINGLE; }
+static bool held_grid(char tag) { return tag == HELD_GRID || held_timed(tag); }
 static bool held_second(char tag) { return tag == HELD_SECOND || tag == HELD_NEIGHBORHOOD || held_grid(tag); }
 static bool held_short(char tag) { return tag == HELD_EIGHT || held_second(tag); }
 static unsigned held_width(char tag) { return held_grid(tag) ? 140 : tag == HELD_NEIGHBORHOOD ? 40 : 20; }
@@ -230,6 +231,7 @@ static unsigned held_first(char tag) { return held_short(tag) ? 17 : 65; }
 static uint32_t held_signature(char tag) {
   if (tag == HELD_DISTANT) return 0x47534c51;
   if (tag == HELD_INJECTED) return 0x47534c52;
+  if (tag == HELD_SINGLE) return 0x47534c53;
   if (tag == HELD_EIGHT) return SHORT_SIGNATURE;
   if (held_second(tag)) return SECOND_SIGNATURE;
   if (tag == 'P') return 0x47534c3f;
@@ -261,6 +263,7 @@ static bool held_sums(char tag, unsigned first, uint32_t index, char phase) {
   if (tag == HELD_GRID) label = 'g';
   if (tag == HELD_DISTANT) label = 'd';
   if (tag == HELD_INJECTED) label = 't';
+  if (tag == HELD_SINGLE) label = 'u';
   if (tag == HELD_NEIGHBORHOOD) label = 'n';
   if (tag == HELD_SECOND) label = 'S';
   if (tag == HELD_EIGHT) label = '8';
@@ -282,6 +285,13 @@ static bool held_start(char tag, unsigned first, char phase, unsigned fixture) {
     case HELD_DISTANT:
       if (!upload(distant, sizeof distant)) return false;
       break;
+    case HELD_SINGLE: {
+      enum { BYTES = 32 * 129 };
+      _Static_assert(sizeof single_inputs == 10 * BYTES, "unexpected single replay bank");
+      if (fixture >= 10 || !upload(single_replay, sizeof single_replay) ||
+          !upload(single_inputs + fixture * BYTES, BYTES)) return false;
+      break;
+    }
     case HELD_INJECTED: {
       enum { BYTES = 32 * 129 };
       _Static_assert(sizeof distant_inputs == 8 * BYTES, "unexpected distant replay bank");
@@ -328,7 +338,7 @@ static bool held_frame(unsigned scan, char tag, unsigned first) {
       strcpy(error, "ERROR held scan stopped");
       return false;
     }
-  } while (state[1] < scan + held_distant(tag));
+  } while (state[1] < scan + held_timed(tag));
   uint32_t left = 0;
   unsigned addr = 0x5400 + 320 * (scan & 7);
   // At channel 40 the second read can start at page offset 0x7c.
@@ -339,8 +349,8 @@ static bool held_frame(unsigned scan, char tag, unsigned first) {
     // Aligned reads include the slot header, all screen cells, Home and padding.
     // The next index change fills word 75 with the previous scan's poll budget.
     uint32_t slot[76];
-    if (!read_pages(addr, (uint8_t*)slot, held_distant(tag) ? 304 : 296, 64)) return false;
-    if (held_distant(tag)) left = slot[75];
+    if (!read_pages(addr, (uint8_t*)slot, held_timed(tag) ? 304 : 296, 64)) return false;
+    if (held_timed(tag)) left = slot[75];
     memcpy(header, slot, sizeof header);
     memcpy(values, slot + 3, 2 * width);
     bezel_delta = slot[73];
@@ -356,7 +366,7 @@ static bool held_frame(unsigned scan, char tag, unsigned first) {
   char line[832];
   int pos = snprintf(line, sizeof line, ") %u %lu %08lx", scan, state[1], header[1]);
   if (recover) pos += snprintf(line + pos, sizeof line - pos, " %08lx", header[2]);
-  if (held_distant(tag)) pos += snprintf(line + pos, sizeof line - pos, " %08lx", left);
+  if (held_timed(tag)) pos += snprintf(line + pos, sizeof line - pos, " %08lx", left);
   for (unsigned i = 0; i < width / 2; ++i) pos += snprintf(line + pos, sizeof line - pos, " %08lx", values[i + skip]);
   if (held_bezel(tag)) pos += snprintf(line + pos, sizeof line - pos, " %08lx", bezel_delta);
   // After the follow-up scan the list is immutable until the next reset.
@@ -1320,7 +1330,10 @@ void app_main(void) {
         if (cmd == HELD_DISTANT) {
           char selection;
           if (usb_serial_jtag_read_bytes(&selection, 1, pdMS_TO_TICKS(200)) != 1) break;
-          if (selection != 'L') {
+          if (selection >= 'a' && selection <= 'j') {
+            fixture = selection - 'a';
+            cmd = HELD_SINGLE;
+          } else if (selection != 'L') {
             if (selection < 'A' || selection > 'H') break;
             fixture = selection - 'A';
             cmd = HELD_INJECTED;

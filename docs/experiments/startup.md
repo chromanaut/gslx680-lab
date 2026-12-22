@@ -2628,3 +2628,39 @@ python3 -m unittest tests.test_single_recovery
    of the eight [fixed inputs](../../lab/distant_probe.py). They also
    cover expiry, Home exclusion, both overflow cases and a rejected
    proposal during the follow-up.
+
+## 124. Check single recovery on the Lite
+
+Replay the [hardware results](../../FINDINGS.md#124-can-the-controller-pause-and-resume-one-recovery-history)
+or run the controller in QEMU with LLVM and `qemu-system-sparc`.
+
+```sh
+python3 -m lab.held examples/single-replay-a4lite.log.gz
+python3 -m unittest tests.test_single_probe
+python3 -m tools.distant_sim
+```
+
+For a new capture, follow the [reader setup](../reader.md), rebuild
+with `./build.sh` and leave the Lite screen and bezel clear. The test
+runs in RAM and reboots the reader when finished.
+
+```sh
+python run.py a4lite captures/single-replay-a4lite.log --held-start single-replay
+```
+
+1. Load the [probe](../../firmware/single_replay.s) and one of ten
+   [input banks](../../lab/single_probe.py) per controller start.
+   After 16 calibration scans the program substitutes 14 fixed grids
+   and repeats the last. Record 14 scans per case and 1,025 for
+   expiry. QEMU runs every case through scan 1041.
+2. Compare each grid, state, ordinary screen peak and position, Home
+   and correction trace against experiment 123. Check the initial
+   group and the union before filtering Home. Keep a corrected peak
+   for the follow-up veto even when publishing raw points.
+3. Require positive wait counts and consecutive slots. Load the
+   Python model before the first start. The first attempt loaded it
+   during capture and reached scan 24 before reading scan 17, so the
+   recorder rejected that run. The example contains the complete retry.
+4. In QEMU check the two-contact report, IDs, interrupt decision and
+   final shifts. Suppress every extra point until the rise checks
+   are implemented, including the three center samples in Lite round 6.
