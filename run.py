@@ -51,7 +51,7 @@ def read_grid_reply(port):
     # Bulk read the fixed hex payload. A byte-at-a-time readline can miss the next slot.
     prefix = port.read(2)
     size = 71 * 9 if prefix == b") " else 0
-    if prefix in (b"g ", b"d ", b"t ", b"u "):
+    if prefix in (b"g ", b"d ", b"t ", b"u ", b"v "):
         size = 282 * 9
     reply = prefix + port.read(size) + port.readline(256)
     if not reply.endswith(b"\n"):

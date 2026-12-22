@@ -158,6 +158,9 @@ Run `python3 -m lab.single_recovery` to
 Run `python3 -m lab.held examples/single-replay-a4lite.log.gz` to
 [check single recovery on the Lite](experiments/startup.md#124-check-single-recovery-on-the-lite).
 
+Run `python3 -m lab.held examples/rise-replay-a4lite.log.gz` to
+[check the rise criteria on the controller](experiments/startup.md#125-check-the-rise-criteria-on-the-controller).
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

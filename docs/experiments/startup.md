@@ -2664,3 +2664,47 @@ python run.py a4lite captures/single-replay-a4lite.log --held-start single-repla
 4. In QEMU check the two-contact report, IDs, interrupt decision and
    final shifts. Suppress every extra point until the rise checks
    are implemented, including the three center samples in Lite round 6.
+
+## 125. Check the rise criteria on the controller
+
+Replay the [Lite result](../../FINDINGS.md#125-can-the-controller-recover-a-retap-using-neighboring-rises)
+and run the tests. The last two commands require LLVM and
+`qemu-system-sparc`.
+
+```sh
+python3 -m lab.held examples/rise-replay-a4lite.log.gz
+python3 -m unittest tests.test_rise_probe
+python3 -m tools.distant_sim
+python3 -m tools.distant_sim --rise-sweep
+```
+
+For hardware, follow the [reader setup](../reader.md), rebuild with
+`./build.sh` and keep the screen and bezel clear. This runs in RAM
+and resets the Lite afterward.
+
+```sh
+python run.py a4lite captures/rise-replay-a4lite.log --held-start rise-replay
+```
+
+1. Repeat the ten [single-history cases](#124-check-single-recovery-on-the-lite)
+   and six [rise cases](../../lab/rise_probe.py). The bridge stores
+   each distinct 64-byte I2C payload once. The tests reconstruct all
+   24 banks, including the eight older distant-recovery cases.
+2. After a pause, use raw weights for ordinary points. Only test a
+   corrected proposal when the raw screen is clear. Find the highest
+   corrected cell, breaking ties by lower channel. Measure raw changes
+   from the last clear screen and subtract their screen-wide median.
+   Exclude Home throughout.
+3. Require rises of 64 at the peak and two physical neighbors, 32 at a
+   third neighbor and 24 at an uncorrected neighbor. The [controller](../../firmware/rise.inc)
+   computes the largest shared drift each test allows. Count changes
+   at or below the bound. At exactly 70, compare the sum of the two
+   middle changes with twice the bound to preserve half steps.
+4. Keep the reference during a screen contact. If only the uncorrected
+   neighbor fails after a clear scan, keep the reference for one more
+   scan. The partial retry stays off. Verify release, both corners,
+   simultaneous Home and a confirmed point blocking the follow-up.
+5. Compare the strongest position, Home, recovery trace and poll
+   counts on the Lite. QEMU checks both tracked points and the GPIO
+   decision through scan 1041. The sweep moves a corrected peak of
+   180 across the grid, changing its rise from 63 to 64.

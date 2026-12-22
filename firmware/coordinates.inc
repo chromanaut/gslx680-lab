@@ -124,9 +124,19 @@ even:
 .ifdef SINGLE_RECOVERY
     ! Even a suppressed corrected peak vetoes the one-scan follow-up.
     add %o4, %o5, %o5
+.ifdef RISE
+    cmp %l6, 140
+    be single_max
+    cmp %o5, %l7
+    ble single_max
+    nop
+    mov %l6, %i4
+    mov %o5, %l7
+.else
     cmp %o5, %l7
     bg,a single_max
     mov %o5, %l7
+.endif
 single_max:
     cmp %l0, 0
     be,a single_level
@@ -178,6 +188,9 @@ advance:
     sethi %hi(0x80000000), %l6   ! keep the flag across the centroid calculation
 bezel_ready:
 .endif
+.ifdef RISE
+    check_rise
+.endif
     cmp %i0, 180
     bl publish
     mov 0, %l0                   ! clear
@@ -228,7 +241,7 @@ offset:
     ldsh [%o2 + %o3], %o4
 .ifdef RECOVERY
 .ifdef SINGLE_RECOVERY
-    ld [%l2 + 580], %o5
+    ld [%l2 + RAW_SELECTOR], %o5
     cmp %o5, 0
     bne single_weight
     nop

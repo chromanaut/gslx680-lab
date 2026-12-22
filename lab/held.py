@@ -18,7 +18,7 @@ from lab.reports import unpack_point
 
 
 # Printable tags already select other probes on the wire.
-GRID_TAGS = ("g", "d", "t", "u")
+GRID_TAGS = ("g", "d", "t", "u", "v")
 SHORT_COMMANDS = {"d": "\x0aL", "g": "\x0d", "n": "\x04", "8": "\x06", "S": "\x08"}
 MODES = {
     "idle": "(", "touch": "(",
@@ -27,7 +27,7 @@ MODES = {
     "short-idle": "8", "short-retaps": "8",
     "second-idle": "S", "second-retaps": "S",
     "follow-idle": "n", "follow-touch": "n", "follow-retaps": "n", "follow-lifts": "n",
-    "single-replay": "u",
+    "single-replay": "u", "rise-replay": "v",
     "grid-idle": "g", "grid-lifts": "g", "grid-onsets": "g",
     "distant-idle": "d", "distant-lifts": "d", "distant-movement": "d", "distant-replay": "t",
     "follow-pairs": "n", "follow-second-lifts": "n",
@@ -83,7 +83,8 @@ def lift_groups(trace, *, separate=False):
 class Start:
     def __init__(self, reply, reference=None, *, tag="(", model=False, first=None):
         self.tag = tag
-        self.single = tag == "u"
+        self.rise = tag == "v"
+        self.single = tag == "u" or self.rise
         self.distant = tag in ("d", "t")
         self.timed = self.distant or self.single
         short = tag in SHORT_COMMANDS or self.timed
@@ -166,7 +167,11 @@ class Start:
                 raise ValueError("independent report disagrees with corrected peaks")
             levels = [d + s for d, s in zip(delta[:self.width], self.rule.shift)]
             if self.single and self.rule.paused:
-                levels = delta[:self.width]
+                # Only an extra point uses resumed corrections. Check whether
+                # it should exist independently below, after the group trace.
+                raw = delta[:self.width]
+                if not (self.rise and point and max(raw) < THRESHOLD):
+                    levels = raw
             if self.tag in GRID_TAGS:
                 if screen != max(0, max(levels)):
                     raise ValueError("full grid disagrees with screen peak")
@@ -196,8 +201,9 @@ class Start:
             # All channels are present. Never feed the device decision back into the model.
             if self.single:
                 expected = self.rule.report(scan, delta)
-                if (bool(point), home) != (expected.ordinary, expected.home):
-                    raise ValueError(f"ordinary report disagrees at scan {scan}")
+                visible = expected.screen if self.rise else expected.ordinary
+                if (bool(point), home) != (visible, expected.home):
+                    raise ValueError(f"single-history report disagrees at scan {scan}")
                 effective = max(max(levels), corrected)
             else:
                 effective = self.rule.step(scan, delta)
@@ -772,12 +778,15 @@ def experiment(mode, read, cue, *, model=False, compare=False):
     op = MODES[mode]
     if op != "(" and model:
         raise ValueError("use the model with an original held-start recording")
-    if op in ("t", "u"):
+    if op in ("t", "u", "v"):
         from lab.distant_probe import fixed_trials
-        if op == "u":
+        if op in ("u", "v"):
             # Import before starting the controller. Loading the reference
             # model after the first scan can exhaust the eight-slot ring.
             import lab.single_recovery
+            if op == "v":
+                from lab.rise_probe import trials
+                return fixed_trials(read, cue, fixtures=trials, tag=op, first="k")
             from lab.single_probe import trials
             return fixed_trials(read, cue, fixtures=trials, tag=op, first="a")
         return fixed_trials(read, cue)

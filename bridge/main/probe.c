@@ -97,6 +97,24 @@ static bool upload(const uint8_t* image, size_t n) {
   return true;
 }
 
+// Each fixed bank uses pages 32..63. Index the two 64-byte writes per
+// page separately so identical payloads need only one copy in bridge RAM.
+static bool upload_fixed(unsigned bank) {
+  enum { BANKS = 24, STRIDE = 32 * 2 * 2 };
+  _Static_assert(sizeof fixed_index == BANKS * STRIDE, "unexpected fixed bank count");
+  if (bank >= BANKS) return false;
+  const uint8_t* index = fixed_index + bank * STRIDE;
+  for (unsigned page = 32; page < 64; ++page) {
+    if (!set(0xf0, page, 0)) return false;
+    for (unsigned reg = 0; reg < 128; reg += 64) {
+      unsigned block = index[0] | (index[1] << 8);
+      if (block >= sizeof fixed_data / 64 || !write_reg(reg, fixed_data + 64 * block, 64)) return false;
+      index += 2;
+    }
+  }
+  return true;
+}
+
 static bool upload_and_restart(const uint8_t* image, size_t n) {
   return upload(image, n) && set(0xe0, 0, 10) && halt() && set(0xe0, 0, 50);
 }
@@ -211,6 +229,7 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 // Keep the internal tag outside the printable sweep commands, including 't'.
 #define HELD_INJECTED ((char)0x80)
 #define HELD_SINGLE ((char)0x81)
+#define HELD_RISE ((char)0x82)
 #define HELD_GRID 0x0d
 #define HELD_REFERENCE 0x0b
 #define HELD_FOLLOW 0x0c
@@ -219,7 +238,9 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 #define HELD_SECOND 0x08
 
 // HELD_NEIGHBORHOOD uses the second-lowest image with two more rows from the same scan slot.
-static bool held_timed(char tag) { return tag == HELD_DISTANT || tag == HELD_INJECTED || tag == HELD_SINGLE; }
+static bool held_timed(char tag) {
+  return tag == HELD_DISTANT || tag == HELD_INJECTED || tag == HELD_SINGLE || tag == HELD_RISE;
+}
 static bool held_grid(char tag) { return tag == HELD_GRID || held_timed(tag); }
 static bool held_second(char tag) { return tag == HELD_SECOND || tag == HELD_NEIGHBORHOOD || held_grid(tag); }
 static bool held_short(char tag) { return tag == HELD_EIGHT || held_second(tag); }
@@ -232,6 +253,7 @@ static uint32_t held_signature(char tag) {
   if (tag == HELD_DISTANT) return 0x47534c51;
   if (tag == HELD_INJECTED) return 0x47534c52;
   if (tag == HELD_SINGLE) return 0x47534c53;
+  if (tag == HELD_RISE) return 0x47534c54;
   if (tag == HELD_EIGHT) return SHORT_SIGNATURE;
   if (held_second(tag)) return SECOND_SIGNATURE;
   if (tag == 'P') return 0x47534c3f;
@@ -264,6 +286,7 @@ static bool held_sums(char tag, unsigned first, uint32_t index, char phase) {
   if (tag == HELD_DISTANT) label = 'd';
   if (tag == HELD_INJECTED) label = 't';
   if (tag == HELD_SINGLE) label = 'u';
+  if (tag == HELD_RISE) label = 'v';
   if (tag == HELD_NEIGHBORHOOD) label = 'n';
   if (tag == HELD_SECOND) label = 'S';
   if (tag == HELD_EIGHT) label = '8';
@@ -285,20 +308,18 @@ static bool held_start(char tag, unsigned first, char phase, unsigned fixture) {
     case HELD_DISTANT:
       if (!upload(distant, sizeof distant)) return false;
       break;
-    case HELD_SINGLE: {
-      enum { BYTES = 32 * 129 };
-      _Static_assert(sizeof single_inputs == 10 * BYTES, "unexpected single replay bank");
-      if (fixture >= 10 || !upload(single_replay, sizeof single_replay) ||
-          !upload(single_inputs + fixture * BYTES, BYTES)) return false;
+    case HELD_SINGLE:
+    case HELD_RISE:
+      if (tag == HELD_RISE) {
+        if (fixture >= 16 || !upload(rise_replay, sizeof rise_replay)) return false;
+      } else if (fixture >= 10 || !upload(single_replay, sizeof single_replay)) return false;
+      // The first eight banks belong to distant recovery. Single and
+      // rise share the next ten, followed by six rise-only cases.
+      if (!upload_fixed(8 + fixture)) return false;
       break;
-    }
-    case HELD_INJECTED: {
-      enum { BYTES = 32 * 129 };
-      _Static_assert(sizeof distant_inputs == 8 * BYTES, "unexpected distant replay bank");
-      if (fixture >= 8 || !upload(distant_replay, sizeof distant_replay) ||
-          !upload(distant_inputs + fixture * BYTES, BYTES)) return false;
+    case HELD_INJECTED:
+      if (fixture >= 8 || !upload(distant_replay, sizeof distant_replay) || !upload_fixed(fixture)) return false;
       break;
-    }
     case HELD_GRID:
     case HELD_NEIGHBORHOOD:
     case HELD_SECOND: if (!upload(combined_second, sizeof combined_second)) return false; break;
@@ -1333,6 +1354,9 @@ void app_main(void) {
           if (selection >= 'a' && selection <= 'j') {
             fixture = selection - 'a';
             cmd = HELD_SINGLE;
+          } else if (selection >= 'k' && selection <= 'z') {
+            fixture = selection - 'k';
+            cmd = HELD_RISE;
           } else if (selection != 'L') {
             if (selection < 'A' || selection > 'H') break;
             fixture = selection - 'A';

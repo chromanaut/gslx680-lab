@@ -4957,3 +4957,33 @@ also matched contact IDs, both positions, the GPIO decision and
 final shifts across ten runs of 1,025 scans. The hardware recording
 checks the strongest point and Home. Live retaps, host IRQ delivery
 and the cost of the rise checks remain open. The release is unchanged.
+
+## 125. Can the controller recover a retap using neighboring rises?
+
+**Yes on the recorded Lite retap.** On the same ten inputs as
+[experiment 124](#124-can-the-controller-pause-and-resume-one-recovery-history),
+only three screen reports changed. The controller restored the center
+tap on scans 27–29 at (315, 510), (316, 510) and (317, 509). It
+released on scan 30. Ordinary positions, Home and correction groups
+stayed the same.
+
+The [Lite recording](examples/rise-replay-a4lite.log.gz) matched
+experiment 123 on all 1,235 scans across 16 fixed cases. A full rise
+with only 23 units of independent support could use the previous
+clear reference once. Reaching 24 on the next scan confirmed the tap.
+A second miss or an incomplete rise discarded that reference. Both
+tested corners rejected a weak third neighbor even with Home active.
+A shared rise of 0.5 was enough to reject a borderline point.
+
+The [probe](docs/experiments/startup.md#125-check-the-rise-criteria-on-the-controller)
+occupies 3,540 code bytes in 28 pages (3,612 bytes packed), up 576
+code bytes from experiment 124. The shortest wait before the next
+scan was 13,875 poll iterations with all screen cells active and
+15,716 during the recorded retap. Every scan finished in time.
+
+QEMU matched the model for both contact slots, IDs, Home, the GPIO
+decision and final shifts. At all 140 screen positions a peak rise
+of 63 failed and 64 passed with identical neighboring support.
+The hardware test injected differences after calibration. It leaves
+live gesture accuracy and host interrupt delivery open. The release
+program remains unchanged.

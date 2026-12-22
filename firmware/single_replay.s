@@ -1,7 +1,12 @@
 ! Experiment 124. One lift history, with extra reports still disabled.
 .set SINGLE_RECOVERY, 1
 .set PAUSE_RECOVERY, 1
+.ifdef RISE
+.set RAW_SELECTOR, 588
+.else
+.set RAW_SELECTOR, 580
 .set LIFT_SIGNATURE, 30          ! 47534c53
+.endif
 .include "fixed_input.inc"
 
 .macro pause_init
