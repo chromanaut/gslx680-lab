@@ -2349,3 +2349,35 @@ can be clean. Score setup holds separately on their final 16 scans.
   Paired changes samples before and after a tap with and without
   a Home pulse. The final rows count false scans in selected quiet
   intervals from 71, 110 and 107.
+
+## 115. Test a rise below threshold
+
+Run the [comparison](../../FINDINGS.md#115-can-a-rise-below-threshold-recover-the-marked-retap)
+offline with the same recordings and scoring as [114](#114-compare-recovery-combinations).
+
+```sh
+python3 -m lab.below_threshold
+python3 -m unittest tests.test_below_threshold
+```
+
+Keep every Guard report. When Guard rejects a new crossing after
+two consecutive scans without a screen report or proposal, try
+the older reading as the reference. Require Guard's rise and
+neighbor checks against it on every added scan. Stop on a gap,
+a failed check, an ordinary or Guard report, loss of the proposal
+or the end of the original 1,024-scan window.
+
+- Retry uses that older reference directly.
+- Onset also checks the preceding scan. With the current corrections
+  the same electrode must have peaked at 116–179. Require the usual
+  simultaneous rises and an uncorrected neighbor rising at least 24.
+- Continuing requires the same neighbor to rise at least 24 again
+  as the peak crosses 180. Two requires two such neighbors.
+
+The change count compares every scan with Guard before the new
+simulations. For the final rows use the first settled window of
+Lite 94/5, with and without Home just before lift. Set 62, 67, 72
+and 77 to the same raw level for a corrected maximum of 152 once
+and 196 three times. Add the listed offsets to electrode 57 alone
+or to both 57 and 52. The later offset applies to each of the last
+three scans. Check the rest of the interval after lift for reports.

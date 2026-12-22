@@ -4482,3 +4482,62 @@ accepting extra reports before or after the tap.
 
 These are deliberate stress cases. [Measured rebounds](#109-do-real-readings-resemble-the-simulated-rebounds)
 were much smaller. No new controller code ran on either reader.
+
+## 115. Can a rise below threshold recover the marked retap?
+
+**Yes, on the recorded tap.** Keeping one older reference restored
+scans 489–492 in [marked A4 trial 2](examples/second-contact-a4.log.gz).
+Detection after a bottom tap went from two to three of four trials.
+The strongest check had only three counts of margin on one neighbor.
+Keep this in replay until we have independent examples.
+
+### What changed on the recordings?
+
+[Guard](#114-which-recovery-rules-work-together) saw a corrected
+peak of 152 on scan 488 and treated it as clear. When that peak
+crossed 180 on scan 489, the rise from 488 was too small. Comparing
+with scan 487 recovered four of the six tap scans. The first and
+last stayed below threshold. No report was backdated.
+
+Three variants checked that the same peak was already rising on
+488. Across the entire experiment 114 comparison, including the
+shortened gaps and 90 paired disturbances, **only those four
+reports changed** for each variant. This preserved all 12 Lite grid
+taps (68/70 scans), the Home and release controls, and the existing
+misses and split hold. Retrying without checking the earlier rise
+added four early and four late reports across the paired disturbances.
+
+### How much evidence was there?
+
+| Electrode | Role | Rise to 488 | Rise to 489 |
+|---|---|---:|---:|
+| 62 | Corrected peak | 256 | 42 |
+| 67 | Uncorrected neighbor | 163 | 28 |
+| 52 | Uncorrected neighbor | 96 | 27 |
+| 57 | Uncorrected neighbor | 62 | 13 |
+
+These rises exclude common movement. Two neighbors rose by at
+least 24 on both steps. Reducing electrode 52 by three counts on
+scan 489 kept all four recovered reports. Reducing it by four lost
+all four with the two-neighbor rule.
+
+### Could a disturbance do the same?
+
+We imposed the same two peak levels on a [quiet Lite lift](examples/distant-lifts-a4lite.log.gz)
+and varied the uncorrected neighbors. The table counts false scans
+out of three. Results were identical with and without a Home pulse.
+Guard stayed quiet throughout.
+
+| Added neighbor movement, first then later | Retry | Onset | Continuing | Two |
+|---|---:|---:|---:|---:|
+| None | 0 | 0 | 0 | 0 |
+| One, 0 then 64 | 3 | 0 | 0 | 0 |
+| One, 32 then 32 or 64 then 64 | 3 | 3 | 0 | 0 |
+| One, 32 then 64 | 3 | 3 | 3 | 0 |
+| Two, each 32 then 64 | 3 | 3 | 3 | 3 |
+
+The [simulation](docs/experiments/startup.md#115-test-a-rise-below-threshold)
+deliberately makes four corrected electrodes rise together. The
+[earlier quiet recordings](#109-do-real-readings-resemble-the-simulated-rebounds)
+never reached these levels. The table shows what can fool a rule,
+without estimating how often that happens on a reader.
