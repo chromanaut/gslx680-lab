@@ -73,4 +73,5 @@ def fixed_trials(read, cue, *, fixtures=cases, tag="t", first="A"):
             frames.append(frame)
         shifts = sum(bool(v) for v in start.rule.shift)
         cue(f"{name}  state {start.rule.state}, {shifts} shifts, min wait {min(f.polls for f in frames)}")
-    return "All fixed grids matched " + ("single" if tag == "u" else "distant") + " recovery"
+    variant = {"t": "distant", "u": "single", "v": "guarded single"}[tag]
+    return f"All fixed grids matched {variant} recovery"

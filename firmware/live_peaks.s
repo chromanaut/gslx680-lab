@@ -32,7 +32,7 @@ peak_cell:
     ldsh [%o1 + %o4], %o5
 .ifdef COMBINED
 .ifdef SINGLE_RECOVERY
-    ld [%l2 + 580], %o6
+    ld [%l2 + RAW_SELECTOR], %o6
     cmp %o6, 0
     bne single_cell
     nop

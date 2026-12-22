@@ -11,7 +11,7 @@ from lab.paths import ROOT
 INDEPENDENT_PAGES = {
     "boundary": 22, "boundary8": 22, "boundary_pair": 22, "boundary_second": 22,
     "combined": 22, "combined8": 22, "combined_second": 22, "combined_replay": 22, "combined_missing": 22,
-    "distant": 24, "distant_replay": 24, "single_replay": 24,
+    "distant": 24, "distant_replay": 24, "single_replay": 24, "rise_replay": 28,
     "budget": 29, "live_peaks": 11, "rollover": 1, "dual": 12, "dual_replay": 12, "ids": 4, "multi": 6,
     "independent_idle": 3, "independent_basic": 3, "independent_mask": 3, "independent": 3,
     "independent_touch": 3, "independent_coordinates": 8,
@@ -104,14 +104,28 @@ def startup_pages(scan, probe, *, entry=0x4d80):
     return bytes(patch + code)
 
 
+def fixed_blocks():
+    """Share identical I2C payloads across fixed-grid banks in the RAM bridge."""
+    from lab import distant_probe, rise_probe
+
+    blocks = {}
+    indexes = bytearray()
+    for cases in (distant_probe.cases, rise_probe.cases):
+        for i, (page, low, high) in enumerate(struct.iter_unpack("<B64s64s", distant_probe.input_pages(cases))):
+            if page != 32 + i % 32:
+                raise ValueError("unexpected fixed grid page order")
+            for data in (low, high):
+                indexes.extend(struct.pack("<H", blocks.setdefault(data, len(blocks))))
+    return b"".join(blocks), bytes(indexes)
+
+
 def build(out, image):
-    from lab import combined, delivery, distant_probe, dual, ids, multi, single_probe
+    from lab import combined, delivery, dual, ids, multi
 
     programs = {name: assemble(out, name) for name in ("counter", "setup", *INDEPENDENT_PAGES)}
     for name, data in programs.items():
         (out / f"{name}.bin").write_bytes(data)
-    programs["distant_inputs"] = distant_probe.input_pages()
-    programs["single_inputs"] = distant_probe.input_pages(single_probe.cases)
+    programs["fixed_data"], programs["fixed_index"] = fixed_blocks()
     programs["combined_inputs"] = combined.input_pages()
     programs["delivery_inputs"] = combined.input_pages(delivery.grids())
     programs["tap_inputs"] = combined.input_pages(delivery.tap_grids())
