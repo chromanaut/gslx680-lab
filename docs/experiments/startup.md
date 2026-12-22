@@ -2595,3 +2595,36 @@ python3 -m unittest tests.test_guard_paths
    correction and the untouched calibration. A missing position
    means that rule had no report on that scan. Exclude partial-grid
    recordings from this coordinate comparison.
+
+## 123. Replay nearby recovery with one state
+
+Run the [comparison](../../FINDINGS.md#123-can-one-recovery-state-reproduce-the-nearby-path)
+offline. The model uses one correction history. Only the verifier
+runs the previous rules alongside it.
+
+```sh
+python3 -m lab.single_recovery
+python3 -m unittest tests.test_single_recovery
+```
+
+1. Start with ordinary five-scan recovery. On a screen or Home
+   contact before a decision, clear the five-scan window and remember
+   that recovery paused. Keep the original 1,024-scan deadline.
+2. After a pause, exclude Home from new corrections. Count all
+   eligible electrodes before excluding Home for the 12-entry cap.
+   Initial overflow closes recovery. Follow-up overflow discards
+   additions and preserves the initial group.
+3. Keep ordinary reports and positions. After a pause only, check
+   corrected proposals on raw-clear scans with the [nearby rule](#122-isolate-the-guard-correction-paths).
+   Keep the partial retry disabled. Apply new corrections starting
+   on the next scan. A corrected peak at threshold blocks additions
+   on that one follow-up scan even if the rise checks hide it.
+4. Repeat the experiment 122 sweep. Stop at the first difference
+   in ordinary activity, screen presence, Home or full-grid centroid.
+   Separately count how often applying resumed corrections to a
+   visible ordinary contact would change its position. Repeat on
+   the original full grids alone.
+5. The tests compare correction state and shifts after every scan
+   of the eight [fixed inputs](../../lab/distant_probe.py). They also
+   cover expiry, Home exclusion, both overflow cases and a rejected
+   proposal during the follow-up.

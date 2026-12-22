@@ -73,6 +73,18 @@ def gentle(device, *, model=replay):
     return rows
 
 
+def sweep(audit, rules):
+    """Run the same recorded and simulated comparisons for each model."""
+    print("Reference length, then active, early, late, split", *rules)
+    for device in ("a4", "a4lite"):
+        for n, row in enumerate(gentle(device, model=audit), 1):
+            print(device, n, len(row.levels), *((s.scans, s.early, s.late, s.split) for s in row.scores))
+    compare(audit, rules)
+    for name, windows in (("Ramps", ramps(model=audit)), ("Delayed", controls(model=audit))):
+        counts = [w[-1] for w in windows]
+        print(name, len(counts), "windows, false scans", *rules, *map(sum, zip(*counts, strict=True)))
+
+
 def main():
     gains = dict.fromkeys(RULES[2:], 0)
     losses = gains.copy()
@@ -85,14 +97,7 @@ def main():
                     (gains if active else losses)[name] += 1
         return columns
 
-    print("Reference length, then active, early, late, split", *RULES)
-    for device in ("a4", "a4lite"):
-        for n, row in enumerate(gentle(device, model=audit), 1):
-            print(device, n, len(row.levels), *((s.scans, s.early, s.late, s.split) for s in row.scores))
-    compare(audit, RULES)
-    for name, windows in (("Ramps", ramps(model=audit)), ("Delayed", controls(model=audit))):
-        counts = [w[-1] for w in windows]
-        print(name, len(counts), "windows, false scans", *RULES, *map(sum, zip(*counts, strict=True)))
+    sweep(audit, RULES)
     print("Gained and lost scans against Guard including simulations", gains, losses)
     print("Extra reports on original grids: experiment, trial, scan, reference, Guard, Far, Near")
     for exp, n, start, frames in full_grids():

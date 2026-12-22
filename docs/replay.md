@@ -152,6 +152,8 @@ Run `python3 -m lab.gentle_retaps examples/grid-onsets-a4lite.log.gz` to
 [compare Guard and Two24 on gentle Lite retaps](experiments/startup.md#121-repeat-gentle-retaps-on-the-a4-lite).
 Run `python3 -m lab.guard_paths` to
 [isolate the Guard correction paths](experiments/startup.md#122-isolate-the-guard-correction-paths).
+Run `python3 -m lab.single_recovery` to
+[replay nearby recovery with one state](experiments/startup.md#123-replay-nearby-recovery-with-one-state).
 
 ## Terminal reports
 
