@@ -4122,3 +4122,61 @@ In the other 15 simulations without Home, ordinary recovery already
 reported the disturbances. All 15 started early and ended late under
 every variant. Adding Home left all 45 [paired controls](#106-can-a-partial-rise-preserve-the-next-tap)
 unchanged because they already required 24 counts.
+
+## 109. Do real readings resemble the simulated rebounds?
+
+**No corrected electrode reached 180 outside a reference tap in
+15,168 scans with a correction in effect.** The highest value was
+54, just after a Lite tap. Keep the simultaneous returns to zero
+as stress tests. Prioritize the recorded short-gap misses before
+tuning the neighbor threshold further.
+
+### How close did four electrodes come to zero?
+
+In [Lite experiment 94, round 5](examples/distant-lifts-a4lite.log.gz),
+forcing electrodes 62, 67, 72 and 77 to zero together had triggered
+[1,962 simulated false touches](#107-can-recovery-report-a-touch-when-no-retap-follows).
+The closest recorded group was on scan 991. Its readings relative to
+held startup were −441, −439, −420 and −426. Even the closest scan
+would have required a change of 441 counts on one cell.
+
+The [measurement](docs/experiments/startup.md#109-measure-recorded-rebounds)
+uses the largest absolute reading in each group. A smaller distance
+means all four cells were closer to zero together. Shared rise is
+the largest increase made by **all four** cells over the same one
+to three scans after subtracting common movement. Distance and rise
+are independent extremes. The peak column includes all corrected
+electrodes, even when fewer than four were available.
+
+| Reader and interval | Scans with correction | Highest corrected value | Scans with four-cell groups | Closest distance | Largest shared rise |
+|---|---:|---:|---:|---:|---:|
+| Lite, no retap | 3,894 | 10 | 1,932 | 441 | 8 |
+| Lite, quiet around retap | 7,642 | −15 | 3,825 | 493 | 15 |
+| Lite, three scans before tap | 36 | 51 | 18 | 418 | 45 |
+| Lite, tap | 70 | 737 | 38 | 80 | 313 |
+| Lite, three scans after tap | 36 | 54 | 18 | 452 | −5 |
+| A4, no retap | 2,421 | −12 | 1,218 | 431 | 14 |
+| A4, no retap after edge reports | 801 | −39 | 401 | 459 | 5 |
+| A4, quiet around retap | 288 | −44 | 82 | 369 | 7 |
+| A4, three scans before tap | 17 | −6 | 6 | 300 | 48.5 |
+| A4, tap | 41 | 629 | 11 | 105 | 201.5 |
+| A4, three scans after tap | 33 | 46 | 9 | 298 | −2 |
+
+In quiet intervals and no-retap trials, the largest shared rise was
+18 counts for three cells and 15 for four. These describe corrected
+groups. The [15-count check](#108-can-distant-recovery-require-an-uncorrected-neighbor)
+measures a different signal on an uncorrected neighbor.
+
+### What still needs work?
+
+Of 52 marked A4 tap scans, 11 had no correction yet. Both fully missed
+[centered retaps](examples/centered-retaps-a4.log.gz) ended on scan
+132. The first correction became usable on 139 in trial 4 and 138 in
+trial 8. A check applied only to corrected reports cannot recover
+either tap. Trial 6 registered three scans without a correction.
+
+These are replay measurements of 48 recorded starts. They cover
+short periods after lift. A large disturbance could itself cross
+the reference threshold, so these results cannot establish a false
+touch rate. The [no-retap controls](#83-can-a-lift-alone-look-like-a-retap)
+are the strongest evidence about release alone.

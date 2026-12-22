@@ -174,3 +174,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [106. Retain the reference after a partial rise](startup.md#106-retain-the-reference-after-a-partial-rise) | [Can a partial rise preserve the next tap?](../../FINDINGS.md#106-can-a-partial-rise-preserve-the-next-tap) |
 | [107. Check lifts without a retap](startup.md#107-check-lifts-without-a-retap) | [Can recovery report a touch when no retap follows?](../../FINDINGS.md#107-can-recovery-report-a-touch-when-no-retap-follows) |
 | [108. Check distant recovery without Home](startup.md#108-check-distant-recovery-without-home) | [Can distant recovery require an uncorrected neighbor?](../../FINDINGS.md#108-can-distant-recovery-require-an-uncorrected-neighbor) |
+| [109. Measure recorded rebounds](startup.md#109-measure-recorded-rebounds) | [Do real readings resemble the simulated rebounds?](../../FINDINGS.md#109-do-real-readings-resemble-the-simulated-rebounds) |
