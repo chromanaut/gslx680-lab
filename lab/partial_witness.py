@@ -15,13 +15,15 @@ from lab.retap_rise_only import proposals_with_home
 RULES = ("Five", "Guard", "Partial", "Witness24", "Witness64")
 
 
-def replay(start, frames, *, growth_limits=()):
+def replay(start, frames, *, growth_limits=(), neighbor_limits=()):
     """Vary only the retry after two neighbors rise but the third falls short."""
     rules = [Reference(True, distant_limit=24)]
     rules.extend(Reference(True, retain_partial=True, distant_limit=24, partial_limit=limit)
                  for limit in (None, 24, NOISE))
     rules.extend(Reference(True, retain_partial=True, distant_limit=24, partial_limit=24,
                            partial_growth=growth) for growth in growth_limits)
+    rules.extend(Reference(True, retain_partial=True, distant_limit=24, partial_limit=24,
+                           partial_neighbors=limits) for limits in neighbor_limits)
     rows = []
     stream = proposals_with_home(start.channels, frames, pause_home=True)
     for f, proposal in zip(frames, stream, strict=True):
@@ -36,11 +38,18 @@ def marked(*, model=replay):
     return trials(EXAMPLES / "grid-onsets-a4.log.gz", model=lambda start, frames, _: model(start, frames))
 
 
-def delayed_neighbor(*, model=replay, growth=0):
-    """Cross immediately on a quiet lift, then strengthen the third neighbor."""
+def quiet_lifts():
+    """Prepare the same Lite lift once for a sweep of independent windows."""
     trial = next(t for t in recordings() if (t.exp, t.number) == (94, 5))
-    for home in (False, True):
-        control = prepare(trial, home)
+    return tuple(prepare(trial, home) for home in (False, True))
+
+
+def delayed_neighbor(*, model=replay, growth=0, additional=(), lifts=None):
+    """Cross immediately on a quiet lift, then strengthen the third neighbor."""
+    if lifts is None:
+        lifts = quiet_lifts()
+    for control in lifts:
+        trial = control.trial
         if set(control.shifts) != {62, 67, 72, 77}:
             raise ValueError("expected four corrected electrodes")
         a = control.first
@@ -53,6 +62,8 @@ def delayed_neighbor(*, model=replay, growth=0):
                 values = dict.fromkeys(cells, level)
                 if i > a:
                     values[67] += growth
+                    for c, increase in additional:
+                        values[c] = frames[i].samples[c] + increase
                 if third == 52:
                     values[57] = frames[i].samples[57] + 82
                 values[third] = frames[i].samples[third] + (24 if i == a else NOISE)
@@ -60,7 +71,7 @@ def delayed_neighbor(*, model=replay, growth=0):
             columns = model(trial.start, frames)
             if any(any(s[trial.lift:a]) or any(s[a + 4:]) for s in columns):
                 raise ValueError("report outside the simulated interval")
-            yield home, cells, tuple(sum(s[a:a + 4]) for s in columns)
+            yield control.home, cells, tuple(sum(s[a:a + 4]) for s in columns)
 
 
 def compare_history(model, names):

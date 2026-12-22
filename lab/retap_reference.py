@@ -23,12 +23,15 @@ class Reference:
     partial_limit: int | None = None
     partial_growth: int | None = None
     required_peak: int | None = None
+    partial_neighbors: tuple[int, int] | None = None
+    partial_samples: tuple[int, ...] | None = None
 
     def step(self, samples, screen, extra, *, require_neighbor=False):
         """Only one rejected onset can defer replacing the clear reference."""
         keep = False
         # A partial rise gets exactly one chance, including a quiet next scan.
         required, self.required_peak = self.required_peak, None
+        previous, self.partial_samples = self.partial_samples, None
         if extra is not None and self.anchor is not None:
             raw, shifts, local = extra
             two, three, _ = checks(*evidence(raw, shifts, self.anchor))
@@ -38,11 +41,19 @@ class Reference:
                 screen = False
             if screen and required is not None:
                 screen = corrected_peak(raw, shifts) >= required
+            if screen and previous is not None and self.partial_neighbors is not None:
+                # Guard still uses the last clear scan. Only the new neighbor
+                # check measures movement since the provisional scan.
+                count, minimum = self.partial_neighbors
+                _, near = evidence(raw, shifts, previous)
+                screen = sum(rise >= minimum for rise in near) >= count
             if not screen and self.retain and not self.active and not self.pending:
                 # A full rise retains Guard's original one-scan grace period.
                 keep = three
                 if not three and self.retain_partial and two:
                     keep = self.partial_limit is None or qualifies(self.partial_limit, raw, shifts, self.anchor)
+                    if keep and self.partial_neighbors is not None:
+                        self.partial_samples = samples
                     if keep and self.partial_growth is not None:
                         self.required_peak = corrected_peak(raw, shifts) + self.partial_growth
         if not screen and not keep:
