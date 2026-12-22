@@ -6,6 +6,8 @@ import unittest
 
 from lab import held
 from lab.baseline import starts_from_log
+from lab.centered_retaps import interval
+from lab.coordinates import NOISE
 from lab.distant_recovery import edge_runs
 from lab.paths import EXAMPLES
 from lab.pause_recovery import held as archived
@@ -145,6 +147,55 @@ class SecondContactTests(unittest.TestCase):
         self.assertEqual([f.screen_peak for f in frames[tap]], [8, 7, 6, 30, 35])
         self.assertEqual(candidate.peaks[tap], (320, 339, 392, 426, 378))
         self.assertEqual(candidate.peaks[tap], without_edge.peaks[tap])
+
+    def test_marked_a4_recordings(self):
+        idle = held.replay(EXAMPLES / "second-contact-idle-a4.log.gz", lambda _: None)
+        self.assertIn("11/11 clear bands", idle)
+        rows = trials(EXAMPLES / "second-contact-a4.log.gz")
+        pairs = list(matched(rows))
+        self.assertEqual(len(pairs), 4)
+        self.assertEqual([(a.reports, a.length, b.reports, b.length, b.projected) for a, b in pairs],
+                         [(1, 3, 0, 6, 4), (3, 6, 0, 5, 5), (0, 6, 0, 6, 0), (0, 5, 1, 4, 1)])
+        for control, bottom in pairs:
+            self.assertEqual(control.reports, control.projected)
+            for trial in (control, bottom):
+                self.assertEqual((trial.outside, trial.other_changes), (0, 0))
+
+    def test_marked_a4_bottom_closure(self):
+        rounds = archived("second-contact-a4")
+        for n, decision, expected in ((2, 363, (152, 196, 203, 204, 201, 156)),
+                                      (3, 362, (280, 288, 275, 277, 251))):
+            start, frames = rounds[n - 1]
+            _, begin, end = interval(frames)
+            peaks = {f.scan: f.screen_peak for f in frames[:begin] if f.point is not None}
+            base, _, candidate = edge_runs(start, frames, peaks)
+            self.assertEqual((base.state, candidate.state), (CLOSED, decision))
+            self.assertEqual(candidate.peaks[begin:end], expected)
+            # Suppress just the distant reports while retaining the same center rows.
+            ordinary = replay(start, frames)
+            self.assertEqual(ordinary.shifts, candidate.shifts[1:])
+            self.assertEqual(ordinary.peaks[begin:end], expected)
+
+    def test_marked_a4_remaining_misses(self):
+        rounds = archived("second-contact-a4")
+        # Trial 5 corrected two electrodes but missed the one under the return.
+        start, frames = rounds[4]
+        shifts = {c: v for c, v in zip(start.channels, start.rule.shift, strict=True) if v}
+        self.assertEqual(shifts, {62: 137, 67: 155})
+        row = analyze(start, frames, False)
+        self.assertEqual((row.returned, row.reference, row.screen), (57, 292, 144))
+
+        # Check every five-scan window after lift, even if a bottom tap closed recovery.
+        for n, channel in ((6, 57), (8, 62)):
+            start, frames = rounds[n - 1]
+            gap, begin, _ = interval(frames)
+            eligible = set()
+            for i in range(begin - gap, begin - 4):
+                history = [f.samples for f in frames[i:i + 5]]
+                shifts = start.rule.stable_changes(NOISE, history=history)
+                eligible.update(c for c, v in zip(start.channels, shifts, strict=True) if v)
+            self.assertEqual(eligible, {channel})
+            self.assertFalse(any(replay(start, frames).shifts))
 
     def test_truncated_log(self):
         path = self.path.with_suffix(".short")

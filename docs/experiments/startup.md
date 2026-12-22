@@ -2255,3 +2255,24 @@ python3 -m unittest tests.test_four_scan_lite
    Count activity from lift to tap and after the reference release
    separately. The onset level is the strongest qualifying neighbor
    above background for an immediate opportunity.
+
+## 112. Pair center retaps on the marked A4
+
+Repeat [experiment 87](#87-pair-center-retaps-with-a-second-contact)
+on the marked A4 with the same order, timing and matching criteria.
+Reproduce the [results](../../FINDINGS.md#112-can-a-bottom-tap-also-interrupt-recovery-on-the-marked-a4)
+without a reader.
+
+```sh
+python3 -m lab.held examples/second-contact-idle-a4.log.gz
+python3 -m lab.second_contact examples/second-contact-a4.log.gz
+python3 -m unittest tests.test_second_contact
+```
+
+For each matched pair compare the control, the trial with a bottom
+tap and the distance replay. In trials 2 and 3 omit only the bottom
+reports and replay ordinary recovery. Compare the correction tables
+and every tap peak. For the remaining misses check the strongest
+return electrode against the applied corrections. In trials 6 and 8
+check every five-scan window from lift to just before the retap for
+electrodes eligible to correct.
