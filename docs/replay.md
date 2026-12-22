@@ -128,6 +128,8 @@ Run `python3 -m lab.rebound_margins` to
 [compare measured movement with simulated returns to zero](experiments/startup.md#109-measure-recorded-rebounds).
 Run `python3 -m lab.four_scan_rise` to
 [recheck both missed centered taps after four stable scans](experiments/startup.md#110-recheck-the-four-scan-gap).
+Run `python3 -m lab.four_scan_lite` to
+[test measured Lite taps at shorter gaps](experiments/startup.md#111-shorten-lite-retap-gaps).
 
 ## Terminal reports
 

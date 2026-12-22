@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from lab.baseline import starts
 from lab.coordinates import NOISE, THRESHOLD
 from lab.distant_recovery import Distant, distant
 from lab.grid_recovery import center_contact
@@ -90,18 +91,24 @@ def measure(channels, frames, tap):
     return tuple(sum(run[begin:end]) for run in runs)
 
 
-def grid_recordings():
+def grid_placements():
     recordings = ((90, "grid-lifts", GRID_RETAPS), (94, "distant-lifts", GRID_RETAPS),
                   (96, "distant-movement", (True,) * len(MOVEMENT_CUES)))
     for exp, name, schedule in recordings:
-        rounds = held(name + "-a4lite")
-        for n, ((start, frames), retap) in enumerate(zip(rounds, schedule, strict=True), 1):
+        segments = list(starts(name + "-a4lite"))
+        rounds = zip(segments[::2], segments[1::2], schedule, strict=True)
+        for n, ((_, placement), (start, frames), retap) in enumerate(rounds, 1):
             center, down = center_contact(start, frames)
             lift = down.index(False)
             begin, end = wide_tap(frames) if retap else (len(frames),) * 2
             if down[lift:] != [begin <= i < end for i in range(lift, len(frames))]:
                 raise ValueError("unexpected reference activity")
-            yield exp, n, start, frames, center, lift, (begin, end)
+            yield placement, (exp, n, start, frames, center, lift, (begin, end))
+
+
+def grid_recordings():
+    for _, recording in grid_placements():
+        yield recording
 
 
 def grid_trials():

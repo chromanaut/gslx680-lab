@@ -4238,3 +4238,65 @@ little evidence about how well the level check generalizes.
   correction had no opportunity left when those disturbances arrived.
   These runs check for regressions. They do not test the separate
   recovery paths that pause during other touches.
+
+## 111. Does the four-scan rule transfer to Lite taps?
+
+**The 116-count cutoff missed all four tap shapes that needed
+recovery in the isolated test.** Rises alone detected all four,
+but [experiment 110](#110-can-four-stable-scans-recover-both-centered-taps)
+showed that a simulated disturbance could also pass that check.
+Keep both rules in replay.
+
+### What happened with the original history?
+
+The twelve [Lite recordings](docs/experiments/startup.md#111-shorten-lite-retap-gaps)
+had 198–253 clear scans between lift and retap. All three rules
+detected nine taps and 48 of 70 tap scans at those timings. These
+are projections using ordinary five-scan recovery as the comparison.
+The later recordings used a different program on the controller.
+
+We then shortened the gaps to four, five or six scans while keeping
+each tap on its original sensor bank. Only **one** retap could use
+the temporary correction immediately.
+
+- Earlier screen activity had already closed recovery in ten starts.
+  Six included a bottom tap and four had center activity during
+  a firmer hold or slide.
+- In [experiment 96](examples/distant-movement-a4lite.log.gz) round 1,
+  moving the tap to the first opportunity would have removed 249 scans
+  and swapped banks. Removing 248 put it one scan too late.
+- In round 6, removing 200 scans moved the tap from scan 593 to 393,
+  immediately after the decision on 392. Rises alone recovered the
+  first five of six scans. The strongest qualifying neighbor reached
+  only 33 counts above background. The level check missed the tap.
+
+### What if all twelve shapes had a chance to qualify?
+
+Start replay with just the four stable scans before each shortened
+tap. This deliberately removes earlier contacts and decisions. The
+table counts missed, partial and complete taps, then detected scans
+out of 70. A partial tap has at least one report but misses some scans.
+
+| Full grid | Rule | Missed | Partial | Complete | Scans |
+|---|---|---:|---:|---:|---:|
+| Shortened, history kept | Five scans | 4 | 5 | 3 | 40 |
+| Shortened, history kept | Rises | 3 | 6 | 3 | 45 |
+| Shortened, history kept | Rises and level | 4 | 5 | 3 | 40 |
+| Isolated | Five scans | 4 | 5 | 3 | 40 |
+| Isolated | Rises | 0 | 5 | 7 | 65 |
+| Isolated | Rises and level | 4 | 5 | 3 | 41 |
+
+On the four missed shapes, the qualifying neighbors reached 17, 59,
+68 and 33 counts at onset. The level check gained one scan on an
+already detected tap. No replay produced a split tap, an early report
+between lift and tap, a delayed release or a Home report. These are
+artificial timing changes. They cannot show how a real finger would
+affect the sensors so soon after lift.
+
+### What did four rows hide?
+
+Restricting replay to four rows hid the activity that closed recovery
+in five starts. At the original timings this raised apparent detection
+from 9 to 11 taps and from 48 to 57 scans. In the isolated test the
+four rows and full grid agreed on every tap scan under every rule.
+The difference came from losing earlier contact history.
