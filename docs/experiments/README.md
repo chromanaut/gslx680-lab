@@ -173,3 +173,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [105. Check a neighbor after Home](startup.md#105-check-a-neighbor-after-home) | [Can a neighbor reject rebounds after Home?](../../FINDINGS.md#105-can-a-neighbor-reject-rebounds-after-home) |
 | [106. Retain the reference after a partial rise](startup.md#106-retain-the-reference-after-a-partial-rise) | [Can a partial rise preserve the next tap?](../../FINDINGS.md#106-can-a-partial-rise-preserve-the-next-tap) |
 | [107. Check lifts without a retap](startup.md#107-check-lifts-without-a-retap) | [Can recovery report a touch when no retap follows?](../../FINDINGS.md#107-can-recovery-report-a-touch-when-no-retap-follows) |
+| [108. Check distant recovery without Home](startup.md#108-check-distant-recovery-without-home) | [Can distant recovery require an uncorrected neighbor?](../../FINDINGS.md#108-can-distant-recovery-require-an-uncorrected-neighbor) |
