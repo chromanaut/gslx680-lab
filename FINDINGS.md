@@ -4736,3 +4736,48 @@ Counts are false scans per four-scan window.
 The stricter checks gave up the marked tap and still accepted the
 widest disturbance. Measure how often neighboring electrodes rise
 together after real lifts before choosing another threshold.
+
+## 120. How often do neighbors rise together after real lifts?
+
+**One of 16,618 quiet scans reached the two-neighbor cutoff. Neither
+Guard nor Two24 reported a touch there.** The only partial retry in
+these 26 recordings occurred during a real retap on the marked A4.
+
+### Screen-wide check
+
+We counted a scan once if any screen electrode had two physical
+neighbors rising by at least 24 counts after subtracting common
+movement. The maximum is the largest second-neighbor rise anywhere
+on the panel. The [replay](docs/experiments/startup.md#120-measure-neighboring-rises-after-real-lifts)
+also checks the original hold location separately.
+
+| Interval | Marked A4 hits/scans | Maximum | Lite hits/scans | Maximum |
+|---|---:|---:|---:|---:|
+| First eight after either lift | 0/112 | 11 | 0/240 | 20 |
+| Quiet before a retap or after a lift alone | 0/2,709 | 14 | 1/6,322 | 24 |
+| Last eight before a retap | 0/48 | 23 | 10/96 | 86 |
+| Reference retap | 8/23 | 136 | 33/70 | 511 |
+| Quiet after a retap | 0/2,541 | 16 | 0/5,046 | 23 |
+
+The quiet exception was [Lite 90/1](examples/grid-lifts-a4lite.log.gz),
+scan 579. Neighbors 52 and 57 of the held electrode 67 rose by 25
+and 24. The untouched reference peaked at 35 against a contact
+threshold of 180. All ten Lite approach hits came exactly one scan
+before the reference contact began. Eight also met the cutoff around
+the held electrode.
+
+### Which readings would become touches?
+
+Neither replay rule produced a screen report outside the reference
+retaps after lift. No extra contact was even proposed in those
+intervals. The [broader simulations](#119-can-rising-neighbors-confirm-a-retap-when-the-peak-falls)
+forced a corrected peak of 202 before the neighbors rose. The one
+quiet coincidence lacked that preceding proposal.
+
+On [A4 round 6](examples/grid-onsets-a4.log.gz), Two24 retried on
+scan 606, with a second-neighbor rise of 43 at the held location.
+It kept scans 606–608, raising coverage from 10 to 13 of 23 retap
+scans. Both rules covered 68 of 70 on the Lite. These short held-start
+recordings establish one recovery gain and cannot estimate a daily
+false-touch rate. Keep the firmware unchanged and check the same
+rule on independent gentle retaps.

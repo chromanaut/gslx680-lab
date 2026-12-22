@@ -146,6 +146,8 @@ Run `python3 -m lab.partial_growth` to
 [test peak growth after a partial rise](experiments/startup.md#118-test-peak-growth-after-a-partial-rise).
 Run `python3 -m lab.partial_neighbors` to
 [test neighbor growth after a partial rise](experiments/startup.md#119-test-neighbor-growth-after-a-partial-rise).
+Run `python3 -m lab.post_lift_neighbors` to
+[measure neighboring rises after real lifts](experiments/startup.md#120-measure-neighboring-rises-after-real-lifts).
 
 ## Terminal reports
 
