@@ -15,11 +15,13 @@ from lab.retap_rise_only import proposals_with_home
 RULES = ("Five", "Guard", "Partial", "Witness24", "Witness64")
 
 
-def replay(start, frames):
-    """Vary only retention after two neighbors rise but the third falls short."""
+def replay(start, frames, *, growth_limits=()):
+    """Vary only the retry after two neighbors rise but the third falls short."""
     rules = [Reference(True, distant_limit=24)]
     rules.extend(Reference(True, retain_partial=True, distant_limit=24, partial_limit=limit)
                  for limit in (None, 24, NOISE))
+    rules.extend(Reference(True, retain_partial=True, distant_limit=24, partial_limit=24,
+                           partial_growth=growth) for growth in growth_limits)
     rows = []
     stream = proposals_with_home(start.channels, frames, pause_home=True)
     for f, proposal in zip(frames, stream, strict=True):
@@ -34,7 +36,7 @@ def marked(*, model=replay):
     return trials(EXAMPLES / "grid-onsets-a4.log.gz", model=lambda start, frames, _: model(start, frames))
 
 
-def delayed_neighbor():
+def delayed_neighbor(*, model=replay, growth=0):
     """Cross immediately on a quiet lift, then strengthen the third neighbor."""
     trial = next(t for t in recordings() if (t.exp, t.number) == (94, 5))
     for home in (False, True):
@@ -49,37 +51,43 @@ def delayed_neighbor():
             frames = control.frames.copy()
             for i in range(a, a + 4):
                 values = dict.fromkeys(cells, level)
+                if i > a:
+                    values[67] += growth
                 if third == 52:
                     values[57] = frames[i].samples[57] + 82
                 values[third] = frames[i].samples[third] + (24 if i == a else NOISE)
                 frames[i] = inject(trial.start, frames[i], values)
-            columns = replay(trial.start, frames)
+            columns = model(trial.start, frames)
             if any(any(s[trial.lift:a]) or any(s[a + 4:]) for s in columns):
                 raise ValueError("report outside the simulated interval")
             yield home, cells, tuple(sum(s[a:a + 4]) for s in columns)
 
 
-def main():
+def compare_history(model, names):
     # Count changed decisions even outside the scored tap intervals.
-    gains = dict.fromkeys(RULES[2:], 0)
+    gains = dict.fromkeys(names[2:], 0)
     losses = gains.copy()
 
     def audit(start, frames):
-        columns = replay(start, frames)
+        columns = model(start, frames)
         for name, column in zip(gains, columns[2:], strict=True):
             for guard, active in zip(columns[1], column, strict=True):
                 if guard != active:
                     (gains if active else losses)[name] += 1
         return columns
 
-    print("Marked A4, reference length then active, early, late", *RULES)
+    print("Marked A4, reference length then active, early, late", *names)
     for n, row in enumerate(marked(model=audit), 1):
         print(n, len(row.levels), *((s.scans, s.early, s.late) for s in row.scores))
-    compare(audit, RULES)
-    print("Home, neighbors, first and later changes, false scans", *RULES)
+    compare(audit, names)
+    print("Home, neighbors, first and later changes, false scans", *names)
     for home, count, initial, later, counts in ramps(model=audit):
         print(home, count, initial, later, *counts)
     print("Gained and lost scans against Guard across 114–116", gains, losses)
+
+
+def main():
+    compare_history(replay, RULES)
     print("Delayed neighbor, Home, corrected cells, false scans", *RULES)
     for home, cells, counts in delayed_neighbor():
         print(home, cells, *counts)

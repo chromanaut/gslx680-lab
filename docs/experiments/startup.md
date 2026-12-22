@@ -2446,3 +2446,28 @@ python3 -m unittest tests.test_partial_witness
    set, adding 82 to 57 throughout and moving the 24 then 64 change
    to 52. Run both cases with and without Home just before lift.
    Count false scans in the window and check the surrounding silence.
+
+## 118. Test peak growth after a partial rise
+
+Run the [comparison](../../FINDINGS.md#118-does-peak-growth-confirm-a-partial-rise)
+offline using the stored A4 and Lite recordings.
+
+```sh
+python3 -m lab.partial_growth
+python3 -m unittest tests.test_partial_growth
+```
+
+1. Start with [Witness24](#117-check-neighbor-support-before-retaining-a-partial-rise).
+   When it retains a partial rise, save the maximum corrected screen
+   value. On the next scan only, require an increase of at least 1
+   or 64 counts for an extra report. Keep the original checks against
+   the last clear scan. Ordinary contacts, retries after full rises
+   and continued reports have no growth requirement.
+2. Repeat the complete 114–116 comparison. Check marked A4 round 6
+   and Lite 94/3 with electrodes (52, 62, 67) or (57, 62, 67) set
+   to zero for one scan before the tap and three after it. Compare
+   each with and without the Home pulse.
+3. Repeat the four delayed-neighbor windows from 117. Keep the first
+   corrected peak at 202. Add 0, 1, 63, 64 or 80 to electrode 67 on
+   all three remaining scans. Count false reports and check silence
+   from lift to the window and after it.

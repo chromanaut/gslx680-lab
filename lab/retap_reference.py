@@ -21,10 +21,14 @@ class Reference:
     retain_partial: bool = False
     distant_limit: int | None = None
     partial_limit: int | None = None
+    partial_growth: int | None = None
+    required_peak: int | None = None
 
     def step(self, samples, screen, extra, *, require_neighbor=False):
         """Only one rejected onset can defer replacing the clear reference."""
         keep = False
+        # A partial rise gets exactly one chance, including a quiet next scan.
+        required, self.required_peak = self.required_peak, None
         if extra is not None and self.anchor is not None:
             raw, shifts, local = extra
             two, three, _ = checks(*evidence(raw, shifts, self.anchor))
@@ -32,16 +36,24 @@ class Reference:
             limit = 24 if local or require_neighbor else self.distant_limit
             if screen and limit is not None and not qualifies(limit, raw, shifts, self.anchor):
                 screen = False
+            if screen and required is not None:
+                screen = corrected_peak(raw, shifts) >= required
             if not screen and self.retain and not self.active and not self.pending:
                 # A full rise retains Guard's original one-scan grace period.
                 keep = three
                 if not three and self.retain_partial and two:
                     keep = self.partial_limit is None or qualifies(self.partial_limit, raw, shifts, self.anchor)
+                    if keep and self.partial_growth is not None:
+                        self.required_peak = corrected_peak(raw, shifts) + self.partial_growth
         if not screen and not keep:
             self.anchor = samples
         self.active = screen
         self.pending = keep
         return screen
+
+
+def corrected_peak(raw, shifts):
+    return max(value + shifts.get(c, 0) for c, value in raw.items())
 
 
 def replay(channels, frames):
