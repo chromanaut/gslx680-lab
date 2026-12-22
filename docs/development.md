@@ -17,11 +17,18 @@ The other commands use module names, so no package installation is needed.
 
 ## Run the tests
 
-From the repository root, use Python 3.10 or newer to run the unit tests.
+From the repository root, use Python 3.10 or newer. The parallel runner
+uses the standard library and the same test discovery as `python3 -m unittest`.
 
 ```sh
-python3 -m unittest
+python3 -m tools.parallel_tests
 ```
+
+By default, up to four worker processes share the modules. Each module
+keeps its setup and teardown together and prints its results when it finishes.
+Use `python3 -m tools.parallel_tests -j 2` to limit the run to two workers.
+For debugging, run `python3 -m unittest -v` sequentially or name one module,
+such as `python3 -m unittest -v tests.test_starts`.
 
 ## Document an experiment
 
@@ -39,8 +46,9 @@ python3 -m unittest
 To repeat the checks from the repository root, put LLVM's `llvm-mc` and `llvm-objcopy` on PATH and run these commands.
 
 ```sh
-python3 -m unittest -v
+python3 -m tools.parallel_tests
 python3 -m tools.ci
+python3 -m tools.release v0.0.0
 ```
 
 The checks replay the example recordings and verify the packed SPARC programs in a temporary directory.

@@ -1,0 +1,69 @@
+"""Run the lab's unittest discovery suites in parallel, one module per task."""
+
+import argparse
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+import os
+import pickle
+import sys
+from time import monotonic
+import unittest
+
+
+def run_suite(suite):
+    # Return a complete log so concurrent tracebacks and test names stay together.
+    output = StringIO()
+    with redirect_stdout(output), redirect_stderr(output):
+        result = unittest.TextTestRunner(stream=output, verbosity=2).run(suite)
+    return result.testsRun, result.wasSuccessful(), output.getvalue()
+
+
+def results(suites, jobs):
+    with ProcessPoolExecutor(max_workers=jobs) as pool:
+        futures = []
+        for suite in suites:
+            # unittest creates a local class for a module-level SkipTest.
+            # Run suites that cannot cross the process boundary here instead.
+            try:
+                pickle.dumps(suite)
+            except (pickle.PicklingError, AttributeError, TypeError):
+                yield run_suite(suite)
+            else:
+                futures.append(pool.submit(run_suite, suite))
+        for future in as_completed(futures):
+            yield future.result()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("-j", "--jobs", type=int, default=min(4, os.cpu_count() or 1),
+                        help="worker processes (default: up to four CPUs)")
+    args = parser.parse_args()
+    if args.jobs < 1:
+        parser.error("jobs must be positive")
+
+    start = monotonic()
+    loader = unittest.TestLoader()
+    discovered = loader.discover(".")
+    if loader.errors:
+        raise SystemExit("\n".join(loader.errors))
+    # Keep module and class fixtures intact. Discovery also returns empty packages.
+    suites = [suite for suite in discovered if suite.countTestCases()]
+    if not suites:
+        raise SystemExit("No tests discovered")
+
+    jobs = min(args.jobs, len(suites))
+    print(f"Discovered {discovered.countTestCases()} tests, using {jobs} workers", flush=True)
+    count = failures = 0
+    for ran, passed, output in results(suites, jobs):
+        count += ran
+        failures += not passed
+        print(output, end="", flush=True)
+
+    print(f"Ran {count} tests in {monotonic() - start:.1f}s, {failures} suites failed")
+    return int(failures != 0)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
