@@ -4881,3 +4881,44 @@ for Five. Simplifying the paths leaves that risk open.
 Near avoids tracking a set of blocked screen electrodes. The replay
 still computes ordinary recovery separately. Check whether one
 controller state can preserve those decisions before trying it in RAM.
+
+## 123. Can one recovery state reproduce the nearby path?
+
+**Yes in replay.** One five-scan history, one set of corrections and
+a flag recording whether recovery ever paused reproduced [Near from
+experiment 122](#122-does-guard-need-both-correction-paths). The
+existing checks still need the last clear screen readings.
+
+### Why can we drop the second history?
+
+Before the first pause both rules use identical corrections. If a
+screen or Home contact arrives while recovery is still searching,
+ordinary recovery closes with zero corrections. From that point the
+raw screen readings give exactly the ordinary report and position.
+The nearby rule can start a new five-scan check after lift. Use its
+corrections only when the raw screen is clear and the proposed extra
+report passes the existing rise checks.
+
+A contact after the correction has committed does not count as a
+pause. It must leave ordinary corrections in effect.
+
+### What matched?
+
+The [comparison](docs/experiments/startup.md#123-replay-nearby-recovery-with-one-state)
+found no differences in screen presence, Home or the strongest
+screen point wherever a complete grid was available.
+
+| Inputs | Scans | Ordinary screen scans | Extra screen scans | Home scans | Positions checked |
+|---|---:|---:|---:|---:|---:|
+| 354 replays including simulations | 263,065 | 10,485 | 143 | 2,198 | 2,714 |
+| 34 original full-grid recordings | 34,850 | 1,020 | 32 | 0 | 1,052 |
+
+The second row is a subset of the first. Replays reuse recordings.
+Applying resumed corrections to ordinary contacts would have moved
+42 of the 1,020 ordinary positions on the original grids. Across
+the entire comparison that shortcut would have moved 63 positions.
+
+The 90 paired disturbances still produced 38 early and 47 late
+scans. This experiment checks equivalent behavior before contact
+tracking. Controller timing, two-finger tracking and interrupt
+delivery remain untested for this model. Keep the release unchanged.
