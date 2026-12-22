@@ -56,7 +56,16 @@ def crossing(start, frames, begin, end):
     return None
 
 
-def analyze(start, frames, second, retap):
+def reports(start, frames, distant):
+    # Compare two earlier rules separately from the experiment 115 variants.
+    columns = replay(start, frames)
+    guard, partial = zip(*neighbor_replay(start.channels, frames, limits=(24,)), strict=True)
+    if columns[1] != guard:
+        raise ValueError("inconsistent Guard replay")
+    return columns + (distant.screen, partial)
+
+
+def analyze(start, frames, second, retap, *, model=reports):
     current, distant = verify(start, frames)
     center, down = center_contact(start, frames)
     if not down[0] or all(down):
@@ -105,12 +114,7 @@ def analyze(start, frames, second, retap):
     if any(f.down for f in frames[lift:begin] + frames[end:]):
         issue = issue or "extra reference contact"
 
-    # Compare two earlier rules separately from the experiment 115 variants.
-    columns = replay(start, frames)
-    guard, partial = zip(*neighbor_replay(start.channels, frames, limits=(24,)), strict=True)
-    if columns[1] != guard:
-        raise ValueError("inconsistent Guard replay")
-    columns += (distant.screen, partial)
+    columns = model(start, frames, distant)
     if columns[0] != current.screen or any(s[:lift] != current.screen[:lift] for s in columns):
         raise ValueError("unexpected change to ordinary or held reports")
     if begin < end:
@@ -123,11 +127,11 @@ def analyze(start, frames, second, retap):
                  current.peaks[begin:end], onset, scores, issue)
 
 
-def trials(path):
+def trials(path, *, model=reports):
     segments = list(starts_from_log(path, expected="grid-onsets"))
     if len(segments) != 2 * len(ONSET_TRIALS):
         raise ValueError("expected one fresh reference per trial")
-    return [analyze(start, frames, *plan)
+    return [analyze(start, frames, *plan, model=model)
             for (start, frames), plan in zip(segments[1::2], ONSET_TRIALS, strict=True)]
 
 

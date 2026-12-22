@@ -72,7 +72,7 @@ def replay(start, frames):
     return tuple(zip(*rows, strict=True))
 
 
-def ramps():
+def ramps(*, model=replay):
     """Impose the marked tap's first two peak levels on a quiet Lite lift."""
     trial = next(t for t in recordings() if (t.exp, t.number) == (94, 5))
     for home in (False, True):
@@ -89,7 +89,7 @@ def ramps():
                 for c in (57, 52)[:count]:
                     values[c] = frames[i].samples[c] + (initial if i == first else later)
                 frames[i] = inject(trial.start, frames[i], values)
-            columns = replay(trial.start, frames)
+            columns = model(trial.start, frames)
             if any(any(s[trial.lift:first + 1]) or any(s[first + 4:]) for s in columns):
                 raise ValueError("activity outside the three above-threshold scans")
             yield home, count, initial, later, tuple(sum(s[first + 1:first + 4]) for s in columns)

@@ -20,6 +20,7 @@ class Reference:
     pending: bool = False
     retain_partial: bool = False
     distant_limit: int | None = None
+    partial_limit: int | None = None
 
     def step(self, samples, screen, extra, *, require_neighbor=False):
         """Only one rejected onset can defer replacing the clear reference."""
@@ -31,8 +32,11 @@ class Reference:
             limit = 24 if local or require_neighbor else self.distant_limit
             if screen and limit is not None and not qualifies(limit, raw, shifts, self.anchor):
                 screen = False
-            if not screen and (three or (self.retain_partial and two)):
-                keep = self.retain and not self.active and not self.pending
+            if not screen and self.retain and not self.active and not self.pending:
+                # A full rise retains Guard's original one-scan grace period.
+                keep = three
+                if not three and self.retain_partial and two:
+                    keep = self.partial_limit is None or qualifies(self.partial_limit, raw, shifts, self.anchor)
         if not screen and not keep:
             self.anchor = samples
         self.active = screen
