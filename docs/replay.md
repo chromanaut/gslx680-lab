@@ -136,6 +136,8 @@ See [experiment 113](experiments/startup.md#113-check-second-lowest-calibration-
 to replay startup, edge taps, held starts and retaps on the Lite.
 Use [experiment 114](experiments/startup.md#114-compare-recovery-combinations)
 to compare recovery rules on recorded contacts and simulated disturbances.
+Run `python3 -m lab.below_threshold` to
+[test a rise starting below threshold](experiments/startup.md#115-test-a-rise-below-threshold).
 
 ## Terminal reports
 
