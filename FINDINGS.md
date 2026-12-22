@@ -4781,3 +4781,49 @@ scans. Both rules covered 68 of 70 on the Lite. These short held-start
 recordings establish one recovery gain and cannot estimate a daily
 false-touch rate. Keep the firmware unchanged and check the same
 rule on independent gentle retaps.
+
+## 121. Do gentle Lite retaps need the partial retry?
+
+**Guard detected all six Lite retaps in replay. Two24 had no
+opportunity to retry.** Ordinary five-scan recovery on the reader
+missed one tap. Guard recovered it and detected two other taps
+earlier, by two scans in round 3 and four in round 6. Keep the controller firmware unchanged.
+
+Both [idle starts](examples/grid-onsets-idle-a4lite.log.gz) ran
+through scan 1041 with no screen or Home reports. The two screen
+peaks were 39 and 38 against a threshold of 180.
+
+### After a held start
+
+All three pairs matched by location in the [eight Lite rounds](examples/grid-onsets-a4lite.log.gz).
+The untouched calibration defined each retap independently. Counts
+are active scans during that reference contact.
+
+| Round | Bottom tap | Reference peak | Reference scans | Live Five | Guard | Two24 |
+|---|---|---:|---:|---:|---:|---:|
+| 1 | No | 525 | 6 | 5 | 5 | 5 |
+| 2 | Yes | 587 | 6 | 0 | 6 | 6 |
+| 3 | Yes | 757 | 6 | 3 | 5 | 5 |
+| 4 | No | 776 | 7 | 6 | 6 | 6 |
+| 5 | No | 675 | 6 | 6 | 6 | 6 |
+| 6 | Yes | 472 | 7 | 2 | 6 | 6 |
+| Total | | | 38 | 22 | 34 | 34 |
+
+In round 2 the live screen peak reached only 41. Guard accepted all
+six extra reports on scans 610–615. It also accepted 602–603 in
+round 3 and 604–607 in round 6. All 12 gains followed a bottom tap.
+There were no early, late, split or Home reports. Both lift-only
+controls stayed quiet after release.
+
+### What did the retry add?
+
+The [same replay](docs/experiments/startup.md#121-repeat-gentle-retaps-on-the-a4-lite)
+reproduced the one partial retry from [120](#120-how-often-do-neighbors-rise-together-after-real-lifts)
+on marked A4 round 6. Two24 gained scans 606–608 there. On the Lite
+every proposed extra report passed Guard immediately, so this run
+cannot confirm a second gain from Two24.
+
+The reference peaks here ranged from 472 to 776. The [marked A4
+retaps](#116-does-the-older-reference-help-on-fresh-a4-retaps) ranged
+from 198 to 376 under the same cues. The ranges do not overlap, so
+these recordings cannot isolate a difference between the readers.
