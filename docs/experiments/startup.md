@@ -2530,3 +2530,37 @@ python3 -m unittest tests.test_post_lift_neighbors
    from startup. Count proposed extra reports, decisions following
    a retained partial rise and actual screen reports separately.
    Print non-contact coincidences, retries and disagreements.
+
+## 121. Repeat gentle retaps on the A4 Lite
+
+Compare the [results](../../FINDINGS.md#121-do-gentle-lite-retaps-need-the-partial-retry)
+with the marked reader. Use the same untouched references and
+pair checks as [116](#116-record-gentle-retaps-on-the-marked-a4).
+Keep Guard and [Two24](#119-test-neighbor-growth-after-a-partial-rise)
+fixed before collecting the new data.
+
+```sh
+python3 -m lab.held examples/grid-onsets-idle-a4lite.log.gz
+python3 -m lab.gentle_retaps examples/grid-onsets-a4lite.log.gz
+python3 -m lab.gentle_retaps examples/grid-onsets-a4.log.gz
+python3 -m unittest tests.test_gentle_retaps
+```
+
+For a new run follow the [reader setup](../reader.md) and build
+with `./build.sh`. Keep the Lite flat and clear through both idle
+windows. Wait for reboot, then follow the eight rounds in 116.
+Tap the visible display above the bezel at **Tap bottom**.
+
+```sh
+python run.py a4lite captures/grid-onsets-idle-a4lite.log --held-start grid-idle
+python run.py a4lite captures/grid-onsets-a4lite.log --held-start grid-onsets
+python3 -m lab.gentle_retaps captures/grid-onsets-a4lite.log
+```
+
+The controller runs ordinary five-scan recovery. Replay Guard and
+Two24 from startup, counting proposals and partial retries from the
+first lift. Compare their screen reports scan by scan. Check for
+missed, shortened, split, early and late reports against the
+independent contact window. A proposal can pass immediately or be
+rejected without triggering a retry. Check the last two rounds for
+activity after lift alone.

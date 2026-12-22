@@ -148,6 +148,8 @@ Run `python3 -m lab.partial_neighbors` to
 [test neighbor growth after a partial rise](experiments/startup.md#119-test-neighbor-growth-after-a-partial-rise).
 Run `python3 -m lab.post_lift_neighbors` to
 [measure neighboring rises after real lifts](experiments/startup.md#120-measure-neighboring-rises-after-real-lifts).
+Run `python3 -m lab.gentle_retaps examples/grid-onsets-a4lite.log.gz` to
+[compare Guard and Two24 on gentle Lite retaps](experiments/startup.md#121-repeat-gentle-retaps-on-the-a4-lite).
 
 ## Terminal reports
 

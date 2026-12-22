@@ -62,6 +62,27 @@ class Scan(NamedTuple):
     two: bool
 
 
+class Decision(NamedTuple):
+    ordinary: bool
+    proposed: bool
+    retry: bool
+    guard: bool
+    two: bool
+
+
+def decisions(start, frames):
+    """Replay both fixed rules and expose any one-scan partial retry."""
+    guard = Reference(True, distant_limit=24)
+    two = Reference(True, retain_partial=True, distant_limit=24, partial_limit=24, partial_neighbors=(2, 24))
+    stream = proposals_with_home(start.channels, frames, pause_home=True)
+    for f, (ordinary, extra, paused) in zip(frames, stream, strict=True):
+        samples = f.samples[:140]
+        retry = two.partial_samples is not None
+        first = guard.step(samples, ordinary, extra, require_neighbor=paused)
+        second = two.step(samples, ordinary, extra, require_neighbor=paused)
+        yield Decision(ordinary, extra is not None, retry, first, second)
+
+
 def measure(exp, trial, start, frames, center, lift, tap):
     """Replay from startup so neither rule loses its pre-lift history."""
     verify(start, frames)
@@ -70,22 +91,15 @@ def measure(exp, trial, start, frames, center, lift, tap):
         raise ValueError("missing lift or overlapping transition windows")
     if (begin == end and end != len(frames)) or (begin < end and end + EDGE > len(frames)):
         raise ValueError("incomplete release window")
-    guard = Reference(True, distant_limit=24)
-    two = Reference(True, retain_partial=True, distant_limit=24, partial_limit=24, partial_neighbors=(2, 24))
-    stream = proposals_with_home(start.channels, frames, pause_home=True)
-    for i, (f, (ordinary, extra, paused)) in enumerate(zip(frames, stream, strict=True)):
-        samples = f.samples[:140]
-        retry = two.partial_samples is not None
-        first = guard.step(samples, ordinary, extra, require_neighbor=paused)
-        second = two.step(samples, ordinary, extra, require_neighbor=paused)
+    for i, (f, decision) in enumerate(zip(frames, decisions(start, frames), strict=True)):
         if i < lift:
             continue
         if f.down != (begin <= i < end) or f.home:
             raise ValueError("unexpected reference contact or Home report")
-        held, anywhere = strengths(frames[i - 1].samples, samples, center)
+        held, anywhere = strengths(frames[i - 1].samples, f.samples, center)
         before = begin - i if i < begin < end else None
         yield Scan(exp, trial, f.scan, phase(i, lift, begin, end), held, anywhere, before,
-                   extra is not None, retry, first, second)
+                   decision.proposed, decision.retry, decision.guard, decision.two)
 
 
 def groups():
