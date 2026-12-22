@@ -2189,3 +2189,37 @@ python3 -m unittest tests.test_rebound_margins
    with each of the prior three scans since lift. Subtract the median
    change across the recorded screen channels, excluding Home. Keep
    the largest minimum rise within a group over a common interval.
+
+## 110. Recheck the four-scan gap
+
+Reproduce the [results](../../FINDINGS.md#110-can-four-stable-scans-recover-both-centered-taps)
+without a reader.
+
+```sh
+python3 -m lab.four_scan_rise
+python3 -m unittest tests.test_four_scan_rise
+```
+
+1. Run ordinary five-scan recovery throughout. In parallel, freeze
+   [experiment 81’s first four-scan proposal](#81-isolate-the-four-scan-gap)
+   and the screen readings at that decision. Require at least two
+   proposed screen corrections. Exclude Home from the rise checks.
+2. Start only on the very next scan. Stop on a skipped scan, a failed
+   check, an ordinary screen report or the end of the 1,024-scan
+   window. Never write the temporary corrections back.
+3. Require a corrected peak of at least 180. Subtract the median
+   screen change since the frozen scan. Require rises of at least 64
+   on the peak and two physical neighbors, and 32 on a third. At least
+   one uncorrected neighbor must rise by 24. Repeat on each scan
+   against the same frozen readings.
+4. For the second version, take the highest reading among uncorrected
+   neighbors rising by at least 24. Subtract the current median of
+   uncorrected screen channels. Require 116 (180 minus 64) on the
+   first report and 64 on each continuation.
+5. Compare the 97 starts, 18 full-grid Lite recordings and 16 marked
+   lift controls separately. Repeat the [paired disturbances](#106-retain-the-reference-after-a-partial-rise)
+   with and without Home. Check the complete projections for equality.
+6. Repeat the shortened gaps and injections from experiment 81.
+   In centered trial 8 also raise channel 52 by five at onset, then
+   separately replace the tap with the +194 and +195 disturbances.
+   Pad the prefix with quiet scans to test the deadline.

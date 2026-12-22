@@ -4180,3 +4180,61 @@ short periods after lift. A large disturbance could itself cross
 the reference threshold, so these results cannot establish a false
 touch rate. The [no-retap controls](#83-can-a-lift-alone-look-like-a-retap)
 are the strongest evidence about release alone.
+
+## 110. Can four stable scans recover both centered taps?
+
+**Yes in replay.** Waiting for a fifth stable scan missed both
+[marked A4 taps](examples/centered-retaps-a4.log.gz). Using the first
+four scans for a temporary correction recovered all seven reports.
+A strong simulated disturbance can still look like a tap. Keep this
+in the lab.
+
+### Which reports changed?
+
+The [comparison](docs/experiments/startup.md#110-recheck-the-four-scan-gap)
+covered 97 starts and 48,892 scans. Both new checks raised clean
+retaps from 83 to 85 of 91. Their only additions were scans 130–132
+in centered trial 4 and 129–132 in trial 8. Neither changed Home,
+persistent corrections or any existing screen report, including
+[trial 7 scan 797](examples/second-retaps-a4.log.gz), which a permanent
+switch to four scans lost.
+
+The first check looks for several electrodes rising together. The
+second also requires a rising neighbor without a correction to reach
+116 counts above background at onset and 64 thereafter. The lower
+continuation threshold matters on the last scan of trial 8.
+
+| Centered trial | Neighbor at onset | Neighbor on subsequent scans |
+|---|---:|---|
+| 4 | 148 | 170.5, 150 |
+| 8 | 137 | 151, 157, 83 |
+
+Raising electrode 52 by five counts at onset in trial 8 still gave
+four reports with either check. That change lost the entire tap in
+[experiment 81](#81-why-did-the-four-scan-retap-disappear).
+
+### What can fool the check?
+
+Replace the tap in trial 8 with electrodes 52 and 57 at −128 and
+raise 62 and 67 together from the last clear scan. Rises alone
+accepted even +64. The level check rejected +143 and +194, then
+reported every injected scan at +195. At that boundary the strongest
+qualifying neighbor moved from 115.5 to 116.5 above background.
+The same boundary held for one and four injected scans.
+
+The stricter check also gave up seven reports that rises alone added
+in two artificially shortened gestures. The two real taps provide
+little evidence about how well the level check generalizes.
+
+### What stayed the same?
+
+- All 16 marked A4 lift controls stayed clear after lift. Across the
+  18 full-grid Lite recordings, all three versions reported 48 of
+  70 reference tap scans.
+- All 90 [paired simulations](#106-can-a-partial-rise-preserve-the-next-tap)
+  matched ordinary five-scan recovery. Without Home, the 45 simulations
+  produced 30 early, 75 in-tap and 45 late reports in total. With Home,
+  the other 45 produced none, even during the taps. The temporary
+  correction had no opportunity left when those disturbances arrived.
+  These runs check for regressions. They do not test the separate
+  recovery paths that pause during other touches.

@@ -126,6 +126,8 @@ Run `python3 -m lab.distant_neighbor` to
 [test a neighbor check for distant recovery without Home](experiments/startup.md#108-check-distant-recovery-without-home).
 Run `python3 -m lab.rebound_margins` to
 [compare measured movement with simulated returns to zero](experiments/startup.md#109-measure-recorded-rebounds).
+Run `python3 -m lab.four_scan_rise` to
+[recheck both missed centered taps after four stable scans](experiments/startup.md#110-recheck-the-four-scan-gap).
 
 ## Terminal reports
 
