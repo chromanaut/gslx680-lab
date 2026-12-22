@@ -2498,3 +2498,35 @@ python3 -m unittest tests.test_partial_neighbors
    two through four. In a separate run add 80 each to 63 and 73
    on those scans. Use both original electrode groups with and
    without Home. Check silence before and after each window.
+
+## 120. Measure neighboring rises after real lifts
+
+Run the [analysis](../../FINDINGS.md#120-how-often-do-neighbors-rise-together-after-real-lifts)
+offline. Use the original full-grid captures without injected samples,
+Home pulses or shortened gaps.
+
+```sh
+python3 -m lab.post_lift_neighbors
+python3 -m unittest tests.test_post_lift_neighbors
+```
+
+1. Replay all 18 Lite starts from [90](../../examples/grid-lifts-a4lite.log.gz),
+   [94](../../examples/distant-lifts-a4lite.log.gz) and
+   [96](../../examples/distant-movement-a4lite.log.gz), plus the eight
+   [marked A4 starts](../../examples/grid-onsets-a4.log.gz) from 116.
+   Verify the recorded controller decisions. Locate the center lift
+   and any retap using the untouched reference for each start.
+2. Score from the first clear scan after the held finger lifts.
+   Separate the first eight scans after each release and the eight
+   immediately before a retap. This leaves a quiet interval before
+   any retap and a separate tail after it. A lift-only trial has
+   no approach window. The eight-scan margins are analysis choices.
+3. Subtract the median of the 140 raw screen changes between
+   consecutive scans. Find the second-largest change among physical
+   neighbors of the original hold, then take the maximum of that
+   statistic over all possible centers. Exclude Home. Count scans
+   reaching 24 once per statistic, even if several centers qualify.
+4. Replay Guard and [Two24](#119-test-neighbor-growth-after-a-partial-rise)
+   from startup. Count proposed extra reports, decisions following
+   a retained partial rise and actual screen reports separately.
+   Print non-contact coincidences, retries and disagreements.
