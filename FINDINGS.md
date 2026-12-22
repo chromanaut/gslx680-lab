@@ -4689,3 +4689,50 @@ The 80-count step matches the measured A4 increase. Raising the
 minimum past that would also reject the tap. A separate signal worth
 testing is whether multiple neighbors rise together on the second
 scan, even when the peak falls.
+
+## 119. Can rising neighbors confirm a retap when the peak falls?
+
+**Two neighbors rising by 24 counts kept both retaps and rejected
+all 20 delayed disturbances from experiment 118.** Adding a 40-count
+step on one more electrode produced three false scans per window.
+These broader disturbances are simulations. We have no estimate of
+how often they occur on a reader. Keep the firmware unchanged.
+
+### Recorded and disturbed taps
+
+On the [marked A4](examples/grid-onsets-a4.log.gz), the three largest
+neighbor rises on scan 606 were 53, 43 and 17 after subtracting common
+movement. Only Two24 kept scans 606–608. Both lift controls stayed
+quiet. The two misses below threshold remained.
+
+On [Lite 94/3](examples/distant-lifts-a4lite.log.gz), the simulated
+disturbance ended as the real tap began. The peak fell from 571 to
+426, but three neighbors rose by at least 64. All three checks kept
+scans 591–595 in each of the four variations of this single tap.
+
+| Rule | Marked retaps (scans) | Clean paired cases without Home | With Home |
+|---|---:|---:|---:|
+| Guard | 3/6 (10/23) | 1/45 | 3/45 |
+| Two24 | 4/6 (13/23) | 3/45 | 5/45 |
+| Three24 | 3/6 (10/23) | 3/45 | 5/45 |
+| Two64 | 3/6 (10/23) | 3/45 | 5/45 |
+
+Across the [114–116 replay](#114-which-recovery-rules-work-together),
+no check lost a Guard report. The 90 paired cases still had 38 early
+and 47 late scans for each rule.
+
+### Broader disturbances
+
+The [quiet Lite lift](docs/experiments/startup.md#119-test-neighbor-growth-after-a-partial-rise)
+gave the same results for both electrode groups with and without Home.
+Counts are false scans per four-scan window.
+
+| Extra change from scan two | Windows | Guard | Two24 | Three24 | Two64 |
+|---|---:|---:|---:|---:|---:|
+| None (118) | 20 | 0 | 0 | 0 | 0 |
+| Add 40 on 63 | 8 | 0 | 3 | 0 | 0 |
+| Add 80 each on 63 and 73 | 8 | 0 | 3 | 3 | 3 |
+
+The stricter checks gave up the marked tap and still accepted the
+widest disturbance. Measure how often neighboring electrodes rise
+together after real lifts before choosing another threshold.

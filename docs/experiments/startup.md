@@ -2471,3 +2471,30 @@ python3 -m unittest tests.test_partial_growth
    corrected peak at 202. Add 0, 1, 63, 64 or 80 to electrode 67 on
    all three remaining scans. Count false reports and check silence
    from lift to the window and after it.
+
+## 119. Test neighbor growth after a partial rise
+
+Run the [comparison](../../FINDINGS.md#119-can-rising-neighbors-confirm-a-retap-when-the-peak-falls)
+offline with the same recordings as [118](#118-test-peak-growth-after-a-partial-rise).
+
+```sh
+python3 -m lab.partial_neighbors
+python3 -m unittest tests.test_partial_neighbors
+```
+
+1. Keep Witness24's last clear scan for the usual Guard checks.
+   When it retains a partial rise, also save that scan's raw screen
+   readings. Use them only for the next decision. Subtract the
+   median change across the screen from each raw change. Count
+   physical neighbors of the current corrected peak, excluding
+   the peak itself and Home. Two24 and Three24 require at least
+   two or three rises of 24 counts. Two64 requires two rises of 64.
+   The peak itself may fall.
+2. Repeat the 114–116 replay. Compare marked A4 round 6, both
+   lift-only controls and the four disturbed versions of Lite 94/3.
+   Count any losses against Guard across the complete histories.
+3. Repeat all 20 delayed-neighbor windows from 118. For peak
+   increases of 0 and 80, also add 40 to electrode 63 on scans
+   two through four. In a separate run add 80 each to 63 and 73
+   on those scans. Use both original electrode groups with and
+   without Home. Check silence before and after each window.

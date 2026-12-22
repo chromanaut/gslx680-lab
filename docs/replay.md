@@ -144,6 +144,8 @@ Run `python3 -m lab.partial_witness` to
 [check a rising neighbor before retaining a partial rise](experiments/startup.md#117-check-neighbor-support-before-retaining-a-partial-rise).
 Run `python3 -m lab.partial_growth` to
 [test peak growth after a partial rise](experiments/startup.md#118-test-peak-growth-after-a-partial-rise).
+Run `python3 -m lab.partial_neighbors` to
+[test neighbor growth after a partial rise](experiments/startup.md#119-test-neighbor-growth-after-a-partial-rise).
 
 ## Terminal reports
 
