@@ -33,29 +33,31 @@ def proposals(channels, frames, *, pause_home=False):
 
 def proposals_with_home(channels, frames, *, pause_home):
     """Also identify distant corrections that followed a Home-only pause."""
+    for screen, far, near, paused in proposal_paths(channels, frames, pause_home=pause_home):
+        yield screen, far or near, paused
+
+
+def proposal_paths(channels, frames, *, pause_home):
+    """Expose each path before distant priority hides the nearby proposal."""
     paused = False
     width = len(channels) - (channels[-1] == 140)
     ordinary = project(frames, width, pause=False)
     distant = Distant(channels, frames[0].scan - 1, pause_home=pause_home)
     nearby = ScreenPause(channels, frames[0].scan - 1, pause_home=pause_home)
     for f, screen, home in zip(frames, ordinary.screen, ordinary.home, strict=True):
-        extra = None
+        choices = []
         for rule in (distant, nearby):
             if width < len(channels) and (f.samples[-1] + rule.shift[-1] >= THRESHOLD) != home:
                 raise ValueError("changed Home report")
-        if not screen:
-            # A distant report still takes priority. Only the nearby path
-            # can require an uncorrected neighbor above the noise cutoff.
-            for rule in (distant, nearby):
-                if not any(v and f.samples[i] + v >= THRESHOLD
-                           for i, v in enumerate(rule.shift[:width])):
-                    continue
+            extra = None
+            if not screen and any(v and f.samples[i] + v >= THRESHOLD
+                                  for i, v in enumerate(rule.shift[:width])):
                 raw = dict(zip(channels[:width], f.samples[:width], strict=True))
                 shifts = dict(zip(channels, rule.shift, strict=True))
                 local = rule is nearby and bool(rule.blocked)
                 extra = raw, shifts, local
-                break
-        yield screen, extra, paused
+            choices.append(extra)
+        yield screen, *choices, paused
         if (pause_home and not distant.state and f.scan <= distant.last_scan
                 and home and max(f.samples[:width]) < THRESHOLD):
             paused = True

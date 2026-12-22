@@ -11,7 +11,7 @@ RULES = (*PREVIOUS, "Two24", "Three24", "Two64")
 replay = partial(growth_replay, neighbor_limits=((2, 24), (3, 24), (2, NOISE)))
 
 
-def controls(growths=(0, 1, NOISE - 1, NOISE, 80)):
+def controls(growths=(0, 1, NOISE - 1, NOISE, 80), *, model=replay):
     """Repeat the peak sweep, then broaden both the flat and rising signals."""
     lifts = quiet_lifts()
     for growth in growths:
@@ -19,7 +19,7 @@ def controls(growths=(0, 1, NOISE - 1, NOISE, 80)):
         if growth in (0, 80):
             changes.extend([((63, 40),), ((63, 80), (73, 80))])
         for additional in changes:
-            windows = delayed_neighbor(model=replay, growth=growth, additional=additional, lifts=lifts)
+            windows = delayed_neighbor(model=model, growth=growth, additional=additional, lifts=lifts)
             for home, cells, counts in windows:
                 yield growth, additional, home, cells, counts
 
