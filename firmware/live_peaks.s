@@ -31,9 +31,18 @@ peak_cell:
     xor %o4, 2, %o4
     ldsh [%o1 + %o4], %o5
 .ifdef COMBINED
+.ifdef SINGLE_RECOVERY
+    ld [%l2 + 580], %o6
+    cmp %o6, 0
+    bne single_cell
+    nop
+.endif
     sll %o2, 2, %o6
     ld [%l2 + %o6], %o6
     add %o5, %o6, %o5
+.endif
+.ifdef SINGLE_RECOVERY
+single_cell:
 .endif
     cmp %o5, 180
     bl peak_next

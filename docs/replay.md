@@ -155,6 +155,9 @@ Run `python3 -m lab.guard_paths` to
 Run `python3 -m lab.single_recovery` to
 [replay nearby recovery with one state](experiments/startup.md#123-replay-nearby-recovery-with-one-state).
 
+Run `python3 -m lab.held examples/single-replay-a4lite.log.gz` to
+[check single recovery on the Lite](experiments/startup.md#124-check-single-recovery-on-the-lite).
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

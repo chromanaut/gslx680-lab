@@ -48,10 +48,10 @@ def cases():
     yield "dense", (grid(contact=range(140)),) + (drop,) * 13
 
 
-def input_pages():
+def input_pages(fixtures=cases):
     """Each reset selects a fixed 32-page bank below the detector at 0x2000."""
     pages = []
-    for name, rows in cases():
+    for name, rows in fixtures():
         if len(rows) != 14:
             raise ValueError(f"expected fourteen scans for {name}")
         data = b"".join(struct.pack("<142h", *row, 0) for row in rows)
@@ -60,11 +60,11 @@ def input_pages():
     return b"".join(pages)
 
 
-def fixed_trials(read, cue):
+def fixed_trials(read, cue, *, fixtures=cases, tag="t", first="A"):
     from lab.held import Start
 
-    for index, (name, expected) in enumerate(cases()):
-        start = Start(read("\x0a" + chr(65 + index)), tag="t")
+    for index, (name, expected) in enumerate(fixtures()):
+        start = Start(read("\x0a" + chr(ord(first) + index)), tag=tag)
         frames = []
         for row in expected:
             frame = start.frame(read(")"))
@@ -73,4 +73,4 @@ def fixed_trials(read, cue):
             frames.append(frame)
         shifts = sum(bool(v) for v in start.rule.shift)
         cue(f"{name}  state {start.rule.state}, {shifts} shifts, min wait {min(f.polls for f in frames)}")
-    return "All fixed grids matched distant recovery"
+    return "All fixed grids matched " + ("single" if tag == "u" else "distant") + " recovery"

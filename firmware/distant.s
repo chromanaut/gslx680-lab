@@ -2,13 +2,14 @@
 ! The padded exclusion grid at 2c00 mirrors the detector's grid at 2000.
 ! The last screen report is at 3000 + 580, just past the IRQ state.
 .set DISTANT, 1
-.ifdef DISTANT_REPLAY
+.set PAUSE_RECOVERY, 1
+.ifdef FIXED_INPUT
 .set LIFT_SIGNATURE, 29          ! 47534c52
 .else
 .set LIFT_SIGNATURE, 28          ! 47534c51
 .endif
 
-.macro distant_init
+.macro pause_init
     st %g0, [%l2 + 580]
     sethi %hi(0x2c00), %o0
     mov 768, %o1
@@ -20,7 +21,7 @@ distant_clear:
 
 ! %l0 is the original report. Home sets the sign bit, even with a point.
 ! Keep the original deadline. A screen report restarts only the quiet run.
-.macro distant_wait
+.macro pause_wait
     cmp %l1, (BASELINE_SCANS + LIFT_WINDOW)
     bg recovery_close
     cmp %l0, 0
@@ -54,7 +55,7 @@ distant_clear:
 ! Compact only new proposals, after checking the unfiltered twelve-entry
 ! cap. Preserve the initial group on the follow-up. When a screen was
 ! active, exclude Home and the marked physical neighborhoods.
-.macro distant_filter
+.macro pause_filter
     ld [%l2 + 580], %o0
     cmp %o0, 0
     be distant_ready

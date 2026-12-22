@@ -11,7 +11,7 @@ from lab.paths import ROOT
 INDEPENDENT_PAGES = {
     "boundary": 22, "boundary8": 22, "boundary_pair": 22, "boundary_second": 22,
     "combined": 22, "combined8": 22, "combined_second": 22, "combined_replay": 22, "combined_missing": 22,
-    "distant": 24, "distant_replay": 24,
+    "distant": 24, "distant_replay": 24, "single_replay": 24,
     "budget": 29, "live_peaks": 11, "rollover": 1, "dual": 12, "dual_replay": 12, "ids": 4, "multi": 6,
     "independent_idle": 3, "independent_basic": 3, "independent_mask": 3, "independent": 3,
     "independent_touch": 3, "independent_coordinates": 8,
@@ -105,12 +105,13 @@ def startup_pages(scan, probe, *, entry=0x4d80):
 
 
 def build(out, image):
-    from lab import combined, delivery, distant_probe, dual, ids, multi
+    from lab import combined, delivery, distant_probe, dual, ids, multi, single_probe
 
     programs = {name: assemble(out, name) for name in ("counter", "setup", *INDEPENDENT_PAGES)}
     for name, data in programs.items():
         (out / f"{name}.bin").write_bytes(data)
     programs["distant_inputs"] = distant_probe.input_pages()
+    programs["single_inputs"] = distant_probe.input_pages(single_probe.cases)
     programs["combined_inputs"] = combined.input_pages()
     programs["delivery_inputs"] = combined.input_pages(delivery.grids())
     programs["tap_inputs"] = combined.input_pages(delivery.tap_grids())

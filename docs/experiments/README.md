@@ -189,3 +189,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [121. Repeat gentle retaps on the A4 Lite](startup.md#121-repeat-gentle-retaps-on-the-a4-lite) | [Do gentle Lite retaps need the partial retry?](../../FINDINGS.md#121-do-gentle-lite-retaps-need-the-partial-retry) |
 | [122. Isolate the Guard correction paths](startup.md#122-isolate-the-guard-correction-paths) | [Does Guard need both correction paths?](../../FINDINGS.md#122-does-guard-need-both-correction-paths) |
 | [123. Replay nearby recovery with one state](startup.md#123-replay-nearby-recovery-with-one-state) | [Can one recovery state reproduce the nearby path?](../../FINDINGS.md#123-can-one-recovery-state-reproduce-the-nearby-path) |
+| [124. Check single recovery on the Lite](startup.md#124-check-single-recovery-on-the-lite) | [Can the controller pause and resume one recovery history?](../../FINDINGS.md#124-can-the-controller-pause-and-resume-one-recovery-history) |

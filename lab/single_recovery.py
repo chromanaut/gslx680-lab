@@ -24,18 +24,17 @@ class Single(Pause):
         self.channels = channels
         self.width = len(channels) - (channels[-1] == 140)
         self.paused = False
+        self.overflow = False
         self.reference = Reference(True, distant_limit=24)
         super().__init__(len(channels), stable=5, window=1024, join=True, baseline=baseline,
                          bezel=self.width if channels[-1] == 140 else None)
 
     def changes(self):
         proposed = list(super().changes())
-        if self.paused and self.bezel is not None:
-            # An excluded Home electrode must still count toward overflow,
-            # including the union with the initial group on the follow-up.
-            count = sum(bool(a or b) for a, b in zip(self.shift, proposed, strict=True))
-            if count <= 12:
-                proposed[self.bezel] = 0
+        # An excluded Home electrode still counts toward the union limit.
+        self.overflow = sum(bool(a or b) for a, b in zip(self.shift, proposed, strict=True)) > 12
+        if self.paused and self.bezel is not None and not self.overflow:
+            proposed[self.bezel] = 0
         return proposed
 
     def report(self, scan, samples):
