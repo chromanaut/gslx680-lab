@@ -4827,3 +4827,57 @@ The reference peaks here ranged from 472 to 776. The [marked A4
 retaps](#116-does-the-older-reference-help-on-fresh-a4-retaps) ranged
 from 198 to 376 under the same cues. The ranges do not overlap, so
 these recordings cannot isolate a difference between the readers.
+
+## 122. Does Guard need both correction paths?
+
+**Take the nearby path alone into the next controller study.**
+It matched every Guard screen decision across the recordings and
+simulations. The distant path alone lost a complete Lite retap.
+Keep ordinary reports, Home handling and the existing publication
+checks. This [offline comparison](docs/experiments/startup.md#122-isolate-the-guard-correction-paths)
+does not change the firmware.
+
+### What each path recovered
+
+Cells count retaps with one continuous response and no extra reports
+in the scoring window. Parentheses give active scans during the
+reference taps. Five is ordinary recovery. Far excludes electrodes
+that previously reported contact and their neighbors. Near keeps
+those screen electrodes eligible. Guard tries Far first.
+
+| Recorded group | Five | Guard | Far | Near |
+|---|---:|---:|---:|---:|
+| Earlier Lite full grids, 12 taps | 9 (48) | 12 (68) | 11 (58) | 12 (68) |
+| [Lite gentle](#121-do-gentle-lite-retaps-need-the-partial-retry), 6 | 5 (22) | 6 (34) | 6 (34) | 6 (34) |
+| [Marked A4 gentle](#116-does-the-older-reference-help-on-fresh-a4-retaps), 6 | 3 (10) | 3 (10) | 3 (10) | 3 (10) |
+| Earlier Lite after bottom contact, 3 | 2 (8) | 3 (13) | 3 (13) | 3 (13) |
+| Earlier marked A4 after bottom contact, 4 | 1 (1) | 2 (6) | 2 (6) | 2 (6) |
+
+Far missed scans 618–622, the entire retap in [96, round 2](examples/distant-movement-a4lite.log.gz).
+It also missed scan 621 in round 3, scans 621, 622 and 626 in round 4,
+and scan 611 in [94, round 6](examples/distant-lifts-a4lite.log.gz).
+Of the other six scans Far lost against Guard, one came from the
+91 earlier taps and five from the shortened-gap simulation. These
+groups reuse recordings.
+
+### Did the coordinates match?
+
+Across 34 original full-grid trials Near kept all 32 reports Guard
+added to Five. Their calculated positions agreed on 31. At scan 600
+in 94/6, Guard selected Far at (288, 413). Near gave (315, 416),
+closer to the untouched reference at (311, 420). These are sensor
+coordinates before tracking. The reference uses a different
+calibration of the same readings.
+
+### What remains open?
+
+Both single paths preserved the recorded Home overlaps and stayed
+quiet after the ten full-grid lifts without retaps. All 12 ramp and
+36 delayed-neighbor controls stayed quiet. In the 90 [paired
+disturbances](#114-which-recovery-rules-work-together), each guarded
+variant still produced 38 early and 47 late scans, versus 30 and 45
+for Five. Simplifying the paths leaves that risk open.
+
+Near avoids tracking a set of blocked screen electrodes. The replay
+still computes ordinary recovery separately. Check whether one
+controller state can preserve those decisions before trying it in RAM.

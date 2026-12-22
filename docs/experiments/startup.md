@@ -2564,3 +2564,34 @@ missed, shortened, split, early and late reports against the
 independent contact window. A proposal can pass immediately or be
 rejected without triggering a retry. Check the last two rounds for
 activity after lift alone.
+
+## 122. Isolate the Guard correction paths
+
+Run the [comparison](../../FINDINGS.md#122-does-guard-need-both-correction-paths)
+offline. Keep the partial retry disabled throughout.
+
+```sh
+python3 -m lab.guard_paths
+python3 -m unittest tests.test_guard_paths
+```
+
+1. Preserve ordinary five-scan reports. On every other scan expose
+   both proposed corrections before selecting one. Guard takes the
+   distant proposal when available, even if it subsequently fails
+   the rise checks. Far uses only distant proposals. Near allows
+   corrections on all screen electrodes after a pause. Both paths
+   keep the same Home exclusion, deadline and overflow checks.
+2. Give each variant its own last clear scan. Apply the same
+   [Guard checks](#114-compare-recovery-combinations) to the selected
+   proposal. Compare every screen decision with Guard, including
+   scans outside the scoring windows. The totals include repeated
+   simulations, so count measured retaps separately.
+3. Repeat the matched gentle rounds from [116](#116-record-gentle-retaps-on-the-marked-a4)
+   and [121](#121-repeat-gentle-retaps-on-the-a4-lite), the 114
+   history, Home overlaps, lifts, paired disturbances and stress
+   cases, the 115 ramps and the [119 windows](#119-test-neighbor-growth-after-a-partial-rise).
+4. For every added report in the original full grids from 90, 94,
+   96, 116 and 121, calculate the centroid using each selected
+   correction and the untouched calibration. A missing position
+   means that rule had no report on that scan. Exclude partial-grid
+   recordings from this coordinate comparison.
