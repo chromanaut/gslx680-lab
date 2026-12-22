@@ -66,14 +66,14 @@ def windows(t):
         distant.step(f.scan, f.samples)
 
 
-def disturbed(rules, frames, shifts, cells):
+def disturbed(rules, frames, shifts, cells, *, require_neighbor=True):
     """Each longer run continues from the preceding simulated decision."""
     counts = [0, 0]
     for length, f in enumerate(frames, 1):
         raw = dict(enumerate(f.samples[:140])) | dict.fromkeys(cells, 0)
         if max(raw.values()) >= THRESHOLD or max(shifts[c] for c in cells) < THRESHOLD:
             raise ValueError("expected a corrected peak only")
-        row = step(rules, tuple(raw.values()), False, (raw, shifts, False), True)
+        row = step(rules, tuple(raw.values()), False, (raw, shifts, False), require_neighbor)
         for k, active in enumerate(row):
             counts[k] += active
         yield length, tuple(counts)

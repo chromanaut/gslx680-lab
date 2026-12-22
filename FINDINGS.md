@@ -4023,3 +4023,42 @@ separately missed this interaction.
 The 97 original starts, 4,834 recorded Home flags and earlier Home
 timing comparisons stayed unchanged. The shorter tap after a long
 Home press remains unresolved.
+
+## 107. Can recovery report a touch when no retap follows?
+
+**All 3,924 recorded scans after lift were clear. Both replay rules
+could produce a false touch when we forced four corrected electrodes
+back to zero together.** Keep the firmware unchanged.
+
+### Recorded lifts
+
+Rounds 1, 4 and 5 in [experiment 90](examples/grid-lifts-a4lite.log.gz)
+and [experiment 94](examples/distant-lifts-a4lite.log.gz) ended after
+the center finger lifted. The [every-scan check](#105-can-a-neighbor-reject-rebounds-after-home)
+and the [partial-rise rule](#106-can-a-partial-rise-preserve-the-next-tap)
+matched the recorded silence. Adding a one-scan Home pulse before
+lift left the screen clear and the corrections unchanged.
+
+### Simulated returns to zero
+
+The [sweep](docs/experiments/startup.md#107-check-lifts-without-a-retap)
+used each recording’s own corrections. Both rules gave the same counts.
+Round 1 in each experiment had no distant correction. The nearby rule
+still corrected four electrodes in each of those rounds.
+
+| Recovery path | Windows per condition | Active without Home | Active with Home |
+|---|---:|---:|---:|
+| Nearby only, two rounds | 57,240 | 0 | 0 |
+| Distant, four rounds | 70,506 | 1,962 | 0 |
+
+Every positive result came from round 5 of experiment 94. Returning
+electrodes 62, 67, 72 and 77 together triggered a report on every
+disturbed scan across all 655 one-scan, 654 two-scan and 653
+three-scan placements. Every smaller group stayed clear.
+
+Without Home, the corrected peak and its three corrected neighbors
+could confirm one another. After Home, an uncorrected neighbor also
+had to rise by 24 counts. Its largest rise at onset was 14. The
+difference comes from that extra check in replay. The experiment
+does not establish how often four electrodes rebound together on a
+reader.
