@@ -4352,3 +4352,64 @@ also missed a same-spot retap after bottom contact. Both experiments
 recorded only four center rows plus bottom reports. The [replay](docs/experiments/startup.md#112-pair-center-retaps-on-the-marked-a4)
 cannot establish how a different controller program would respond
 to the full grid. Keep the release unchanged.
+
+## 113. Does second-lowest calibration work on the A4 Lite?
+
+**The Lite detected eight first and edge taps and all ten retaps.**
+Both held starts recovered after lift. Two subsequent holds started
+one scan late. Neither split. These USB tests used the experimental
+[second-lowest of eight readings per bank](firmware/combined_second.s)
+and ordinary five-scan recovery.
+
+### How quickly was touch ready?
+
+| Lite calibration | Median reset to first report | p95 | Highest idle screen peak |
+|---|---:|---:|---:|
+| [Mean of 32](examples/starts-idle-a4lite.log.gz) | 1,813.92 ms | 1,814.74 ms | 26 |
+| [Mean of 8](examples/starts-short-idle-a4lite.log.gz) | 924.72 ms | 925.32 ms | 34 |
+| [Second-lowest of 8](examples/starts-second-idle-a4lite.log.gz) | 925.59 ms | 926.39 ms | 42 |
+
+Each run timed 30 controller resets at 100 kHz. With second-lowest,
+median upload took 272.37 ms. All 3,905 reports were clear and the
+recovery window closed at scan 1,041. GPIO9 stayed quiet for another
+120.19 seconds while the counter advanced to 7,517. The [retap
+recorder](examples/second-idle-a4lite.log.gz) also passed its own
+30 resets and full idle window.
+
+### What happened during contact?
+
+[Two rounds](examples/first-taps-second-touch-a4lite.log.gz) of gentle
+center, left, right and bottom taps produced eight continuous contacts
+with releases and no Home reports or cancellations. First contact came
+3.29 and 3.07 seconds after readiness. These taps did not overlap
+calibration.
+
+| Held through reset | Correction after lift | Channels | Continuous overlap |
+|---|---:|---|---:|
+| [Home](examples/starts-second-home-a4lite.log.gz) | Scan 210 | 140 | 276 scans |
+| [Screen center](examples/starts-second-center-a4lite.log.gz) | Scan 210 | 67, 72, 77 | 281 scans |
+
+Both starts stayed clear until retouch. Each remaining finger kept
+its ID after the first lift and released cleanly.
+
+### Did the next hold split?
+
+The [retap probe](examples/second-retaps-a4lite.log.gz) reported every
+scan of the six quick retaps (24/24, gaps of 6–8 scans) and the four
+after longer holds (34/34, gaps of 102–118). Each tap produced one
+uninterrupted contact without early or late points or Home activity.
+
+Before each reset the probe also checked 16 scans of the new hold
+using the preceding calibration. Eight holds covered all 16 scans.
+Holds 3 and 6 missed only the first scan. On electrode 67 the
+untouched reference peaked at 218 and 226, while the corrected
+readings were 153 and 156, below 180. The next scans reached 487
+and 472. On the [marked A4](#63-does-second-lowest-calibration-preserve-quick-retaps)
+one hold split after the controller left electrode 67 uncorrected.
+On the Lite that electrode had a correction in both cases.
+
+The [retap comparison](docs/experiments/startup.md#113-check-second-lowest-calibration-on-the-lite)
+measures screen points before tracking on one reader. The shortest
+gap was six scans. Shorter gaps, interference from a second touch
+and overnight stability remain separate checks. The release still
+uses 32 readings per bank.

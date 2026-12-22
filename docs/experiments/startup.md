@@ -2276,3 +2276,32 @@ and every tap peak. For the remaining misses check the strongest
 return electrode against the applied corrections. In trials 6 and 8
 check every five-scan window from lift to just before the retap for
 electrodes eligible to correct.
+
+## 113. Check second-lowest calibration on the Lite
+
+Replay the [Lite results](../../FINDINGS.md#113-does-second-lowest-calibration-work-on-the-a4-lite)
+without a reader.
+
+```sh
+python3 -m lab.starts examples/starts-second-idle-a4lite.log.gz
+python3 -m lab.held examples/second-idle-a4lite.log.gz
+python3 -m lab.first_taps examples/first-taps-second-touch-a4lite.log.gz
+python3 -m lab.starts examples/starts-second-home-a4lite.log.gz
+python3 -m lab.starts examples/starts-second-center-a4lite.log.gz
+python3 -m lab.held examples/second-retaps-a4lite.log.gz
+```
+
+For a live repeat, use the [reader setup](../reader.md) and substitute
+`a4lite` for `a4` in the commands and capture names in
+[62](#62-test-second-lowest-calibration-with-real-touches) and
+[63](#63-retap-after-second-lowest-calibration). Run both idle checks
+first. Let the reader reboot between runs.
+
+1. Follow the first and edge tap cues twice. Tap inside the visible
+   panel for the bottom target.
+2. For Home use the unmarked spot halfway down the bottom bezel,
+   centered horizontally. Hold it through reset. Follow the lift
+   and overlap cues. Repeat with screen center held through reset.
+3. Run six quick retaps and four longer holds as in experiment 63.
+   Compare each retap with the untouched reference. Inspect the
+   16 scans before each reset separately for missed or split holds.

@@ -34,13 +34,14 @@ class StartupTests(unittest.TestCase):
             self.assertEqual(sum(r.startswith("H ") for r in rows), 60)
 
     def test_second_idle(self):
-        rows = load("second-idle")
-        result = starts.verify(rows)
-        self.assertIn("30 starts", result)
-        self.assertIn("Full window closed at 1041", result)
-        self.assertEqual(rows.count("END 47534c50"), 31)
-        self.assertEqual(sum(r.startswith("C ") for r in rows), 3905)
-        self.assertEqual(sum(r.startswith("H ") for r in rows), 60)
+        for device in ("a4", "a4lite"):
+            rows = load("second-idle", device)
+            result = starts.verify(rows)
+            self.assertIn("30 starts", result)
+            self.assertIn("Full window closed at 1041", result)
+            self.assertEqual(rows.count("END 47534c50"), 31)
+            self.assertEqual(sum(r.startswith("C ") for r in rows), 3905)
+            self.assertEqual(sum(r.startswith("H ") for r in rows), 60)
 
     def test_second_requires_distinct_program(self):
         # Both eight-sample variants report scan 17 first. A different mode
@@ -113,7 +114,10 @@ class StartupTests(unittest.TestCase):
                 starts.verify(rows)
 
     def test_short_held_starts(self):
-        for variant, device, command in (("short", "a4", 1), ("short", "a4lite", 1), ("second", "a4", 14)):
+        for variant, device, command in (
+            ("short", "a4", 1), ("short", "a4lite", 1),
+            ("second", "a4", 14), ("second", "a4lite", 14),
+        ):
             for mode in ("home", "center"):
                 with self.subTest(device=device, mode=mode, variant=variant):
                     rows = load(f"{variant}-{mode}", device)
