@@ -27,6 +27,13 @@ def confirm(raw, shifts, anchors, neighbor_checks, *, local):
 
 def proposals(channels, frames, *, pause_home=False):
     """Yield ordinary screen activity and any extra candidate before updating shifts."""
+    for screen, extra, _ in proposals_with_home(channels, frames, pause_home=pause_home):
+        yield screen, extra
+
+
+def proposals_with_home(channels, frames, *, pause_home):
+    """Also identify distant corrections that followed a Home-only pause."""
+    paused = False
     width = len(channels) - (channels[-1] == 140)
     ordinary = project(frames, width, pause=False)
     distant = Distant(channels, frames[0].scan - 1, pause_home=pause_home)
@@ -48,7 +55,10 @@ def proposals(channels, frames, *, pause_home=False):
                 local = rule is nearby and bool(rule.blocked)
                 extra = raw, shifts, local
                 break
-        yield screen, extra
+        yield screen, extra, paused
+        if (pause_home and not distant.state and f.scan <= distant.last_scan
+                and home and max(f.samples[:width]) < THRESHOLD):
+            paused = True
         for rule in (distant, nearby):
             rule.step(f.scan, f.samples)
 
@@ -80,6 +90,12 @@ def score_rows(rows, tap):
         raise ValueError("changed activity outside retap")
     if any(row[0] and not row[1] for row in rows):
         raise ValueError("lost screen report")
+    return tap_counts(rows, tap)
+
+
+def tap_counts(rows, tap):
+    """Count contiguous reports without assuming one model contains another."""
+    begin, end = tap
     if begin == end:
         return (0,) * len(rows[0])
     counts = []

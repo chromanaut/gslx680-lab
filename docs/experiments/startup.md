@@ -2035,3 +2035,32 @@ python3 -m unittest tests.test_home_pause
    or without the center pulse, set channels 57, 62 and 67 to zero
    for the scan immediately before the tap. Repeat including 52.
    Count early reports separately from active scans inside the tap.
+
+## 105. Check a neighbor after Home
+
+Reproduce the [results](../../FINDINGS.md#105-can-a-neighbor-reject-rebounds-after-home)
+without a reader.
+
+```sh
+python3 -m lab.home_neighbor
+python3 -m unittest tests.test_home_neighbor
+```
+
+1. Run the [Home pause trials](#104-pause-screen-recovery-during-home).
+   Mark a pause only if Home is active while all raw screen readings
+   are below threshold and distant recovery is still open. Keep the
+   original deadline, Home reports and screen exclusions.
+2. Compare pausing alone with requiring a [24-count rise](#102-require-a-rise-on-an-uncorrected-neighbor)
+   on an uncorrected neighbor for extra distant reports. Check every
+   scan or only when the previous report was clear. Both versions
+   keep the usual nearby checks and the [one-scan reference](#103-retain-the-previous-clear-scan).
+   Count tap scans separately so an early release is visible.
+3. Use experiment 90 round 6, experiment 94 round 3 and experiment
+   96 round 6. Add a single Home pulse just before lift. Once the
+   corrections settle, use a separate copy of the state at each
+   quiet scan. Return channels 52, 57, 62 and 67 to zero on that
+   scan only. Count reports before and after the reference tap.
+4. Replay the full histories with returns lasting one or three scans
+   immediately after the tap. Separately return all four cells or
+   each group of three to zero one scan before the tap. Repeat the
+   pre-tap cases with a center pulse simultaneous with Home.

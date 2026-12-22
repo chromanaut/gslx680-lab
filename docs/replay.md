@@ -116,6 +116,8 @@ Run `python3 -m lab.retap_reference` to
 [check retaps after one or more rejected readings](experiments/startup.md#103-retain-the-previous-clear-scan).
 Run `python3 -m lab.home_pause` to
 [compare closing and pausing screen recovery during Home](experiments/startup.md#104-pause-screen-recovery-during-home).
+Run `python3 -m lab.home_neighbor` to
+[check a neighboring electrode after Home](experiments/startup.md#105-check-a-neighbor-after-home).
 
 ## Terminal reports
 
