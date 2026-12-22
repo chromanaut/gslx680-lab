@@ -4591,3 +4591,58 @@ kept the reference from scan 604 after the failed check on 605. It
 recovered scans 606–608 with a clean release. This is one measured
 gain. The extra reports under [simulated disturbances](#114-which-recovery-rules-work-together)
 still matter when deciding whether to use it.
+
+## 117. Can an uncorrected neighbor confirm a partial rise?
+
+**Both checks recovered the marked A4 tap. Neither ruled out a
+delayed disturbance.** Keep this in replay. The real gain comes
+from one tap during recovery from a held start.
+
+### Recorded contacts
+
+In [round 6](examples/grid-onsets-a4.log.gz), the third neighbor
+rose 28 counts on scan 605, short of the required 32. Electrode 57
+had no correction and rose 82 counts. Requiring an uncorrected
+neighbor to rise by either 24 or 64 therefore allowed the controller
+model to keep scan 604 as its reference for one more decision.
+
+Both rules recovered scans 606–608 and released on time. That raised
+detection from 3/6 to 4/6 gentle retaps on the marked A4, with 13/23
+active scans. The two other misses stayed below threshold. Every
+other recorded screen decision matched [Guard](#114-which-recovery-rules-work-together),
+including all lift-only and Home controls on the two readers.
+
+### Simulated disturbances
+
+Each row covers the same 45 placements without Home and another
+45 with Home. A clean tap has one continuous run with no early or
+late reports. Early and late columns count scans across all 90.
+
+| Rule | Clean without Home | Clean with Home | Early | Late |
+|---|---:|---:|---:|---:|
+| Guard | 1 | 3 | 38 | 47 |
+| Partial | 7 | 12 | 46 | 55 |
+| Witness24 | 3 | 5 | 38 | 47 |
+| Witness64 | 1 | 3 | 38 | 47 |
+
+Neither new check lost any Guard report. The four extra clean
+cases for Witness24 all used the **same Lite tap** in [94, round 3](examples/distant-lifts-a4lite.log.gz).
+Two electrode groups disturbed scan 590, each with and without Home.
+The largest uncorrected neighbor rise was 28. Witness24 retained the
+reference and restored scans 591–595. Witness64 dropped it. Both
+checks stayed quiet in all 12 [two-step controls](#115-can-a-rise-below-threshold-recover-the-marked-retap).
+
+### What still fooled the checks?
+
+We changed a [quiet Lite lift](docs/experiments/startup.md#117-check-neighbor-support-before-retaining-a-partial-rise)
+to cross 180 immediately, then strengthened the third neighbor one
+scan later. Results were identical with and without a Home pulse.
+
+| Artificial signal | Guard | Partial | Witness24 | Witness64 |
+|---|---:|---:|---:|---:|
+| Three corrected electrodes, one uncorrected neighbor | 0 | 3 | 3 | 0 |
+| Two corrected electrodes, two uncorrected neighbors | 0 | 3 | 3 | 3 |
+
+These are false scans in four-scan simulations. The corrected peak
+stayed at 202. In the measured A4 tap it rose from 202 to 282 on
+the second scan. Check that difference before changing the firmware.

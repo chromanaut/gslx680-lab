@@ -2418,3 +2418,31 @@ Record all 141 channels through expiry. Use the untouched reference
 to locate the tap independently of any controller report. Score
 reports before, during and after it separately. Check whether a
 rejected proposal actually followed a rise from 116–179.
+
+## 117. Check neighbor support before retaining a partial rise
+
+Run the [comparison](../../FINDINGS.md#117-can-an-uncorrected-neighbor-confirm-a-partial-rise)
+offline. No reader or firmware build is needed.
+
+```sh
+python3 -m lab.partial_witness
+python3 -m unittest tests.test_partial_witness
+```
+
+1. Start with [Guard and Partial](#114-compare-recovery-combinations).
+   Change only the case where the corrected peak and two neighbors
+   rise by at least 64 but the third rises by less than 32. Keep the
+   clear reference for one more scan only if a physical neighbor with
+   zero correction rose by at least 24 or 64. Subtract common movement
+   first. Keep Guard's full checks on every published extra report.
+2. Compare [the eight marked A4 rounds](#116-record-gentle-retaps-on-the-marked-a4),
+   the complete 114 replay and the 115 ramps. Count gains and losses
+   separately against Guard, including scans outside the tap windows.
+   The count includes repeated simulations of the same recordings.
+3. For the last four rows, use the first settled window of Lite
+   94/5. For four scans set electrodes 62, 67 and 72 to the same raw
+   value so the corrected peak on 67 is 202. Add 24 to electrode 57
+   once and 64 on the next three scans. Repeat with only 62 and 67
+   set, adding 82 to 57 throughout and moving the 24 then 64 change
+   to 52. Run both cases with and without Home just before lift.
+   Count false scans in the window and check the surrounding silence.
