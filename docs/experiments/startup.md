@@ -2817,3 +2817,42 @@ python3 -m tools.distant_sim --secondary
    peaks with equal limits). Count visits to `rise_median` in the
    same interval. This excludes the simulator’s buffer and report
    copies. Physical scan timing remains open.
+
+## 129. Time secondary peak checks
+
+Check the [fixed probe](../../FINDINGS.md#129-can-we-measure-the-time-left-after-checking-secondary-peaks)
+offline with LLVM and `qemu-system-sparc`.
+
+```sh
+python3 -m unittest tests.test_secondary_timing tests.test_rise_probe
+python3 -m tools.distant_sim --secondary-timing
+```
+
+For physical timing, follow the [reader setup](../reader.md). Keep the
+screen and bezel clear. The bridge runs in RAM and resets the reader
+after all eight trials.
+
+```sh
+./build.sh
+python run.py a4lite captures/secondary-replay-a4lite.log --held-start secondary-replay
+python -m lab.held captures/secondary-replay-a4lite.log
+```
+
+1. Run the [eight cases](../../lab/secondary_probe.py) from a fresh
+   controller reset each time. Use Home and five clear scans to
+   establish corrections. Repeat the test sequence on scans 23–28.
+   Check release on scan 29 and silence on scan 30.
+2. Compare the center, a supported pair, a pair behind an unsupported
+   spike, a strength swap with Home, an ambiguous lift and three
+   supported contacts. Then alternate one supported peak and twelve
+   at equal limits. Finish with twelve decreasing limits that force
+   a new median test at every peak.
+3. Require consecutive scans, exact input grids, matching recovery,
+   positions by ID, report headers and pulse decisions. Each slot
+   must have a completed, nonzero wait. After each index change the
+   controller stores the previous scan’s remaining countdown. The
+   recorder subtracts it from 65,536 to count completed wait loops.
+4. Compare the minimum wait on scans 23–28 to the [empty wait](../../FINDINGS.md#42-do-the-two-contact-calculations-fit-in-one-scan)
+   of 18,644 polls. More polls mean more time left. Treat this ratio
+   as an estimate. Resolve any stalled scans or timing failures
+   before testing live gestures.

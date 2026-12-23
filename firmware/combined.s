@@ -34,6 +34,14 @@ combined_report:
     srl %l0, 31, %o3
     call publish_multi
     mov %l1, %o4
+.ifdef SECONDARY_TIMING
+    ! The original centroids have been consumed. Save the assigned
+    ! positions in ID order and the header just written by publish_multi.
+    st %i0, [%g6 + 304]
+    st %i1, [%g6 + 308]
+    st %o1, [%g6 + 312]
+    st %g0, [%g6 + 316]
+.endif
     ! Calls overwrite %o7. Restore the preceding report for release pulses.
     ld [%l2 + 576], %o7
     ba combined_return

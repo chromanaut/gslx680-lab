@@ -18,7 +18,7 @@ from lab.reports import unpack_point
 
 
 # Printable tags already select other probes on the wire.
-GRID_TAGS = ("g", "d", "t", "u", "v")
+GRID_TAGS = ("g", "d", "t", "u", "v", "w")
 SHORT_COMMANDS = {"d": "\x0aL", "g": "\x0d", "n": "\x04", "8": "\x06", "S": "\x08"}
 MODES = {
     "idle": "(", "touch": "(",
@@ -27,7 +27,7 @@ MODES = {
     "short-idle": "8", "short-retaps": "8",
     "second-idle": "S", "second-retaps": "S",
     "follow-idle": "n", "follow-touch": "n", "follow-retaps": "n", "follow-lifts": "n",
-    "single-replay": "u", "rise-replay": "v",
+    "single-replay": "u", "rise-replay": "v", "secondary-replay": "w",
     "grid-idle": "g", "grid-lifts": "g", "grid-onsets": "g",
     "distant-idle": "d", "distant-lifts": "d", "distant-movement": "d", "distant-replay": "t",
     "follow-pairs": "n", "follow-second-lifts": "n",
@@ -58,6 +58,7 @@ class Frame:
     home: bool = False        # reported flag in the combined format
     screen_peak: int | None = None  # corrected screen peak, excluding the bezel
     polls: int | None = None  # completed wait iterations before the next scan
+    snapshot: tuple[int, ...] = ()  # assigned ID positions, published header and pulse
 
     @property
     def down(self):
@@ -83,7 +84,7 @@ def lift_groups(trace, *, separate=False):
 class Start:
     def __init__(self, reply, reference=None, *, tag="(", model=False, first=None):
         self.tag = tag
-        self.rise = tag == "v"
+        self.rise = tag in ("v", "w")
         self.single = tag == "u" or self.rise
         self.distant = tag in ("d", "t")
         self.timed = self.distant or self.single
@@ -134,6 +135,8 @@ class Start:
     def frame(self, reply):
         reply, marker, trace = reply.partition(" + ")
         size = 1 + self.width // 2 + self.recover + self.separate + self.timed
+        if self.tag == "w":
+            size += 4
         if not re.fullmatch(rf"\) \d+ \d+( [0-9a-f]{{8}}){{{size}}}", reply):
             raise ValueError("invalid held frame")
         _, scan, live, point, *words = reply.split()
@@ -147,6 +150,10 @@ class Start:
         polls = 65536 - int(words.pop(0), 16) if self.timed else None
         if self.timed and (not 0 < polls < 65536 or live <= scan):
             raise ValueError("incomplete scan timing")
+        snapshot = ()
+        if self.tag == "w":
+            snapshot = tuple(int(w, 16) for w in words[-4:])
+            words = words[:-4]
         data = struct.pack(f"<{len(words)}I", *(int(w, 16) for w in words))
         delta = struct.unpack(f"<{len(words) * 2}h", data)
         peak = max(d + offset for d, offset in zip(delta[:self.width], self.offsets[bank]))
@@ -225,7 +232,7 @@ class Start:
             # Project detection only. The unrecorded rows preclude a full centroid.
             report = "screen" if effective >= THRESHOLD else None
         return Frame(scan, report, peak, effective, min(delta), max(delta), delta,
-                     status & 0xffff if self.recover else None, bezel, home, screen, polls)
+                     status & 0xffff if self.recover else None, bezel, home, screen, polls, snapshot)
 
 
 def wait_for(start, read, down, count):
@@ -778,6 +785,9 @@ def experiment(mode, read, cue, *, model=False, compare=False):
     op = MODES[mode]
     if op != "(" and model:
         raise ValueError("use the model with an original held-start recording")
+    if op == "w":
+        from lab.secondary_probe import timing_trials
+        return timing_trials(read, cue)
     if op in ("t", "u", "v"):
         from lab.distant_probe import fixed_trials
         if op in ("u", "v"):

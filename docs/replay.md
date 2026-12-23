@@ -171,6 +171,10 @@ Run `python3 -m lab.peak_support` to
 With LLVM and QEMU, run `python3 -m tools.distant_sim --secondary` to
 [check secondary peaks in the controller](experiments/startup.md#128-check-secondary-peaks-in-qemu).
 
+Run `python3 -m tools.distant_sim --secondary-timing` to
+[verify the fixed inputs and timing slots](experiments/startup.md#129-time-secondary-peak-checks)
+before running the probe on a reader.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
