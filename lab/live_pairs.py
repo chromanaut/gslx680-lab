@@ -16,6 +16,15 @@ from lab.secondary_probe import snapshot
 ROUNDS = ((1, False), (1, True), (2, False), (2, True), (2, True), (2, True))
 RETURN = 384
 
+# Experiment 136. Always start with one center finger and interrupt with
+# a bottom tap. Cross spacing and lift order while keeping the cues fixed.
+CLOSE_ROUNDS = (("close", "right"), ("wide", "left"), ("wide", "right"), ("close", "left"))
+
+
+def close_actions(spacing, first):
+    return {64: "Tap bottom", 224: "Lift all", RETURN: f"Hold {spacing}",
+            704: f"Lift {first}", 880: "Lift all"}
+
 
 def actions(fingers, bottom):
     schedule = {64: "Tap bottom" if bottom else "Keep holding", 224: "Lift all"}
@@ -60,12 +69,16 @@ def reference(read, cue, fingers):
     return start.means
 
 
-def trials(read, cue, *, idle):
-    rounds = ((0, False),) * 2 if idle else ROUNDS
-    for number, (fingers, bottom) in enumerate(rounds, 1):
-        means = reference(read, cue, fingers)
+def trials(read, cue, *, idle, close=False):
+    if idle:
+        rounds = [(0, 0, {})] * 2
+    elif close:
+        rounds = [(1, 2, close_actions(*trial)) for trial in CLOSE_ROUNDS]
+    else:
+        rounds = [(n, n, actions(n, bottom)) for n, bottom in ROUNDS]
+    for number, (initial, returning, prompts) in enumerate(rounds, 1):
+        means = reference(read, cue, initial)
         start = held.Start(read("x"), means, tag="x")
-        prompts = {} if idle else actions(fingers, bottom)
         frames = []
         for i in range(start.rule.last_scan + 1 - start.scan):
             if i in prompts:
@@ -78,7 +91,7 @@ def trials(read, cue, *, idle):
         expected = verify(frames)
         if not idle:
             counts = compare(start, frames, expected)
-            if fingers == 1:
+            if returning == 1:
                 cue(f"{number}/{len(rounds)} single reports {counts['single']}/{counts['one_peak']}, "
                     f"unexpected pairs {counts['unexpected_pair']}")
             else:

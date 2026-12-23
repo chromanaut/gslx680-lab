@@ -3103,3 +3103,43 @@ python3 -m unittest tests.test_bank_replay tests.test_bank_lifts
    that disturbance. Check the surviving ID and final silence.
 
 See the [comparison and limits](../../FINDINGS.md#135-does-continuity-help-with-measured-startup-offsets).
+
+## 136. Record close and wide holds
+
+Replay the [full-rate comparison](../../lab/close_holds.py) offline.
+The final command uses LLVM and QEMU.
+
+```sh
+python3 -m lab.close_holds
+python3 -m unittest tests.test_close_holds
+python3 -m tools.distant_sim --secondary-live examples/close-idle-a4lite.log.gz examples/close-pairs-a4lite.log.gz
+```
+
+Follow the [reader setup](../reader.md). Keep the Lite flat and clear
+through both idle starts. Wait for the reboot between commands.
+
+```sh
+python run.py a4lite captures/close-idle-a4lite.log --held-start secondary-idle
+python run.py a4lite captures/close-pairs-a4lite.log --held-start secondary-close
+```
+
+1. Follow the terminal prompts. At “Hold center” keep one fingertip on
+   the middle of the screen through calibration. At “Tap bottom” leave
+   it down and tap once with the other hand about 1 cm above the bottom
+   of the visible screen. Clear the screen at “Lift all”.
+2. Place both index fingers side by side at mid-height. For “Hold close”
+   leave a small gap between them around the center. For “Hold wide”
+   use the quarter and three-quarter marks. Lift only the named finger
+   until the next “Lift all”. Repeat for four rounds.
+3. Use the matching untouched bank to estimate both positions. Score
+   from the return cue at scan 401. Compare live reports with Cluster,
+   Both and Stable, including joins, drops, IDs and releases. Measure
+   separation and the weaker peak on each reference pair.
+4. Repeat the [bank transfer](#135-transfer-measured-startup-offsets)
+   in both directions with the Both rule. Replay the new returns on
+   experiment 130 round 2 and transfer the older `local-touch` log to
+   each new startup with both bank phases. Count reports and corrected
+   peaks reaching 180 during its gentle center hold (samples 93–211,
+   zero-based). The older log has gaps between samples.
+
+See the [results and limitations](../../FINDINGS.md#136-do-close-fingers-drop-out-at-full-scan-rate).
