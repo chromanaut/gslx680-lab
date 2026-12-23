@@ -5505,3 +5505,43 @@ Both [idle starts](examples/close-idle-a4lite.log.gz) stayed quiet.
 The live probe, Python and QEMU agreed across 6,921 scans including
 placement and idle. The shortest wait during the held starts was
 16,212 polls. Only the complete restart is included.
+
+## 137. Why does the gentle center hold disappear in replay?
+
+**The first weak sample becomes the reference for the next one.**
+In the [older Lite recording](examples/local-touch.log.gz), one
+finger produces 119 consecutive samples above 180. Apply the four
+[held startup offsets](examples/close-pairs-a4lite.log.gz) with both
+possible bank alignments. The first peak of 212 now reaches only
+91–173 after correction. The controller treats that sample as clear.
+
+For example, on startup 3, phase 0, the next corrected peak is 236.
+The peak and its three strongest neighbors rise by 93, 56, 29 and 21
+against the new reference. That misses the required 64, 64, 64 and 32.
+Keeping the previous clear sample gives 260, 166, 107 and 71. The
+unshifted neighbor also passes. The same peak now reports a touch.
+
+### What happens if we skip an update?
+
+Each cell counts screen detections out of 119 for phase 0 / phase 1.
+Only the replay knows where the hold starts. It skips zero, one or
+two reference updates beginning at that sample.
+
+| Startup | Original | Skip one | Skip two |
+|---|---:|---:|---:|
+| 1 | 0 / 0 | 2 / 77 | 2 / 77 |
+| 2 | 4 / 3 | 4 / 3 | 117 / 91 |
+| 3 | 0 / 0 | 118 / 118 | 118 / 118 |
+| 4 | 0 / 0 | 118 / 118 | 118 / 118 |
+
+The seven original detections all crossed the raw threshold. Every
+rejected corrected peak above threshold failed the simultaneous rise
+check. No second finger was present. All variants stayed clear for
+the preceding 93 and following 24 samples.
+
+Python and the compiled live probe in QEMU agreed on all 4,960
+inputs with the original rule. The skipped updates are Python-only
+diagnostics. The recording skips several scans between samples, so
+these numbers cannot establish how long to retain a reference on
+the reader. The [full-rate test](docs/experiments/startup.md#137-trace-gentle-center-returns)
+is pending. Firmware is unchanged.

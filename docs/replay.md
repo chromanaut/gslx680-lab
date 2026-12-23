@@ -203,6 +203,10 @@ Run `python3 -m lab.close_holds` to
 [compare close and wide two-finger holds](experiments/startup.md#136-record-close-and-wide-holds)
 after a center-held Lite startup.
 
+Run `python3 -m lab.gentle_center` to
+[trace the first missed center touch](experiments/startup.md#137-trace-gentle-center-returns)
+and compare the effect of skipping one or two reference updates.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

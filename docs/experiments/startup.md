@@ -3143,3 +3143,45 @@ python run.py a4lite captures/close-pairs-a4lite.log --held-start secondary-clos
    zero-based). The older log has gaps between samples.
 
 See the [results and limitations](../../FINDINGS.md#136-do-close-fingers-drop-out-at-full-scan-rate).
+
+## 137. Trace gentle center returns
+
+Replay the [single-finger comparison](../../lab/gentle_center.py).
+The last command needs LLVM and QEMU and checks the original rule.
+
+```sh
+python3 -m lab.gentle_center
+python3 -m unittest tests.test_gentle_center
+python3 -m tools.distant_sim --gentle-center
+```
+
+Use the first 384 scans of each experiment 136 held start. Subtract
+its measured bank offsets from the first 236 samples of `local-touch`
+in both possible alignments. Score samples 93–211 (zero-based).
+Repeat while skipping the reference update at 93, then at both 93
+and 94. Keep the shifts, thresholds and other state updates intact.
+
+### Full-rate follow-up on the Lite
+
+Use the [reader setup](../reader.md) and keep the panel and bezel
+clear for both idle starts. Wait for the reboot between commands.
+
+```sh
+python run.py a4lite captures/gentle-idle-a4lite.log --held-start secondary-idle
+python run.py a4lite captures/gentle-center-a4lite.log --held-start secondary-gentle
+python3 -m lab.gentle_center captures/gentle-center-a4lite.log
+```
+
+1. At “Hold center”, hold the center normally. At “Tap bottom”, keep
+   holding and tap once with your other hand about 1 cm above the
+   bottom of the visible display. Lift both hands at “Lift all”.
+2. Return to the same spot with one fingertip. Use very light contact
+   at “Hold gently” and ordinary pressure at “Hold normally”. Hold
+   steady until “Lift all”. The order is gentle, normal, normal, gentle.
+3. Compare the first untouched, raw and corrected threshold crossings
+   with the first report. The trace gives the reference scan used,
+   whether it was replaced, the peak rise, three largest neighbor
+   rises and best unshifted neighbor rise. Check for extra reports
+   and a single release pulse at the final lift.
+
+See the [offline results](../../FINDINGS.md#137-why-does-the-gentle-center-hold-disappear-in-replay).
