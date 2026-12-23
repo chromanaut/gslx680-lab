@@ -2902,3 +2902,47 @@ python run.py a4lite captures/secondary-pairs-a4lite.log --held-start secondary-
    count scans where one raw peak and two corrected candidates produced
    one point. Use the shifts in effect **before** processing that scan.
    Check the final release and the following quiet scan.
+
+## 131. Compare mixed raw and corrected contacts
+
+Replay the [Lite rounds](#130-check-live-two-finger-recovery) offline.
+No reader or toolchain is needed.
+
+```sh
+python3 -m lab.mixed_peaks
+python3 -m unittest tests.test_mixed_peaks tests.test_mixed_spikes
+```
+
+1. Replay each rule with its own tracking history. After a calibration
+   pause, consider adding a point only when one raw contact has a valid
+   ID and earlier scans supplied shifts and a clear reference. Require
+   exactly one corrected peak within the raw peak’s 3×3 neighborhood.
+   A candidate outside that neighborhood must be shifted and below 180
+   in the raw grid.
+2. Measure rises since the last clear scan after subtracting median
+   drift. Apply [Separate](../../lab/peak_support.py) relative to the
+   raw leader. Require rises of 64 at the candidate and two neighbors,
+   and 32 at a third neighbor. At least one unshifted neighbor and one
+   neighbor outside the raw leader’s neighborhood must rise by 24.
+   Different electrodes can meet those two conditions.
+3. [Independent](../../lab/mixed_peaks.py) also needs a neighbor rising
+   by 64 outside the union of the raw and matched corrected neighborhoods.
+   Disjoint excludes all overlap. Continue applies Independent only after
+   a pair. Keep the raw report unless exactly one candidate qualifies.
+   Give it the free ID only if prior tracking agrees. With no prior
+   contact, the raw point keeps ID 1 even when it starts on the right.
+4. Score returns and drops as in experiment 130. Check every changed
+   scan against the original report, including subsequent lift and
+   release. The untouched calibration is used only for scoring.
+5. Challenge each spatial rule for one decision at a time. For each
+   ordinary two-peak sample, keep either maximum visible and subtract
+   768 from every other active screen cell. Apply a correction of 704
+   there and check which peak returns.
+6. On paused scans with one raw and one corrected peak, inject a single
+   corrected peak of 180 outside the raw neighborhood (clear −384,
+   raw −140, shift +320). Stay within 12 shifts. Repeat separately on
+   the 738 ordinary one-peak samples with a synthetic zero reference
+   and a second quiet shifted corner. Count admission of the injected
+   cell before tracking. Each injection starts from the original sample.
+
+See the [results and remaining miss](../../FINDINGS.md#131-can-we-recover-a-second-finger-beside-a-visible-one).
