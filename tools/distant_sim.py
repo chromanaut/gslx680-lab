@@ -151,6 +151,21 @@ def gentle_center():
             verify(out, f"gentle startup {number} phase {phase}", rows, program="secondary_live")
 
 
+def gentle_rate():
+    from lab.gentle_rate import CUE, transfers
+
+    with TemporaryDirectory() as tmp:
+        out = Path(tmp)
+        assemble(out, count=1025, names=("secondary_live",))
+        for trial in transfers():
+            name = f"{trial.unit} startup {trial.startup} gesture {trial.gesture}"
+            predictions = verify(out, name, trial.rows, program="secondary_live")
+            for i, prediction in enumerate(predictions[CUE:], CUE):
+                points, home, cancel = prediction.report
+                if home or cancel or len(points) > int(i in trial.contact):
+                    raise ValueError(f"{name} unexpected report at scan {i + 17}")
+
+
 def secondary_timing(logs=None):
     from lab.secondary_probe import timing_cases
 
@@ -213,11 +228,14 @@ if __name__ == "__main__":
     modes.add_argument("--full-grids", action="store_true", help="run guarded recovery on complete recordings")
     modes.add_argument("--secondary", action="store_true", help="check separate support on recovered peaks")
     modes.add_argument("--secondary-timing", action="store_true", help="check the fixed-grid timing probe")
+    modes.add_argument("--gentle-rate", action="store_true", help="check full-rate gentle tap transfers")
     modes.add_argument("--gentle-center", action="store_true", help="check the sparse gentle hold transfers")
     modes.add_argument("--secondary-live", nargs="*", type=Path, metavar="LOG",
                        help="check the live probe on control grids and optional full-grid logs")
     args = parser.parse_args()
-    if args.gentle_center:
+    if args.gentle_rate:
+        gentle_rate()
+    elif args.gentle_center:
         gentle_center()
     elif args.secondary_live is not None:
         secondary_timing(args.secondary_live)
