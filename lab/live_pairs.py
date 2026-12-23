@@ -21,6 +21,14 @@ RETURN = 384
 CLOSE_ROUNDS = (("close", "right"), ("wide", "left"), ("wide", "right"), ("close", "left"))
 
 
+# Experiment 137. Return with one finger at the startup position.
+GENTLE_ROUNDS = ("gently", "normally", "normally", "gently")
+
+
+def gentle_actions(pressure):
+    return {64: "Tap bottom", 224: "Lift all", RETURN: f"Hold {pressure}", 850: "Lift all"}
+
+
 def close_actions(spacing, first):
     return {64: "Tap bottom", 224: "Lift all", RETURN: f"Hold {spacing}",
             704: f"Lift {first}", 880: "Lift all"}
@@ -69,10 +77,13 @@ def reference(read, cue, fingers):
     return start.means
 
 
-def trials(read, cue, *, idle, close=False):
+def trials(read, cue, mode):
+    idle = mode == "secondary-idle"
     if idle:
         rounds = [(0, 0, {})] * 2
-    elif close:
+    elif mode == "secondary-gentle":
+        rounds = [(1, 1, gentle_actions(p)) for p in GENTLE_ROUNDS]
+    elif mode == "secondary-close":
         rounds = [(1, 2, close_actions(*trial)) for trial in CLOSE_ROUNDS]
     else:
         rounds = [(n, n, actions(n, bottom)) for n, bottom in ROUNDS]
