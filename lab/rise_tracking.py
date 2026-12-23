@@ -22,7 +22,7 @@ class Prediction(NamedTuple):
     extra: bool
 
 
-def predictions(rows, program="rise", *, recovered_points=None):
+def predictions(rows, program="rise", *, recovered_points=None, mixed_point=None):
     """Expected reports and post-scan shifts, starting after 16 calibration scans."""
     single = program in ("single_replay", "rise_replay", "rise")
     model = (Single if single else Distant)(tuple(range(141)), 16)
@@ -47,6 +47,16 @@ def predictions(rows, program="rise", *, recovered_points=None):
         else:
             _, points = screen(values)
         ids = assign(previous, points)
+        if (mixed_point is not None and single and model.paused and result.ordinary
+                and len(points) == 1 and ids and any(applied)):
+            # A corrected candidate can fill the free slot only. Preserve the
+            # raw point and its ID, including a new gesture starting on the right.
+            other = mixed_point(row, applied, model.reference.anchor, previous)
+            if other is not None:
+                pair = [points[0], other]
+                labels = [ids[0], 3 - ids[0]]
+                if not previous or assign(previous, pair) == labels:
+                    points, ids = pair, labels
         previous = {} if ids is None else dict(zip(ids, points, strict=True))
         home = values[140] >= THRESHOLD
         report = sorted(previous.items()), home, ids is None

@@ -33,23 +33,29 @@ def choices(raw, shifts, anchor, levels):
         raise ValueError("strongest peak no longer passes the rise check")
     for peak in others:
         point = centroid(levels, peak)
-        keep["All"].append(point)
-        near = NEIGHBORS[peak]
-        ordered = sorted((delta[c] for c in near), reverse=True)
-        if not checks(delta[peak], ordered)[1]:
-            continue
-        keep["Three"].append(point)
-        support = {c for c in near if delta[c] >= 24}
-        unshifted = {c for c in support if not shifts[c]}
-        if not unshifted:
-            continue
-        keep["Each"].append(point)
-        outside = support.difference(NEIGHBORS[leader])
-        if outside:
-            keep["Separate"].append(point)
-        if unshifted & outside:
-            keep["Strict"].append(point)
+        for rule in supported(leader, peak, shifts, delta):
+            keep[rule].append(point)
     return keep
+
+
+def supported(leader, peak, shifts, delta):
+    """Which secondary checks pass against this leader and clear reference?"""
+    yield "All"
+    near = NEIGHBORS[peak]
+    ordered = sorted((delta[c] for c in near), reverse=True)
+    if not checks(delta[peak], ordered)[1]:
+        return
+    yield "Three"
+    support = {c for c in near if delta[c] >= 24}
+    unshifted = {c for c in support if not shifts[c]}
+    if not unshifted:
+        return
+    yield "Each"
+    outside = support.difference(NEIGHBORS[leader])
+    if outside:
+        yield "Separate"
+    if unshifted & outside:
+        yield "Strict"
 
 
 def select(rule, *args):

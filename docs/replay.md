@@ -179,6 +179,10 @@ to verify the fixed inputs and timing slots in simulation.
 Run `python3 -m lab.held examples/secondary-pairs-a4lite.log.gz` to
 [compare live two-finger returns with the untouched reference](experiments/startup.md#130-check-live-two-finger-recovery).
 
+Run `python3 -m lab.mixed_peaks` to
+[compare second-finger recovery rules](experiments/startup.md#131-compare-mixed-raw-and-corrected-contacts)
+on the same Lite rounds, masked pairs and injected spikes.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

@@ -5213,3 +5213,47 @@ independently validate a second corrected peak.
   and QEMU agreed with the model across 9,769 scans including placement
   and idle. The loss follows the recovery rule and occurred without a
   timing overrun.
+
+## 131. Can we recover a second finger beside a visible one?
+
+**Yes, in replay.** Keep the visible finger’s raw coordinates and ID.
+Check the corrected grid for a second peak on every scan, including
+the first scan of a gesture. Require a neighboring electrode to rise
+by at least 64 outside both positions of the visible finger (raw and
+corrected) and their immediate neighbors.
+
+On the [six Lite rounds](#130-can-the-lite-keep-both-fingers-after-a-held-start),
+this recovered all 428 missing pairs with one raw peak. The left finger
+kept its ID through the right lift. Neither single-finger round nor any
+lift tail gained a pair. Home, cancellation, shifts and release pulses
+were unchanged.
+
+| Rule | Both reported out of 1,525 reference pairs | Drops to one | Masked pairs recovered out of 2,514 | Spikes admitted with recorded history out of 49,502 | Spikes admitted on isolated shapes out of 97,200 |
+|---|---:|---:|---:|---:|---:|
+| Current controller | 1,096 | 40 | — | — | — |
+| Continue an existing pair only | 1,518 | 0 | — | — | — |
+| Separate support from experiment 127 | 1,524 | 0 | 2,459 | 5 | 21 |
+| Independent strong neighbor | 1,524 | 0 | 2,459 | 0 | 3 |
+| Disjoint neighborhoods | 1,524 | 0 | 2,083 | 0 | 3 |
+
+Waiting for an existing pair delayed the second finger by six scans in
+round 4. The one remaining miss for Independent was round 5, scan 541.
+Neither finger was visible in the raw grid, so the existing recovery
+check still decided that scan. A separate untouched calibration supplied
+the reference counts. It cannot establish exact finger positions.
+
+### How much evidence does the second finger need?
+
+Independent rejected every injected spike on the recorded startup
+histories. Requiring fully disjoint neighborhoods cost 376 recoveries
+on the masked pairs without rejecting any more spikes. Neither rule
+changed the 34 earlier startup recordings or four ordinary gesture logs.
+
+All three remaining admissions for Independent came from injecting
+different cells into **one** isolated sample (`local-touch`, zero-based
+index 549). The next unmodified sample already has two peaks. These
+are synthetic decisions and cannot establish a false-touch rate.
+
+Keep [Independent](docs/experiments/startup.md#131-compare-mixed-raw-and-corrected-contacts)
+as the candidate for more single-finger and staggered-lift checks.
+This experiment changes only the offline model.
