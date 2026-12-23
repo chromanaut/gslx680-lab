@@ -204,3 +204,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [136. Record close and wide holds](startup.md#136-record-close-and-wide-holds) | [Do close fingers drop out at full scan rate?](../../FINDINGS.md#136-do-close-fingers-drop-out-at-full-scan-rate) |
 | [137. Trace gentle center returns](startup.md#137-trace-gentle-center-returns) | [Why does the gentle center hold disappear in replay?](../../FINDINGS.md#137-why-does-the-gentle-center-hold-disappear-in-replay) |
 | [138. Replay gentle taps at full scan rate](startup.md#138-replay-gentle-taps-at-full-scan-rate) | [Can a gentle tap disappear at full scan rate?](../../FINDINGS.md#138-can-a-gentle-tap-disappear-at-full-scan-rate) |
+| [139. Check sustained center holds](startup.md#139-check-sustained-center-holds) | [Can a sustained hold end early in replay?](../../FINDINGS.md#139-can-a-sustained-hold-end-early-in-replay) |

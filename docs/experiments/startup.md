@@ -3213,3 +3213,39 @@ python3 -m tools.distant_sim --gentle-rate
    tracking, corrections, release pulses and report slots.
 
 See the [results and limitations](../../FINDINGS.md#138-can-a-gentle-tap-disappear-at-full-scan-rate).
+
+## 139. Check sustained center holds
+
+Run the [hold analysis](../../lab/gentle_holds.py) offline. The last
+command uses LLVM and QEMU.
+
+```sh
+python3 -m lab.gentle_holds
+python3 -m unittest tests.test_gentle_holds
+python3 -m tools.distant_sim --gentle-holds
+```
+
+1. Keep the 384 post-calibration scans before the return cue in each
+   experiment 136 trial. Append 455 scans beginning at the long hold
+   cue in experiment 130 round 1 or 2. This excludes the preceding tap
+   and preserves 131 quiet scans before the original hold.
+2. Reconstruct the source against its untouched calibration. Keep
+   100%, 75% or 50% of the positive deviation above each scan’s screen
+   median, including quiet scans. Leave lower readings and Home
+   unchanged. Subtract the destination startup offset for the matching
+   bank. Require the two bank sequences to align.
+3. Use the resulting reference peak at 180 to locate the hold before
+   applying startup offsets. Count leading misses, gaps between reports
+   and trailing misses separately. A completely missed hold has no
+   endpoints. Check for extra contacts, cancellation and release pulses.
+
+For a new [four-round Lite recording](#full-rate-follow-up-on-the-lite),
+run both commands below. The first reports coverage directly from the
+verified recording. The second shows the threshold crossings and rises.
+
+```sh
+python3 -m lab.gentle_holds captures/gentle-center-a4lite.log
+python3 -m lab.gentle_center captures/gentle-center-a4lite.log
+```
+
+See the [simulation results](../../FINDINGS.md#139-can-a-sustained-hold-end-early-in-replay).

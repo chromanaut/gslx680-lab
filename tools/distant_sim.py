@@ -166,6 +166,21 @@ def gentle_rate():
                     raise ValueError(f"{name} unexpected report at scan {i + 17}")
 
 
+def gentle_holds():
+    from lab.gentle_holds import score, transfers
+    from lab.live_pairs import RETURN
+
+    with TemporaryDirectory() as tmp:
+        out = Path(tmp)
+        length = None
+        for key, rows, peaks in transfers():
+            if length != len(rows):
+                length = len(rows)
+                assemble(out, count=length, names=("secondary_live",))
+            reports = verify(out, f"hold {key}", rows, program="secondary_live")
+            print(score(peaks, reports[RETURN:]))
+
+
 def secondary_timing(logs=None):
     from lab.secondary_probe import timing_cases
 
@@ -228,12 +243,15 @@ if __name__ == "__main__":
     modes.add_argument("--full-grids", action="store_true", help="run guarded recovery on complete recordings")
     modes.add_argument("--secondary", action="store_true", help="check separate support on recovered peaks")
     modes.add_argument("--secondary-timing", action="store_true", help="check the fixed-grid timing probe")
+    modes.add_argument("--gentle-holds", action="store_true", help="check sustained center holds")
     modes.add_argument("--gentle-rate", action="store_true", help="check full-rate gentle tap transfers")
     modes.add_argument("--gentle-center", action="store_true", help="check the sparse gentle hold transfers")
     modes.add_argument("--secondary-live", nargs="*", type=Path, metavar="LOG",
                        help="check the live probe on control grids and optional full-grid logs")
     args = parser.parse_args()
-    if args.gentle_rate:
+    if args.gentle_holds:
+        gentle_holds()
+    elif args.gentle_rate:
         gentle_rate()
     elif args.gentle_center:
         gentle_center()
