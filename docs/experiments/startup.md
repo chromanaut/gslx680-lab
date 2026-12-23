@@ -2708,3 +2708,38 @@ python run.py a4lite captures/rise-replay-a4lite.log --held-start rise-replay
    counts on the Lite. QEMU checks both tracked points and the GPIO
    decision through scan 1041. The sweep moves a corrected peak of
    180 across the grid, changing its rise from 63 to 64.
+
+## 126. Replay complete scans through contact tracking
+
+Run the [tracking comparison](../../FINDINGS.md#126-can-a-recovered-tap-introduce-another-finger)
+offline. The last command requires LLVM and `qemu-system-sparc`.
+
+```sh
+python3 -m lab.rise_tracking
+python3 -m unittest tests.test_rise_tracking
+python3 -m tools.distant_sim --full-grids
+```
+
+1. Use all 34 original full grids from [experiment 123](#123-replay-nearby-recovery-with-one-state).
+   The [guarded program](../../firmware/rise.s) reads the sensor buffers.
+   QEMU holds both buffers at 0xAAAA through 16 calibration scans,
+   then adds the recorded differences to that seed for scans 17–1041.
+   This preserves the original intervals and exercises subtraction
+   after calibration. The fixed-input selector is absent.
+2. Compare each 24-byte report with the [model](../../lab/rise_tracking.py),
+   including both tracked coordinates and IDs, cancellation and Home.
+   Check the peak, recovery state and GPIO decision, including the
+   first clear scan after activity. Compare all 141 shifts after every
+   scan. New shifts apply to the following scan.
+3. Count uninterrupted screen contacts. Classify each containing
+   additional samples by whether it restores a whole contact,
+   extends one or joins separate ordinary contacts. For each restored
+   sample, raise each shifted cell outside the strongest peak's 3×3
+   neighborhood to 179 in a separate replay.
+4. Separately inject Home on scan 17, then five scans at −384 on
+   channels 0, 62, 67 and 139. On scan 23 compare the supported center
+   with isolated corner spikes, alone and together. Return to the
+   quiet grid through expiry. Check the pulse after cancellation too.
+
+The simulator checks controller decisions. Physical interrupt delivery,
+scan timing and the likelihood of these disturbances require hardware.

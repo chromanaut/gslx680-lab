@@ -4,13 +4,9 @@ from pathlib import Path
 import struct
 from tempfile import TemporaryDirectory
 
-from lab import baseline, distant_probe, multi, rise_probe, single_probe
+from lab import baseline, distant_probe, multi, rise_probe, rise_tracking, single_probe
 from lab.coordinates import THRESHOLD
-from lab.distant_recovery import Distant
 from lab.paths import ROOT
-from lab.peaks import screen
-from lab.single_recovery import Single
-from lab.tracking import assign
 from tools import boundary_sim
 
 
@@ -36,12 +32,11 @@ buffers_ready:
 """
     source = source.replace("BASELINE_SCANS + 24", "BASELINE_SCANS + 1025")
     (out / "boundary_sim.inc").write_text(source.replace("fake_index:", "fake_index:" + fill))
-    boundary_sim.assemble(out, names=("distant", "distant_replay", "single_replay", "rise_replay"))
+    boundary_sim.assemble(out, names=("distant", "distant_replay", "single_replay", "rise_replay", "rise"))
 
 
 def verify(out, name, rows, *, program="distant"):
     # Even channels occupy the low half of each big-endian SPARC word.
-    single = program in ("single_replay", "rise_replay")
     if program.endswith("_replay"):
         base = 0x1000
         raw = b"".join(struct.pack("<142h", *row, 0) for row in rows)
@@ -54,32 +49,43 @@ def verify(out, name, rows, *, program="distant"):
         raise ValueError("simulator code overlaps fixed inputs")
     inputs = b"".join(struct.pack(">I", word) for (word,) in struct.iter_unpack("<I", raw))
     (out / "sim.bin").write_bytes(code.ljust(base, b"\0") + inputs)
-    records = boundary_sim.record(out, 17, 1025, name, shifts=True)
-    model = (Single if single else Distant)(tuple(range(141)), 16)
-    active = False
-    previous = {}
-    for scan, (row, words) in enumerate(zip(rows, records, strict=True), 17):
-        values = [x + y for x, y in zip(row, model.shift, strict=True)]
-        if single:
-            result = model.report(scan, row)
-            extra = program == "rise_replay" and result.screen and not result.ordinary
-            if model.paused and not extra:
-                values = row
-        else:
-            model.step(scan, row)
-        _, points = screen(values)
-        ids = assign(previous, points)
-        previous = {} if ids is None else dict(zip(ids, points, strict=True))
-        home = values[140] >= THRESHOLD
-        report = sorted(previous.items()), home, ids is None
-        status = model.state << 16 | max(0, max(values[:140]))
-        pulse = bool(active or points or home)
-        if multi.decode(words[:6]) != (scan, report) or words[6:] != (status, pulse):
-            raise ValueError(f"{name} scan {scan}: report, status or GPIO mismatch {words} vs {report, status, pulse}")
-        active = bool(points or home)
-    if (out / "shifts").read_bytes() != struct.pack(">141I", *model.shift):
+    capture_shifts = program == "rise"
+    records = boundary_sim.record(out, 17, 1025, name, shifts=True, history=capture_shifts)
+    history = (out / "history").read_bytes() if capture_shifts else None
+    expected = list(rise_tracking.predictions(rows, program))
+    for scan, (frame, words) in enumerate(zip(expected, records, strict=True), 17):
+        if (multi.decode(words[:6]) != (scan, frame.report)
+                or words[6:] != (frame.status, frame.pulse)):
+            raise ValueError(f"{name} scan {scan}: report, status or GPIO mismatch {words} vs "
+                             f"{frame.report, frame.status, frame.pulse}")
+        if history is not None and struct.unpack_from(">141I", history, (scan - 17) * 564) != frame.shifts:
+            raise ValueError(f"{name} scan {scan}: correction mismatch")
+    if (out / "shifts").read_bytes() != struct.pack(">141I", *expected[-1].shifts):
         raise ValueError(f"{name}: final correction mismatch")
     print(name, len(rows), "scans matched")
+    return expected
+
+
+def full_grids():
+    with TemporaryDirectory() as tmp:
+        out = Path(tmp)
+        assemble(out)
+        audit = rise_tracking.Audit()
+        for name, rows in rise_tracking.recordings():
+            frames = verify(out, name, rows, program="rise")
+            audit.add(frames)
+            for scan, channel, ceiling, neighbor in rise_tracking.remote_cells(rows, frames):
+                i = scan - 17
+                changed = list(rows[i])
+                changed[channel] = THRESHOLD - 1
+                trial = rows[:i] + (tuple(changed),) + rows[i + 1:]
+                label = f"{name} scan {scan} channel {channel} at {THRESHOLD - 1}"
+                altered = verify(out, label, trial, program="rise")
+                print("Ceiling", ceiling, "highest neighbor", neighbor, "report", altered[i].report)
+        print(audit)
+        for name, rows in rise_tracking.controls():
+            frames = verify(out, name, rows, program="rise")
+            print("Scan 23", frames[6].report)
 
 
 def main():
@@ -125,8 +131,11 @@ if __name__ == "__main__":
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--sweep", action="store_true", help="move one pre-lift pulse across all 141 channels")
     modes.add_argument("--rise-sweep", action="store_true", help="check peak rises at all 140 screen cells")
+    modes.add_argument("--full-grids", action="store_true", help="run guarded recovery on complete recordings")
     args = parser.parse_args()
-    if args.rise_sweep:
+    if args.full_grids:
+        full_grids()
+    elif args.rise_sweep:
         rise_sweep()
     elif args.sweep:
         sweep()
