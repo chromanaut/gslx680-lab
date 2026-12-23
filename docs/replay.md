@@ -168,6 +168,9 @@ With LLVM and QEMU, run `python3 -m tools.distant_sim --full-grids` to check the
 Run `python3 -m lab.peak_support` to
 [compare support for weaker peaks](experiments/startup.md#127-compare-support-for-weaker-peaks).
 
+With LLVM and QEMU, run `python3 -m tools.distant_sim --secondary` to
+[check secondary peaks in the controller](experiments/startup.md#128-check-secondary-peaks-in-qemu).
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

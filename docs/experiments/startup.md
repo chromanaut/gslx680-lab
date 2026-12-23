@@ -2782,3 +2782,38 @@ python3 -m unittest tests.test_peak_support
    shared support, a 23/24 boundary, simultaneous Home, strength
    changes, ambiguous IDs and a stronger unsupported peak. Check
    release pulses even when the contact assignment is cancelled.
+
+## 128. Check secondary peaks in QEMU
+
+Run this [offline comparison](../../FINDINGS.md#128-can-the-controller-reject-unsupported-second-fingers)
+with LLVM and `qemu-system-sparc`. No reader or OEM image is needed.
+
+```sh
+python3 -m unittest tests.test_secondary_probe tests.test_peak_support
+python3 -m tools.distant_sim --secondary
+```
+
+1. Run [secondary.s](../../firmware/secondary.s) with simulated scan
+   buffers. Start each trial from reset, calibrate for 16 scans and
+   stop at the last supplied grid. Compare every report, status word,
+   GPIO decision and correction table with [Separate](../../lab/peak_support.py).
+2. Replay the [controls](../../lab/secondary_probe.py), including a
+   plateau where the first cell visited loses the raw-channel tie,
+   a median of 0 versus 0.5 at the outside-support threshold, and
+   twelve isolated peaks. Require three supported peaks to cancel.
+   Rejecting a weaker peak must leave later candidates eligible.
+3. Replay all 34 startup recordings and the four original gesture
+   recordings. Then give each two-finger sample its own eight-scan
+   masked trial as in [experiment 127](#127-compare-support-for-weaker-peaks).
+   Keep the ordinary and simulated results separate.
+4. To compare work on a short control, assemble `rise` and `secondary`
+   separately with `tools.distant_sim.assemble`, setting `count` to the
+   trial length. Read `poll`, `wait_index`, `rise_median` and `sim_done`
+   from `llvm-nm sim.o`. For the instruction counts we used QEMU 11.2
+   with `-accel tcg,one-insn-per-tb=on -d exec,nochain -D trace` and
+   `-dfilter` from address zero through the instruction before
+   `sim_done`. Count executed instructions from `poll` up to but
+   excluding `wait_index` on scan 23 (scan 24 for twelve supported
+   peaks with equal limits). Count visits to `rise_median` in the
+   same interval. This excludes the simulator’s buffer and report
+   copies. Physical scan timing remains open.

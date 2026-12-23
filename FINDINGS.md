@@ -5077,3 +5077,46 @@ An unsupported spike stronger than the real contact still blocks the
 whole recovered report. All six variants retain that initial decision.
 This comparison changes only the Python model. Controller timing and
 live two-finger recovery remain open.
+
+## 128. Can the controller reject unsupported second fingers?
+
+**Yes, in simulation.** The [lab program](firmware/secondary.s) kept
+the center tap when one or both corners spiked. When the second
+strongest peak lacked support, a valid third peak still got a finger
+ID. A spike that wins outright can still block the whole tap.
+
+[QEMU replay](docs/experiments/startup.md#128-check-secondary-peaks-in-qemu)
+matched experiment 127’s Separate rule on 48,805 scans. Each comparison
+included the contact IDs and coordinates, Home, cancellation, recovery
+state, interrupt decision and all 141 corrections.
+
+| Input | Result |
+|---|---|
+| 34 complete startup recordings · 34,850 scans | Preserved 1,020 ordinary reports, 32 recovered reports and 70 releases. |
+| Four gesture recordings · 3,470 scans | Kept all 1,257 two-finger samples with the original IDs. |
+| 1,257 simulated starts using those pair shapes · 10,056 scans | Kept 1,202 pairs, 15 fewer than the previous rule. |
+| 35 controls · 429 scans | Matched ties, shared neighbors, strength swaps, Home, ambiguous lifts, cancellation and release. |
+
+The startup recordings contain no recovered pairs. The simulated
+starts test a specific calibration error. Live two-finger recovery
+still needs a reader.
+
+### How much work does the check add?
+
+The lab program grew from 3,508 to 3,836 bytes (28 to 30 pages).
+Every peak uses the same scan and clear reference. If the median has
+already passed a tighter limit or failed a looser one, the controller
+can reuse that result. It discards both bounds on the next return.
+
+| Recovered scan | Previous instructions | New instructions | New median passes |
+|---|---:|---:|---:|
+| Center only | 18,648 | 18,686 | 1 |
+| Supported pair with separate witnesses | 18,928 | 19,415 | 1 |
+| Unsupported second, supported third | 18,814 | 20,972 | 2 |
+| Twelve supported peaks, same limit | 18,735 | 23,126 | 1 |
+| Twelve supported peaks, decreasing limits | 18,771 | 42,797 | 12 |
+
+These are emulated SPARC instruction counts. The last case forces a
+fresh 140-cell comparison for each peak. Check scan continuity and
+timing on fixed inputs before live gestures. The release program
+is unchanged.

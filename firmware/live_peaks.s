@@ -123,6 +123,9 @@ peak_skip:
     cmp %o3, 0
     bne peak_advance
     cmp %i6, %i0
+.ifdef SECONDARY
+    secondary_filter
+.endif
     ble peak_second
     add %i2, 1, %i2
     mov %i0, %i1
