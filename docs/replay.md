@@ -191,6 +191,10 @@ Run `python3 -m lab.clear_reference` to
 [compare clear readings for a second finger](experiments/startup.md#133-compare-clear-readings-for-a-second-finger)
 through missed holds, joins and delayed disturbances.
 
+Run `python3 -m lab.pair_continuity` to
+[compare how long a confirmed contact persists](experiments/startup.md#134-follow-a-confirmed-finger-through-weaker-support)
+during movement, staggered lifts and lingering disturbances.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

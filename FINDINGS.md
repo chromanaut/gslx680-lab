@@ -5362,3 +5362,48 @@ rise on such a neighbor was at most 23. The rule requires 24.
 Next, test continuity after a confirmed join. Check whether a finger
 can keep its ID through short losses of neighbor support and still
 disappear promptly on real lifts.
+
+## 134. Can a confirmed finger survive a loss of neighbor support?
+
+**Yes, in the simulated hold.** Checking position, the breadth of the
+signal and its change since the previous sample kept both fingers for
+all 280 pair samples in the [moving-finger trace](examples/motion-touch.log.gz).
+It filled eight single-sample gaps and the final 96-sample gap with
+the same IDs. The 62 samples before the second finger joined were
+still missed.
+
+The [comparison](docs/experiments/startup.md#134-follow-a-confirmed-finger-through-weaker-support)
+kept [Cluster](#133-can-an-earlier-clear-reading-recover-the-stationary-finger)
+for the initial join. The new checks only apply if the previous
+report already contained two fingers.
+
+| Continuation rule | Pairs out of 2,514 | Drops to one | False holds in 128 simulated lifts | Extended false pairs out of 72 |
+|---|---:|---:|---:|---:|
+| Cluster · require unshifted support again | 2,379 | 14 | 0 | 0 |
+| Near · match the previous position and ID | 2,483 | 5 | 22 | 72 |
+| Broad · Near plus four strong neighbors | 2,483 | 5 | 7 | 0 |
+| Stable · Near plus stable local readings | 2,483 | 5 | 1 | 72 |
+| Both · Broad and Stable | 2,483 | 5 | 1 | 0 |
+
+### When does the tracker hold on too long?
+
+In the remaining false hold we simulated a lift by removing the left
+finger's signal, then forced all six corrected cells back to raw zero
+together. With offsets taken from the measured finger shape, the
+corrected patch still looked like the previous finger. Both kept it
+for three extra samples. The right ID stayed put and the final release
+pulse was correct. No single-cell spike kept a lifted finger down.
+
+All rules still admitted the same 72 false pairs in the 240
+delayed-neighbor tests. When the extra neighbor settled but the
+disturbance continued, requiring four strong neighbors stopped all
+72 immediately. These are deliberate stress cases.
+
+### What remains open?
+
+The remaining 31 missed pairs comprise 20 cancellations and 11
+samples with a single corrected peak. Across 40 original starts,
+the fallback was eligible only once and changed no report. All 428
+previous Lite recoveries survived. The improvement depends on a
+simulated calibration error in one gesture. Check other finger
+placements and measured calibration offsets before changing firmware.

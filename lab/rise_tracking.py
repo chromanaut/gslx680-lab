@@ -23,12 +23,13 @@ class Prediction(NamedTuple):
 
 
 def predictions(rows, program="rise", *, recovered_points=None, mixed_point=None,
-                track_pair=False, mixed_reference=None):
+                track_pair=False, mixed_reference=None, continuation=None):
     """Expected reports and post-scan shifts, starting after 16 calibration scans."""
     single = program in ("single_replay", "rise_replay", "rise")
     model = (Single if single else Distant)(tuple(range(141)), 16)
     active = False
     previous = {}
+    previous_row = None
     for scan, row in enumerate(rows, 17):
         # The current report uses the shifts from the preceding scan.
         applied = model.shift
@@ -58,6 +59,8 @@ def predictions(rows, program="rise", *, recovered_points=None, mixed_point=None
             # Preserve the raw position. Compare reserving its solo ID
             # with tracking both points together when a finger joins.
             other = mixed_point(row, applied, anchor, previous)
+            if other is None and continuation is not None and len(previous) == 2:
+                other = continuation(row, applied, anchor, previous, previous_row, points[0], ids[0])
             if other is not None:
                 pair = [points[0], other]
                 labels = [ids[0], 3 - ids[0]]
@@ -76,6 +79,7 @@ def predictions(rows, program="rise", *, recovered_points=None, mixed_point=None
         down = bool(points or home)
         yield Prediction(report, status, active or down, tuple(model.shift), extra)
         active = down
+        previous_row = row
 
 
 def recordings():

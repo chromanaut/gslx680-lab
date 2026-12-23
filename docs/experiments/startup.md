@@ -3022,3 +3022,45 @@ python3 -m unittest tests.test_clear_reference tests.test_clear_history
    check both the release pulse and subsequent silence.
 
 See [the results](../../FINDINGS.md#133-can-an-earlier-clear-reading-recover-the-stationary-finger).
+
+## 134. Follow a confirmed finger through weaker support
+
+Run the [offline comparison](../../lab/pair_continuity.py) using the
+[fixed calibration errors](#132-replay-fixed-calibration-errors-through-joins-and-lifts).
+
+```sh
+python3 -m lab.pair_continuity
+python3 -m unittest tests.test_pair_continuity tests.test_continuity_history
+```
+
+1. Use [Cluster](#133-compare-clear-readings-for-a-second-finger) for
+   every join. Only try continuation after a two-point report when
+   exactly one raw point remains and the normal second-point check
+   fails. Require exactly two corrected peaks and a unique match to
+   the raw peak. Keep the rise checks at the other peak and three
+   neighbors, including a strong neighbor outside both neighborhoods
+   of the raw finger. Waive the unshifted-neighbor check.
+2. Near requires the corrected centroid to stay within 32 units (half
+   a sensor spacing) of the previous position for that ID. Joint
+   assignment must preserve the raw point's ID. Broad also requires
+   four neighbors rising by at least 64 since the clear reference.
+   Stable instead limits the change since the previous sample to 64
+   per cell across the current 3×3 patch. Both applies all checks.
+3. Replay each rule with independent tracking history. Check each
+   changed report against the original ID and position, cancellation,
+   Home, shifts and pulse decision. Count pair losses only between
+   consecutive two-peak reference samples.
+4. Use the first pair in `motion-touch/342`. Remove the left half of
+   the signal and keep the right finger down. On the six masked cells
+   use either a flat offset of 768 or the individual values from the
+   sixth pair sample. For three samples force each possible subset
+   of the six cells to raw zero, including the empty subset. Check
+   the remaining finger, then lift it and verify release and silence.
+5. Repeat the 240 delayed-neighbor cases. In a second pass, clear
+   cell 57 while retaining the corner touch and the disturbance for
+   three more samples. Count false joins and extensions separately.
+   On unmodified starts check Near, the least restrictive fallback.
+   If it never accepts, the three stricter rules also leave every
+   position and ID unchanged.
+
+See the [continuity and lift results](../../FINDINGS.md#134-can-a-confirmed-finger-survive-a-loss-of-neighbor-support).
