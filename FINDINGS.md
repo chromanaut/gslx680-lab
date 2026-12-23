@@ -5136,7 +5136,30 @@ release pulse and a quiet scan. An unsupported second peak left
 the third eligible. Three supported peaks cancelled tracking. Both
 twelve-peak cases released cleanly.
 
-Physical timing remains open. The simulator advances the scan index
-on demand, so it cannot establish whether the controller finishes
-before the next real scan. The pulse flag records a software decision.
-Electrical delivery requires a separate GPIO measurement.
+### How much time was left on the Lite?
+
+**At least 67% of a scan interval by the poll estimate.** The
+[Lite recording](examples/secondary-replay-a4lite.log.gz) matched all
+112 reports and pulse decisions across eight controller resets. No
+scan was missed. Even after cancellation, each trial ended with one
+release pulse decision on scan 29 and silence on scan 30.
+
+| Fixed input | Shortest wait on scans 23–28 (polls) | Estimated interval left |
+|---|---:|---:|
+| Center | 15,999 | 85.8% |
+| Supported pair | 15,865 | 85.1% |
+| Unsupported second peak, supported third | 15,640 | 83.9% |
+| Strength swap with Home | 15,911 | 85.3% |
+| Ambiguous lift | 15,871 | 85.1% |
+| Three supported peaks | 15,873 | 85.1% |
+| Twelve peaks, alternating one and twelve supported | 14,928 | 80.1% |
+| Twelve supported peaks with decreasing limits | 12,534 | 67.2% |
+
+The last case forces twelve median passes. Its shortest wait still
+left about two thirds of the [empty wait](#42-do-the-two-contact-calculations-fit-in-one-scan)
+of 18,644 polls. These results support trying live gestures without
+changing the median calculation.
+
+The scan engine ran on the Lite with fixed inputs. This measures
+processing time on those grids. Real two-finger recovery and the
+electrical delivery of GPIO9 pulses need separate checks.
