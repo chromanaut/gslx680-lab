@@ -199,6 +199,10 @@ Run `python3 -m lab.bank_replay` to
 [transfer measured startup offsets](experiments/startup.md#135-transfer-measured-startup-offsets)
 across Lite gestures and compare both lift orders.
 
+Run `python3 -m lab.close_holds` to
+[compare close and wide two-finger holds](experiments/startup.md#136-record-close-and-wide-holds)
+after a center-held Lite startup.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

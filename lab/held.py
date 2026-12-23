@@ -28,7 +28,7 @@ MODES = {
     "second-idle": "S", "second-retaps": "S",
     "follow-idle": "n", "follow-touch": "n", "follow-retaps": "n", "follow-lifts": "n",
     "single-replay": "u", "rise-replay": "v", "secondary-replay": "w",
-    "secondary-idle": "x", "secondary-pairs": "x",
+    "secondary-idle": "x", "secondary-pairs": "x", "secondary-close": "x",
     "grid-idle": "g", "grid-lifts": "g", "grid-onsets": "g",
     "distant-idle": "d", "distant-lifts": "d", "distant-movement": "d", "distant-replay": "t",
     "follow-pairs": "n", "follow-second-lifts": "n",
@@ -789,7 +789,7 @@ def experiment(mode, read, cue, *, model=False, compare=False):
         raise ValueError("use the model with an original held-start recording")
     if op == "x":
         from lab.live_pairs import trials
-        return trials(read, cue, idle=mode == "secondary-idle")
+        return trials(read, cue, idle=mode == "secondary-idle", close=mode == "secondary-close")
     if op == "w":
         from lab.secondary_probe import timing_trials
         return timing_trials(read, cue)

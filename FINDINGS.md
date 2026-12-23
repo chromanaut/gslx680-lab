@@ -5455,3 +5455,53 @@ measurement is a full-rate Lite recording with a center finger held
 through calibration, then a close pair returning and lifting in both
 orders. Check whether both corrected peaks survive before tuning
 the continuation rule.
+
+## 136. Do close fingers drop out at full scan rate?
+
+**No drops in four Lite rounds.** After a center-held startup and a
+bottom tap, the [live probe](examples/close-pairs-a4lite.log.gz)
+reported both fingers on all 1,149 reference pair scans. All 651
+single-finger scans after the return cue matched the reference count.
+The remaining finger kept its ID in both lift orders and every final
+lift produced one release pulse followed by silence.
+
+| Round | Spacing | First lift | Pairs | Median gap | Weaker peak | Extra reported gap |
+|---|---|---|---:|---:|---:|---:|
+| 1 | Close | Right | 260/260 | 164 | 582 | +35.5 |
+| 2 | Wide | Left | 296/296 | 364 | 447 | +3.0 |
+| 3 | Wide | Right | 297/297 | 363 | 577 | +4.0 |
+| 4 | Close | Left | 296/296 | 162 | 525 | +27.9 |
+
+Gap is the distance between the two reference centroids in sensor
+units (64 per electrode spacing). Extra gap is the median difference
+between reported and reference separation on the same scan. Both
+use the same samples, so this measures sensitivity to calibration.
+There is no independent measurement of fingertip location.
+
+### Why did the earlier replay lose a finger?
+
+Both raw peaks cleared 180 throughout every pair. Cluster, Stable
+and Both matched the live reports without needing to continue a
+missing finger. The close holds were closer together than the older
+[side-by-side hold](examples/local-touch.log.gz) (gap 192), but the
+median weaker peak was much stronger than its 277. These rounds
+do not establish how well the proposed continuation rule works.
+
+In [cross-replay](docs/experiments/startup.md#136-record-close-and-wide-holds),
+all new pairs survived the startup from experiment 130 round 2.
+With the four new startups, the older hold kept 117–159 of its 161
+pair samples, depending on startup and bank alignment. Spacing alone
+does not explain the [previous losses](#135-does-continuity-help-with-measured-startup-offsets).
+
+### What needs a fresh recording?
+
+The older gentle center hold produced just **0–4 reports in 119
+samples** with the new startup offsets. The corrected peak reached
+180 on 116–118 samples. This came from combining recordings with
+different timing. Check gentle single-finger returns on the reader
+before changing the recovery checks.
+
+Both [idle starts](examples/close-idle-a4lite.log.gz) stayed quiet.
+The live probe, Python and QEMU agreed across 6,921 scans including
+placement and idle. The shortest wait during the held starts was
+16,212 polls. Only the complete restart is included.
