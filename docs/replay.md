@@ -187,6 +187,10 @@ Run `python3 -m lab.mixed_traces` to
 [follow finger IDs through joins and lifts](experiments/startup.md#132-replay-fixed-calibration-errors-through-joins-and-lifts)
 with a simulated calibration error held fixed for each gesture.
 
+Run `python3 -m lab.clear_reference` to
+[compare clear readings for a second finger](experiments/startup.md#133-compare-clear-readings-for-a-second-finger)
+through missed holds, joins and delayed disturbances.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

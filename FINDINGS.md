@@ -5312,3 +5312,53 @@ the corresponding run without the spike.
 
 Keep this offline. Next check when an undetected hold can replace the
 clear reference and what retaining an earlier reference costs on lifts.
+
+## 133. Can an earlier clear reading recover the stationary finger?
+
+**It can recover the join, but the finger still disappears.** Keeping
+an earlier reading while a group of corrected cells rose together
+recovered all 190 candidate samples from [experiment 132](#132-which-finger-keeps-its-id-when-the-other-lands).
+That group check (Cluster) also admitted six extra false pairs under
+deliberate disturbances. Keep the controller unchanged.
+
+| Reference for the second point | Both reported out of 2,514 | Immediate joins out of 14 | Drops to one | False pairs in 240 stress cases |
+|---|---:|---:|---:|---:|
+| Track · previous rule | 2,189 | 11 | 10 | 66 |
+| Peak · retain from 180 | 2,365 | 12 | 19 | 80 |
+| Margin · retain from 116 | 2,379 | 13 | 14 | 80 |
+| Cluster · require neighboring rises too | 2,379 | 13 | 14 | 72 |
+| Brief · limit Cluster to two missed samples | 2,203 | 12 | 5 | 68 |
+
+### Why do more reported pairs come with more drops?
+
+In the [close hold](examples/local-touch.log.gz), the first corrected
+peak reached 151. Retaining the earlier reading from 116 kept both
+fingers for all 161 pair samples, up from 147. Five drops disappeared.
+
+In the [moving-finger trace](examples/motion-touch.log.gz), the masked
+stationary finger went undetected for 62 samples before the other
+finger joined. Track and Brief missed every pair, so neither could
+drop from two to one here. Cluster recovered 176 of 280 pairs but
+dropped the stationary finger nine times, including the final 96
+samples. On all 104 misses, the corrected peak was still there.
+On 28 it had no uncorrected neighbor. On the other 76 the largest
+rise on such a neighbor was at most 23. The rule requires 24.
+
+### What happens after lift or a disturbance?
+
+- Across 40 unmodified starts (41,000 scans), the compared rules
+  supplied identical readings at all 1,047 possible mixed decisions.
+  All 428 earlier Lite recoveries survived.
+- On the [fixed masks](docs/experiments/startup.md#133-compare-clear-readings-for-a-second-finger),
+  single-finger reports, IDs of existing contacts, cancellation and
+  release pulses stayed unchanged. The same 169 single-finger samples
+  still split into two raw peaks under the artificial flat mask.
+- No isolated spike earned a second point. In the six new Cluster
+  failures, four corrected cells returned to zero together for two,
+  three or five samples. An uncorrected neighbor then rose by 24 or
+  64 as a corner touch arrived. Brief admitted only the two-sample
+  cases. These artificial cases cannot predict frequency on a reader.
+
+Next, test continuity after a confirmed join. Check whether a finger
+can keep its ID through short losses of neighbor support and still
+disappear promptly on real lifts.
