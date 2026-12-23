@@ -1,8 +1,6 @@
 ! Experiment 128. Validate each extra local maximum before counting contacts.
 .set SECONDARY, 1
-.ifdef SECONDARY_TIMING
-.set LIFT_SIGNATURE, 34          ! 47534c57
-.else
+.ifndef LIFT_SIGNATURE
 .set LIFT_SIGNATURE, 33          ! 47534c56
 .endif
 

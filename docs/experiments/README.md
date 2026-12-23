@@ -195,3 +195,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [127. Compare support for weaker peaks](startup.md#127-compare-support-for-weaker-peaks) | [How should we check weaker peaks on recovered scans?](../../FINDINGS.md#127-how-should-we-check-weaker-peaks-on-recovered-scans) |
 | [128. Check secondary peaks in QEMU](startup.md#128-check-secondary-peaks-in-qemu) | [Can the controller reject unsupported second fingers?](../../FINDINGS.md#128-can-the-controller-reject-unsupported-second-fingers) |
 | [129. Time secondary peak checks](startup.md#129-time-secondary-peak-checks) | [Can we measure the time left after checking secondary peaks?](../../FINDINGS.md#129-can-we-measure-the-time-left-after-checking-secondary-peaks) |
+| [130. Check live two-finger recovery](startup.md#130-check-live-two-finger-recovery) | [Can the Lite keep both fingers after a held start?](../../FINDINGS.md#130-can-the-lite-keep-both-fingers-after-a-held-start) |

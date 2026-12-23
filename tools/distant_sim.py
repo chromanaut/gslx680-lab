@@ -42,7 +42,7 @@ buffers_ready:
 
 def verify(out, name, rows, *, program="distant"):
     # Even channels occupy the low half of each big-endian SPARC word.
-    timed = program == "secondary_replay"
+    timed = program in ("secondary_replay", "secondary_live")
     if program.endswith("_replay"):
         base = 0x1000
         raw = b"".join(struct.pack("<142h", *row, 0) for row in rows)
@@ -56,7 +56,7 @@ def verify(out, name, rows, *, program="distant"):
         raise ValueError("simulator code overlaps fixed inputs")
     inputs = b"".join(struct.pack(">I", word) for (word,) in struct.iter_unpack("<I", raw))
     (out / "sim.bin").write_bytes(code.ljust(base, b"\0") + inputs)
-    capture_shifts = program in ("rise", "secondary")
+    capture_shifts = program in ("rise", "secondary", "secondary_live")
     records = boundary_sim.record(out, 17, len(rows), name, shifts=True, history=capture_shifts, slots=timed)
     history = (out / "history").read_bytes() if capture_shifts else None
     if program == "secondary" or timed:
@@ -73,9 +73,9 @@ def verify(out, name, rows, *, program="distant"):
     if timed:
         from lab.secondary_probe import snapshot
 
-        # The last eight slots cover the six test scans, release and clear.
+        # Only the last eight reports survive in the verification ring.
         slots = (out / "slots").read_bytes()
-        for scan, frame in enumerate(expected[6:], 23):
+        for scan, frame in enumerate(expected[-8:], 17 + max(0, len(expected) - 8)):
             offset = (scan & 7) * 320
             if (struct.unpack_from(">I", slots, offset)[0] != scan
                     or struct.unpack_from(">4I", slots, offset + 304) != snapshot(scan, frame)):
@@ -141,14 +141,20 @@ def secondary():
         print(raw, "ordinary scans,", pairs, "pairs,", retained, "pairs retained under masking")
 
 
-def secondary_timing():
+def secondary_timing(logs=None):
     from lab.secondary_probe import timing_cases
 
     with TemporaryDirectory() as tmp:
         out = Path(tmp)
-        assemble(out, count=14, names=("secondary_replay",))
+        program = "secondary_replay" if logs is None else "secondary_live"
+        assemble(out, count=14, names=(program,))
         for name, rows in timing_cases():
-            verify(out, name, rows, program="secondary_replay")
+            verify(out, name, rows, program=program)
+        for path in logs or ():
+            for i, (_, frames) in enumerate(baseline.starts_from_log(path), 1):
+                rows = [f.samples for f in frames]
+                assemble(out, count=len(rows), names=(program,))
+                verify(out, f"{path.name}/{i}", rows, program=program)
 
 
 def main():
@@ -197,8 +203,12 @@ if __name__ == "__main__":
     modes.add_argument("--full-grids", action="store_true", help="run guarded recovery on complete recordings")
     modes.add_argument("--secondary", action="store_true", help="check separate support on recovered peaks")
     modes.add_argument("--secondary-timing", action="store_true", help="check the fixed-grid timing probe")
+    modes.add_argument("--secondary-live", nargs="*", type=Path, metavar="LOG",
+                       help="check the live probe on control grids and optional full-grid logs")
     args = parser.parse_args()
-    if args.secondary_timing:
+    if args.secondary_live is not None:
+        secondary_timing(args.secondary_live)
+    elif args.secondary_timing:
         secondary_timing()
     elif args.secondary:
         secondary()

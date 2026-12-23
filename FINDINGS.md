@@ -5163,3 +5163,53 @@ changing the median calculation.
 The scan engine ran on the Lite with fixed inputs. This measures
 processing time on those grids. Real two-finger recovery and the
 electrical delivery of GPIO9 pulses need separate checks.
+
+## 130. Can the Lite keep both fingers after a held start?
+
+**A bottom tap during startup can leave the reader switching between
+one and two fingers during a steady pair.** In the [live recording](examples/secondary-pairs-a4lite.log.gz)
+the controller dropped from two contacts to one 40 times while the
+same samples still showed two peaks against the untouched reference.
+This can look like repeated lifts during a pinch.
+
+| Round | Held through startup | Bottom tap | Two reference peaks | Both reported | Both via guarded recovery | One raw peak, two corrected, one reported |
+|---|---|---|---:|---:|---:|---:|
+| 3 | Two | No | 394 | 394 | 0 | 0 |
+| 4 | Two | Yes | 389 | 374 | 0 | 15 |
+| 5 | Two | Yes | 374 | 136 | 136 | 237 |
+| 6 | Two | Yes | 368 | 192 | 192 | 176 |
+
+Counts are scans after the return cue. The reference uses a separate
+untouched calibration for each round. It estimates contact from the
+same sensor data and cannot establish exact finger placement.
+
+### Why does a stronger signal hide a finger?
+
+Without interruption, round 3 applied startup corrections to the whole
+screen. After a bottom tap, [the controller](firmware/coordinates.inc)
+uses raw positions whenever **any** screen cell reaches 180. It tries
+guarded recovery only if the entire raw screen is clear. In round 5,
+scans 665–757 reported both fingers through recovery. Scans 758–913
+reported only ID 2 once its raw signal crossed threshold. Both peaks
+were present in the corrected grid throughout.
+
+This explains 428 of the 429 missing pairs. On the remaining scan
+(round 5, scan 541), the raw grid was clear and guarded recovery
+kept only one point. Corrected peaks are candidates. Counting them
+alone would also admit the [unsupported spikes](#127-how-should-we-check-weaker-peaks-on-recovered-scans).
+Next, test whether the controller can preserve the raw point and
+independently validate a second corrected peak.
+
+### What worked?
+
+- In rounds 1 and 2 one finger produced no false pairs. It was
+  reported on 228/228 and 233/234 single-peak reference scans.
+- The left finger kept the same ID within each round whenever both
+  fingers were reported. It retained that ID after the right lift.
+  All six rounds ended with a release pulse decision and then silence.
+- The [idle run](examples/secondary-idle-a4lite.log.gz) had no contacts
+  or pulses. The shortest wait during the six held starts was 15,327
+  polls. The [live probe](docs/experiments/startup.md#130-check-live-two-finger-recovery)
+  and QEMU agreed with the model across 9,769 scans including placement
+  and idle. The loss follows the recovery rule and occurred without a
+  timing overrun.
