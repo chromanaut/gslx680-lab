@@ -4,6 +4,10 @@
 ! centroid and second-peak search consult the same selector at 3000+588.
 ! Input: %i0/%i1 ordinary peak/channel, %l7/%i4 corrected screen peak/channel.
 ! Preserve %l6 (Home) and %l7 (also used to veto the follow-up).
+.ifdef SECONDARY
+    mov -1, %o0
+    st %o0, [%l2 + 592]
+.endif
     ld [%l2 + 580], %o0
     cmp %i0, 180
     bge rise_hold
@@ -15,6 +19,7 @@
     ! A resumed shift requires five preceding clear scans, so the
     ! reference at 2c00 is initialized before any corrected proposal.
     ! Compute the physical 3x3 bounds around the corrected peak.
+rise_bounds:
     umul %i4, 205, %o2
     srl %o2, 11, %o2
     umul %o2, 10, %o3
@@ -31,6 +36,13 @@ rise_column:
     mov %i3, %i5                 ! three strongest neighbors
     mov %i3, %i6
     mov %i3, %i1
+.ifdef SECONDARY
+    cmp %i0, 0
+    bl rise_row
+    nop
+    st %o2, [%l2 + 596]
+    st %o3, [%l2 + 600]
+.endif
 rise_row:
     cmp %o0, 14
     bgeu rise_next_row
@@ -63,6 +75,9 @@ rise_odd:
     bg,a rise_insert
     mov %l0, %i3
 rise_insert:
+.ifdef SECONDARY
+    secondary_neighbor
+.endif
     cmp %l0, %i5
     ble rise_second
     mov %i5, %o5
@@ -98,6 +113,11 @@ rise_limit:
     bl,a rise_check
     mov %i1, %i2
 rise_check:
+.ifdef SECONDARY
+    cmp %i0, 0
+    bl secondary_check
+    nop
+.endif
     call rise_median
     sub %i3, 24, %i3
     cmp %o0, 0
@@ -129,6 +149,12 @@ rise_copy:
     ba rise_done
     nop
 rise_accept:
+.ifdef SECONDARY
+    st %i4, [%l2 + 592]
+    st %i2, [%l2 + 636]          ! known passing limit for this scan
+    sethi %hi(0xfffe0000), %o0
+    st %o0, [%l2 + 640]          ! below every possible median
+.endif
     mov %l7, %i0
     mov %i4, %i1
     st %g0, [%l2 + 588]

@@ -1,16 +1,17 @@
 """Optional QEMU verification of recovery, finger IDs and GPIO decisions."""
 
+from functools import partial
 from pathlib import Path
 import struct
 from tempfile import TemporaryDirectory
 
-from lab import baseline, distant_probe, multi, rise_probe, rise_tracking, single_probe
+from lab import baseline, distant_probe, multi, peak_support, rise_probe, rise_tracking, single_probe
 from lab.coordinates import THRESHOLD
 from lab.paths import ROOT
 from tools import boundary_sim
 
 
-def assemble(out):
+def assemble(out, *, count=1025, names=("distant", "distant_replay", "single_replay", "rise_replay", "rise")):
     # Load both fake scan buffers after calibration. The live image sees
     # the same 0xaaaa seed as the boundary simulator, plus each signed delta.
     source = (ROOT / "firmware/boundary_sim.inc").read_text()
@@ -30,9 +31,9 @@ copy_input:
     st %o3, [%l5 + %o2]
 buffers_ready:
 """
-    source = source.replace("BASELINE_SCANS + 24", "BASELINE_SCANS + 1025")
+    source = source.replace("BASELINE_SCANS + 24", f"BASELINE_SCANS + {count}")
     (out / "boundary_sim.inc").write_text(source.replace("fake_index:", "fake_index:" + fill))
-    boundary_sim.assemble(out, names=("distant", "distant_replay", "single_replay", "rise_replay", "rise"))
+    boundary_sim.assemble(out, names=names)
 
 
 def verify(out, name, rows, *, program="distant"):
@@ -49,10 +50,13 @@ def verify(out, name, rows, *, program="distant"):
         raise ValueError("simulator code overlaps fixed inputs")
     inputs = b"".join(struct.pack(">I", word) for (word,) in struct.iter_unpack("<I", raw))
     (out / "sim.bin").write_bytes(code.ljust(base, b"\0") + inputs)
-    capture_shifts = program == "rise"
-    records = boundary_sim.record(out, 17, 1025, name, shifts=True, history=capture_shifts)
+    capture_shifts = program in ("rise", "secondary")
+    records = boundary_sim.record(out, 17, len(rows), name, shifts=True, history=capture_shifts)
     history = (out / "history").read_bytes() if capture_shifts else None
-    expected = list(rise_tracking.predictions(rows, program))
+    if program == "secondary":
+        expected = list(rise_tracking.predictions(rows, recovered_points=partial(peak_support.select, "Separate")))
+    else:
+        expected = list(rise_tracking.predictions(rows, program))
     for scan, (frame, words) in enumerate(zip(expected, records, strict=True), 17):
         if (multi.decode(words[:6]) != (scan, frame.report)
                 or words[6:] != (frame.status, frame.pulse)):
@@ -86,6 +90,39 @@ def full_grids():
         for name, rows in rise_tracking.controls():
             frames = verify(out, name, rows, program="rise")
             print("Scan 23", frames[6].report)
+
+
+def secondary():
+    from lab.ids import RECORDINGS
+    from lab.local_noise import samples
+    from lab.secondary_probe import cases
+
+    with TemporaryDirectory() as tmp:
+        def check(name, rows):
+            # Each trial starts at reset. Stop on its actual last scan, even
+            # for short masked returns and recordings longer than 1025 scans.
+            out = Path(tmp) / str(len(rows))
+            if not out.exists():
+                out.mkdir()
+                assemble(out, count=len(rows), names=("secondary",))
+            return verify(out, name, rows, program="secondary")
+
+        for name, rows in cases():
+            check(name, rows)
+        audit = rise_tracking.Audit()
+        for name, rows in rise_tracking.recordings():
+            audit.add(check(name, rows))
+        print(audit)
+        raw = pairs = retained = 0
+        for name in RECORDINGS:
+            rows = [s[-1] for s in samples(name)]
+            raw += len(rows)
+            for i, frame in enumerate(check(name, rows)):
+                if len(frame.report[0]) == 2:
+                    pairs += 1
+                    trial = check(f"{name} masked {i}", peak_support.masked(rows[i]))
+                    retained += len(trial[6].report[0]) == 2
+        print(raw, "ordinary scans,", pairs, "pairs,", retained, "pairs retained under masking")
 
 
 def main():
@@ -132,8 +169,11 @@ if __name__ == "__main__":
     modes.add_argument("--sweep", action="store_true", help="move one pre-lift pulse across all 141 channels")
     modes.add_argument("--rise-sweep", action="store_true", help="check peak rises at all 140 screen cells")
     modes.add_argument("--full-grids", action="store_true", help="run guarded recovery on complete recordings")
+    modes.add_argument("--secondary", action="store_true", help="check separate support on recovered peaks")
     args = parser.parse_args()
-    if args.full_grids:
+    if args.secondary:
+        secondary()
+    elif args.full_grids:
         full_grids()
     elif args.rise_sweep:
         rise_sweep()
