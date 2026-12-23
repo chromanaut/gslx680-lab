@@ -207,6 +207,10 @@ Run `python3 -m lab.gentle_center` to
 [trace the first missed center touch](experiments/startup.md#137-trace-gentle-center-returns)
 and compare the effect of skipping one or two reference updates.
 
+Run `python3 -m lab.gentle_rate` to
+[replay full-rate gentle taps](experiments/startup.md#138-replay-gentle-taps-at-full-scan-rate)
+with interrupted startups from the same reader.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

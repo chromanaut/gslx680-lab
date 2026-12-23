@@ -3185,3 +3185,31 @@ python3 -m lab.gentle_center captures/gentle-center-a4lite.log
    and a single release pulse at the final lift.
 
 See the [offline results](../../FINDINGS.md#137-why-does-the-gentle-center-hold-disappear-in-replay).
+
+## 138. Replay gentle taps at full scan rate
+
+Use the [recorded A4](../../examples/grid-onsets-a4.log.gz) and
+[Lite](../../examples/grid-onsets-a4lite.log.gz) trials. The last
+command needs LLVM and QEMU.
+
+```sh
+python3 -m lab.gentle_rate
+python3 -m unittest tests.test_gentle_rate
+python3 -m tools.distant_sim --gentle-rate
+```
+
+1. Keep the first 464 post-calibration scans from each startup with
+   a bottom tap (rounds 2, 3, 6 and 7). From the return cue onward,
+   try each of the same reader’s six taps and two lift-only controls.
+2. Reconstruct each sample against its untouched bank. Subtract the
+   startup offset for the matching bank. Preserve all consecutive
+   scans through 1041. Require exact reconstruction when both parts
+   come from the same recording.
+3. Use the untouched threshold crossing to mark the tap independently.
+   Run the original rule and skip the first one or two reference
+   updates in separate Python replays. Count reports in the interval
+   and check for activity outside it. Score a tap once if any scan
+   reports it. Check all 64 original-rule sequences in QEMU, including
+   tracking, corrections, release pulses and report slots.
+
+See the [results and limitations](../../FINDINGS.md#138-can-a-gentle-tap-disappear-at-full-scan-rate).

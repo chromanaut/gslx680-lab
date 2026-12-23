@@ -5545,3 +5545,51 @@ diagnostics. The recording skips several scans between samples, so
 these numbers cannot establish how long to retain a reference on
 the reader. The [full-rate test](docs/experiments/startup.md#137-trace-gentle-center-returns)
 is pending. Firmware is unchanged.
+
+## 138. Can a gentle tap disappear at full scan rate?
+
+**Yes. A tap can clear the threshold immediately and still disappear.**
+In the [Lite recording](examples/grid-onsets-a4lite.log.gz), combine
+startup 2 with tap 1 or 5. Their first corrected peaks reach 319 and
+344, well above 180. Tap 1’s third neighbor rises by 27 where 32 is
+required. Tap 5’s second neighbor rises by 63 where 64 is required.
+Updating the reference then hides the rest of both taps. Keeping the old
+reference through that first scan recovers four and five reports
+respectively. Both are recombinations of recorded inputs.
+
+### What changes with the startup?
+
+We paired four interrupted startups per reader with six gentle taps
+from that same reader. A detection means at least one report during
+the reference tap. Each cell gives detected taps followed by active
+scans in parentheses.
+
+| Reader | Reference | Original rule | Skip one update | Skip two updates |
+|---|---:|---:|---:|---:|
+| [Marked A4](examples/grid-onsets-a4.log.gz) | 24 (92) | 4 (14) | 6 (20) | 9 (28) |
+| [A4 Lite](examples/grid-onsets-a4lite.log.gz) | 24 (152) | 22 (94) | 24 (113) | 24 (121) |
+
+Of the 20 missed A4 combinations, **14 never reach 180** after
+correction. Changing the rise reference cannot recover those. The
+other six fail the simultaneous rise check. With startup 6 and tap 4,
+the corrected peaks are 147, 175, 205, 205 and 137. Skipping both
+initial updates recovers the two 205s. This illustrates the slower
+onset seen in [the sparse replay](#137-why-does-the-gentle-center-hold-disappear-in-replay).
+
+### Which results came from the original sequences?
+
+Keeping each tap with its own interrupted startup gives one detection
+in three on the A4 and three in three on the Lite. Skipping one update
+also recovers the [original marked A4 round 6](#116-does-the-older-reference-help-on-fresh-a4-retaps).
+The other combinations reuse those measurements. The readers received
+different tap strengths, so the table cannot rank the two panels.
+
+All 16 lift-only combinations stayed quiet after the return cue.
+No variant reported outside a reference tap after that cue. Python
+and QEMU agreed on all 65,600 scans with the original rule. The
+diagnostic variants use the known start of a tap to skip updates.
+That information is unavailable to the running controller.
+
+These taps lasted only one to seven scans. The [sustained Lite hold
+test](docs/experiments/startup.md#full-rate-follow-up-on-the-lite)
+remains open. No firmware change.
