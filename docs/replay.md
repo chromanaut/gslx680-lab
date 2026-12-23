@@ -211,6 +211,10 @@ Run `python3 -m lab.gentle_rate` to
 [replay full-rate gentle taps](experiments/startup.md#138-replay-gentle-taps-at-full-scan-rate)
 with interrupted startups from the same reader.
 
+Run `python3 -m lab.gentle_holds` to
+[check sustained holds for early release](experiments/startup.md#139-check-sustained-center-holds)
+across four recorded startups, or pass a `secondary-gentle` log to score a live run.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

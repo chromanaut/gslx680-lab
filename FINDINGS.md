@@ -5593,3 +5593,55 @@ That information is unavailable to the running controller.
 These taps lasted only one to seven scans. The [sustained Lite hold
 test](docs/experiments/startup.md#full-rate-follow-up-on-the-lite)
 remains open. No firmware change.
+
+## 139. Can a sustained hold end early in replay?
+
+**Yes. In two simulations the controller reported only a few scans
+of a continuous hold, then signaled release.** A test that only
+counts whether a touch appeared would pass both cases.
+
+We replayed the two single-finger holds from [experiment 130](examples/secondary-pairs-a4lite.log.gz)
+with the four interrupted startups from [experiment 136](examples/close-pairs-a4lite.log.gz).
+At recorded strength the lab probe reported 1,799 of 1,800 reference
+scans. One combination started a scan late. All eight released on time.
+
+### What changed when the signal was weaker?
+
+The table shows active scans during each reference hold. We reduced
+positive deviations from the screen median in software. This also
+scales positive noise. The percentages describe the simulation and
+cannot be translated to finger pressure.
+
+| Hold | Signal | Median peak | Reference scans | Startup 1 | 2 | 3 | 4 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 100% | 588 | 223 | 223 | 223 | 222 | 223 |
+| 1 | 75% | 442 | 223 | 4 | 2 | 222 | 222 |
+| 1 | 50% | 296 | 222 | 0 | 0 | 0 | 0 |
+| 2 | 100% | 728 | 227 | 227 | 227 | 227 | 227 |
+| 2 | 75% | 549 | 227 | 227 | 227 | 227 | 227 |
+| 2 | 50% | 370 | 227 | 227 | 227 | 227 | 227 |
+
+### Why did the two short reports end?
+
+In both cases hold 1 at 75% lasted from replay scan 532 through 754.
+
+- Startup 1 reported scans 534–537. On 538 the corrected peak was
+  still 294. The strongest uncorrected neighbor rose by 22, short
+  of the required 24. The controller released 217 scans early and
+  used 538 as its new reference. The next peak rose only 33 against
+  that reference, below the required 64.
+- Startup 2 reported scans 603–604, when the raw peak briefly reached
+  184 and 180. On 605 it fell to 161. The corrected peak was 389 but
+  had risen only 6 against the saved reference. The controller released
+  150 scans early.
+
+Neither case ever regained contact during the hold. Across the 24
+[simulations](docs/experiments/startup.md#139-check-sustained-center-holds)
+there were no second fingers, Home reports or contacts outside the
+reference interval after the return cue. Python and QEMU matched
+on all 20,136 scans.
+
+This isolates two ways to lose a single finger in the lab probe.
+The [live gentle hold comparison](docs/experiments/startup.md#full-rate-follow-up-on-the-lite)
+is still needed to establish whether either occurs on the reader.
+Release firmware is unchanged.
