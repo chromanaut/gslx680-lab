@@ -5407,3 +5407,51 @@ the fallback was eligible only once and changed no report. All 428
 previous Lite recoveries survived. The improvement depends on a
 simulated calibration error in one gesture. Check other finger
 placements and measured calibration offsets before changing firmware.
+
+## 135. Does continuity help with measured startup offsets?
+
+**The combined rule changed no reports in this replay.** The
+[previous gain of 104 samples](#134-can-a-confirmed-finger-survive-a-loss-of-neighbor-support)
+came from a simulated flat error in one gesture. Here we reused the
+[Lite’s measured offsets](examples/secondary-pairs-a4lite.log.gz) for
+each sensor bank and transferred other gestures onto those starts.
+These are offline combinations of existing recordings.
+
+| Input | Pair samples reported with Cluster or Both | Immediate joins | Drops to one | Single samples reported |
+|---|---:|---:|---:|---:|
+| 20 full-rate returns on other starts | 4,968/4,969 | 12/13 | 0 | 2,996/3,001 |
+| 32 replays of older sampled logs | 9,790/10,056 | 54/56 | 42 | 5,890/5,904 |
+
+Every pair eventually joined. No IDs switched between adjacent
+reports, no extra pairs appeared on single touches and no reports
+outlasted the final lift. The four original starts reconstructed
+exactly and are excluded from the table.
+
+### Where did the drops occur?
+
+All 42 came from the [close hold](examples/local-touch.log.gz).
+Forty involved the center-finger startup from round 2. The other
+two came at the final pair sample with the offsets from rounds 5
+and 6. Of 266 missing pair samples, three preceded the first joint
+report and 263 came afterward. On 141 the corrected grid itself had
+only one peak, so continuation could not recover the other finger.
+
+Stable, which omits the fourth strong neighbor required by Both,
+recovered 50 more samples and reduced drops from 42 to 28. All 50
+came from round 2. That relaxation also prolonged all 72 false pairs
+in [the earlier disturbance test](#134-can-a-confirmed-finger-survive-a-loss-of-neighbor-support).
+Keep the firmware unchanged.
+
+### Did a finger linger after lift?
+
+Forcing shifted cells near raw zero for three samples changed none
+of 66 [lift challenges](docs/experiments/startup.md#135-transfer-measured-startup-offsets).
+The surviving finger kept its ID. Two mirrored cases had already
+lost the pair before lift and could not test continuation.
+
+The older logs skip scans and lack the starting bank index. Both
+possible alignments of the close hold showed losses. The next useful
+measurement is a full-rate Lite recording with a center finger held
+through calibration, then a close pair returning and lifting in both
+orders. Check whether both corrected peaks survive before tuning
+the continuation rule.

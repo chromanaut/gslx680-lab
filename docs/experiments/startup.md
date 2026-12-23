@@ -3064,3 +3064,42 @@ python3 -m unittest tests.test_pair_continuity tests.test_continuity_history
    position and ID unchanged.
 
 See the [continuity and lift results](../../FINDINGS.md#134-can-a-confirmed-finger-survive-a-loss-of-neighbor-support).
+
+## 135. Transfer measured startup offsets
+
+Run the [offline bank replay](../../lab/bank_replay.py) with the
+[continuation rules](#134-follow-a-confirmed-finger-through-weaker-support).
+
+```sh
+python3 -m lab.bank_replay
+python3 -m unittest tests.test_bank_replay tests.test_bank_lifts
+```
+
+1. Keep the first 384 recorded samples of each paused start from
+   experiment 130 (rounds 2, 4, 5 and 6). This preserves the bottom
+   tap, correction history and clear readings before the return cue.
+2. For each of the six returns, add back its own held-start offset
+   relative to the untouched reference, then subtract the destination
+   offset for the same bank. Add the startup index and scan number.
+   Odd sums select A and even sums select B. Check all four same-round
+   reconstructions against the original grids before scoring the 20
+   transfers separately.
+3. Transfer the four older gesture logs onto each paused start.
+   Preserve scan-number parity through gaps. Try both starting phases
+   because those logs omit the startup index. Each stored sample drives
+   one decision. Do not interpolate missing scans or interpret these
+   replay counts as independent physical trials.
+4. Compare Cluster, Both and Stable. Track unmodified gestures to
+   identify joins, drops during a continuous pair, ID changes and
+   releases. Count a drop only on a transition from two reports to
+   fewer while both reference samples contain a pair. Check missed
+   samples for a second corrected peak.
+5. Apply the four full-rate two-finger returns to the three paused
+   two-finger starts. Mirror each reference gesture horizontally
+   before applying offsets to simulate the other lift order. Require
+   a pair immediately before the first lift. For three samples set
+   every shifted cell on the lifted half to −16, 0 or +16. Compare
+   the complete report sequence against the same replay without
+   that disturbance. Check the surviving ID and final silence.
+
+See the [comparison and limits](../../FINDINGS.md#135-does-continuity-help-with-measured-startup-offsets).
