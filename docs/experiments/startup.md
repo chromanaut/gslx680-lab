@@ -2743,3 +2743,42 @@ python3 -m tools.distant_sim --full-grids
 
 The simulator checks controller decisions. Physical interrupt delivery,
 scan timing and the likelihood of these disturbances require hardware.
+
+## 127. Compare support for weaker peaks
+
+Run the [comparison](../../FINDINGS.md#127-how-should-we-check-weaker-peaks-on-recovered-scans)
+offline. The [model](../../lab/peak_support.py) filters recovered points
+before counting contacts and assigning IDs.
+
+```sh
+python3 -m lab.peak_support
+python3 -m unittest tests.test_peak_support
+```
+
+1. Keep the [rise check](#125-check-the-rise-criteria-on-the-controller)
+   on the strongest corrected peak. Compare keeping all peaks with
+   keeping only that peak. For the other four rules require each
+   weaker peak and two neighbors to rise by 64, a third neighbor by
+   32. Use changes from the same clear reference after subtracting
+   the screen median. Exclude Home.
+2. Three stops there. Each also requires an uncorrected neighbor
+   rising by 24. Separate adds a neighbor rising by 24 outside the
+   strongest peak's neighborhood. Strict requires one cell to meet
+   both conditions. Check *all* peaks so an unsupported runner-up
+   cannot hide a supported third peak.
+3. Compare the ordered points on all 34 [original recordings](#126-replay-complete-scans-through-contact-tracking).
+   On each recovered scan, try every unshifted cell outside the
+   winning 3×3 area. Substitute a clear reference of −384, a shift of
+   +320 and a raw reading of −140. This brings that cell to 180.
+   Recheck the leader, score the second point and discard the change
+   before the next trial.
+4. Verify ordinary tracking on the four recordings from the
+   [ID tests](../../lab/ids.py). For each two-point sample separately,
+   start with Home and five scans at −768 on every screen cell that
+   reached 180 in that sample. Add the recorded shape to this grid
+   for one scan and release. These synthetic starts place both peaks
+   below the raw threshold and exercise recovery with 2–12 shifts.
+5. Test the original corner spikes, fully corrected neighbors,
+   shared support, a 23/24 boundary, simultaneous Home, strength
+   changes, ambiguous IDs and a stronger unsupported peak. Check
+   release pulses even when the contact assignment is cancelled.
