@@ -5029,3 +5029,51 @@ rise on adjacent electrodes. The supported center reaches 220.
 These controls demonstrate a possible failure without estimating
 its frequency on hardware. Check secondary peaks independently
 before live trials. The release remains unchanged.
+
+## 127. How should we check weaker peaks on recovered scans?
+
+**Try Separate in the lab controller.** Keep the strongest peak's
+existing rise check. Before assigning finger IDs, check each weaker
+peak for its own rise and neighboring support. Require a rise of 24
+on an uncorrected neighbor and a rise of 24 on a neighbor outside
+the strongest peak's 3×3 area. Different cells can meet these two
+conditions. Leave ordinary reports alone.
+
+### What does the second check buy us?
+
+In the [offline comparison](docs/experiments/startup.md#127-compare-support-for-weaker-peaks),
+we added one isolated spike at a time around the 32 recovered samples.
+Checking each peak with the original rule still let three false
+second fingers through. They borrowed enough support from the
+stronger peak's neighbors. Separate rejected all three.
+
+| Rule for recovered scans | False pairs in 4,191 spike trials | Pairs retained in 1,257 masked samples |
+|---|---:|---:|
+| All · current behavior | 4,113 | 1,217 |
+| One · strongest only | 0 | 0 |
+| Three · peak and three neighboring rises | 3 | 1,217 |
+| Each · Three plus uncorrected support | 3 | 1,202 |
+| Separate · Each plus outside support | 0 | 1,202 |
+| Strict · same cell must satisfy both | 0 | 1,161 |
+
+The masked samples reuse measured two-finger shapes with simulated
+calibration errors. The current rule rejected 29 returns outright and
+reported one point on 11. Separate lost 15 more pairs, all from the
+[motion recording](examples/motion-touch.log.gz). Strict lost another
+41. These are individual scans from repeated gestures. They cannot
+estimate a device failure rate.
+
+### What stayed intact?
+
+The 3,470 original gesture scans kept every tracked position and ID,
+including all 1,257 two-finger samples. Across the 34 complete startup
+recordings, all six rules preserved 1,020 ordinary reports, 32 extra
+reports and 70 releases. Separate kept the valid center in both
+[experiment 126 failure cases](#126-can-a-recovered-tap-introduce-another-finger).
+It kept both supported fingers through a strength swap and a Home
+press, and still cancelled an ambiguous lift and three supported peaks.
+
+An unsupported spike stronger than the real contact still blocks the
+whole recovered report. All six variants retain that initial decision.
+This comparison changes only the Python model. Controller timing and
+live two-finger recovery remain open.

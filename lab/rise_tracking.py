@@ -22,7 +22,7 @@ class Prediction(NamedTuple):
     extra: bool
 
 
-def predictions(rows, program="rise"):
+def predictions(rows, program="rise", *, recovered_points=None):
     """Expected reports and post-scan shifts, starting after 16 calibration scans."""
     single = program in ("single_replay", "rise_replay", "rise")
     model = (Single if single else Distant)(tuple(range(141)), 16)
@@ -30,7 +30,8 @@ def predictions(rows, program="rise"):
     previous = {}
     for scan, row in enumerate(rows, 17):
         # The current report uses the shifts from the preceding scan.
-        values = [x + y for x, y in zip(row, model.shift, strict=True)]
+        applied = model.shift
+        values = [x + y for x, y in zip(row, applied, strict=True)]
         extra = False
         if single:
             result = model.report(scan, row)
@@ -39,7 +40,12 @@ def predictions(rows, program="rise"):
                 values = row
         else:
             model.step(scan, row)
-        _, points = screen(values)
+        if extra and recovered_points is not None:
+            # Accepted returns keep their last clear reference. Filter only
+            # these peaks, before both the count check and ID assignment.
+            points = recovered_points(row, applied, model.reference.anchor, values)
+        else:
+            _, points = screen(values)
         ids = assign(previous, points)
         previous = {} if ids is None else dict(zip(ids, points, strict=True))
         home = values[140] >= THRESHOLD
