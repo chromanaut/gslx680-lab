@@ -195,6 +195,10 @@ Run `python3 -m lab.pair_continuity` to
 [compare how long a confirmed contact persists](experiments/startup.md#134-follow-a-confirmed-finger-through-weaker-support)
 during movement, staggered lifts and lingering disturbances.
 
+Run `python3 -m lab.bank_replay` to
+[transfer measured startup offsets](experiments/startup.md#135-transfer-measured-startup-offsets)
+across Lite gestures and compare both lift orders.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
