@@ -5257,3 +5257,58 @@ are synthetic decisions and cannot establish a false-touch rate.
 Keep [Independent](docs/experiments/startup.md#131-compare-mixed-raw-and-corrected-contacts)
 as the candidate for more single-finger and staggered-lift checks.
 This experiment changes only the offline model.
+
+## 132. Which finger keeps its ID when the other lands?
+
+**Track both points together when there is a previous contact.**
+Reserving the raw point’s solo ID can move an existing finger across
+the screen. In [one simulated join](examples/two-finger-touch.log.gz),
+ID 1 was at (339, 106) near the top. The lower finger landed at
+(271, 790) and took ID 1. The upper finger returned as ID 2 one sample
+later. Comparing both points with the previous position let the upper
+finger keep ID 1 and reported the lower finger immediately.
+
+We [replayed seven recorded gestures](docs/experiments/startup.md#132-replay-fixed-calibration-errors-through-joins-and-lifts)
+twice, masking one finger at a time. The error stayed fixed as the
+fingers moved. These are synthetic startup errors. The same number of
+pair samples in [experiment 131](#131-can-we-recover-a-second-finger-beside-a-visible-one)
+came from masking each sample separately.
+
+| Rule | Both reported out of 2,514 | ID switches | Immediate joins out of 14 |
+|---|---:|---:|---:|
+| Current lab controller | 1,432 | 4 | 3 |
+| Independent with the solo ID reserved | 2,187 | 2 | 9 |
+| Independent with joint tracking | 2,189 | 0 | 11 |
+
+Joint tracking preserved all 428 recoveries on the six original Lite
+rounds. On the fixed masks two joins still took eight and one extra
+samples. One pair never appeared. All three rules made the same
+interrupt and release decisions. There were 20 cancellations where
+masking left three raw peaks.
+
+### Why did a whole pair disappear?
+
+In the [moving-finger recording](examples/motion-touch.log.gz), masking
+the stationary finger hid its first 62 samples. The last of those
+became the clear reference. When the moving finger joined, the
+stationary finger showed too little change to pass the check on any
+of the 280 pair samples. Substituting a known clear reference for the
+support check alone would admit 176 of them. The other 104 still lack
+support. Across all masks, 190 missed samples passed that diagnostic,
+11 had only one corrected peak and the 20 cancellations remain separate.
+
+### Can one finger look like two?
+
+The new rule added no pairs during single touches or lift tails.
+The flat mask itself split a single touch into **two raw peaks** on
+169 samples in [experiment 96](#96-can-a-firmer-hold-or-small-slide-hide-the-next-tap),
+168 during one firmer hold. Every rule reported both. Subtracting the
+entire recorded finger shape instead produced one report on 2,297 of
+2,299 single-finger samples and zero pairs. These are replay outcomes.
+
+Each of the three injected spikes at `local-touch` sample 549 advanced
+the join by one sample. From 550 through release the reports matched
+the corresponding run without the spike.
+
+Keep this offline. Next check when an undetected hold can replace the
+clear reference and what retaining an earlier reference costs on lifts.

@@ -2946,3 +2946,42 @@ python3 -m unittest tests.test_mixed_peaks tests.test_mixed_spikes
    cell before tracking. Each injection starts from the original sample.
 
 See the [results and remaining miss](../../FINDINGS.md#131-can-we-recover-a-second-finger-beside-a-visible-one).
+
+## 132. Replay fixed calibration errors through joins and lifts
+
+Run the [trace comparison](../../lab/mixed_traces.py) offline.
+
+```sh
+python3 -m lab.mixed_traces
+python3 -m unittest tests.test_mixed_traces
+```
+
+1. Take each uninterrupted active gesture from the four recordings
+   in [experiment 131](#131-compare-mixed-raw-and-corrected-contacts).
+   Include the single-finger portions before and after each pair.
+   Also reconstruct all six experiment 96 trials using the untouched
+   calibration for each bank. Trace names use zero-based sample indices
+   for gestures and one-based round numbers for experiment 96.
+2. Starting at the sixth pair sample (sixth active sample for a
+   single-finger gesture), take the first 3×3 peak neighborhoods with
+   at least two cells reaching 180 apiece. In separate trials subtract
+   768 from those active cells around either peak for the entire trace.
+   Also try subtracting the full sixth grid of each experiment 96 trial.
+   Use one Home pulse to pause recovery, five clear samples with the
+   same offset to learn shifts, then the trace and two clear samples.
+3. Compare Current, Independent and Track. Track uses Independent’s
+   evidence but assigns both points by least total squared movement
+   when there is history. Keep the solo report on an ambiguous joint
+   match. With no history the raw finger starts with ID 1.
+4. Track the unmasked points separately. An ID switch means the same
+   reported ID is closest to different reference fingers on adjacent
+   samples. Count the delay to the first pair in recorded samples.
+   A missed gesture is separate from a delayed join. For missed pairs
+   with one raw peak, repeat the support check with the known clear
+   grid before the gesture. This diagnostic never feeds the tracker.
+5. For the three spikes from experiment 131, replay `local-touch`
+   samples 548–710 with a fixed drop of 384 on channel 0 and one of
+   57, 73 or 77. Compare to the same replay with that channel set to
+   −140 on sample 549 only. Check the remaining reports through release.
+
+See the [join, pressure and lift results](../../FINDINGS.md#132-which-finger-keeps-its-id-when-the-other-lands).
