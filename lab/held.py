@@ -18,8 +18,8 @@ from lab.reports import unpack_point
 
 
 # Printable tags already select other probes on the wire.
-GRID_TAGS = ("g", "d", "t", "u", "v", "w")
-SHORT_COMMANDS = {"d": "\x0aL", "g": "\x0d", "n": "\x04", "8": "\x06", "S": "\x08"}
+GRID_TAGS = ("g", "d", "t", "u", "v", "w", "x")
+SHORT_COMMANDS = {"x": "\x0aS", "d": "\x0aL", "g": "\x0d", "n": "\x04", "8": "\x06", "S": "\x08"}
 MODES = {
     "idle": "(", "touch": "(",
     "recover-idle": "{", "recover-touch": "{", "recover-window": "{",
@@ -28,6 +28,7 @@ MODES = {
     "second-idle": "S", "second-retaps": "S",
     "follow-idle": "n", "follow-touch": "n", "follow-retaps": "n", "follow-lifts": "n",
     "single-replay": "u", "rise-replay": "v", "secondary-replay": "w",
+    "secondary-idle": "x", "secondary-pairs": "x",
     "grid-idle": "g", "grid-lifts": "g", "grid-onsets": "g",
     "distant-idle": "d", "distant-lifts": "d", "distant-movement": "d", "distant-replay": "t",
     "follow-pairs": "n", "follow-second-lifts": "n",
@@ -84,7 +85,8 @@ def lift_groups(trace, *, separate=False):
 class Start:
     def __init__(self, reply, reference=None, *, tag="(", model=False, first=None):
         self.tag = tag
-        self.rise = tag in ("v", "w")
+        self.tracked = tag in ("w", "x")
+        self.rise = tag == "v" or self.tracked
         self.single = tag == "u" or self.rise
         self.distant = tag in ("d", "t")
         self.timed = self.distant or self.single
@@ -135,7 +137,7 @@ class Start:
     def frame(self, reply):
         reply, marker, trace = reply.partition(" + ")
         size = 1 + self.width // 2 + self.recover + self.separate + self.timed
-        if self.tag == "w":
+        if self.tracked:
             size += 4
         if not re.fullmatch(rf"\) \d+ \d+( [0-9a-f]{{8}}){{{size}}}", reply):
             raise ValueError("invalid held frame")
@@ -151,7 +153,7 @@ class Start:
         if self.timed and (not 0 < polls < 65536 or live <= scan):
             raise ValueError("incomplete scan timing")
         snapshot = ()
-        if self.tag == "w":
+        if self.tracked:
             snapshot = tuple(int(w, 16) for w in words[-4:])
             words = words[:-4]
         data = struct.pack(f"<{len(words)}I", *(int(w, 16) for w in words))
@@ -785,6 +787,9 @@ def experiment(mode, read, cue, *, model=False, compare=False):
     op = MODES[mode]
     if op != "(" and model:
         raise ValueError("use the model with an original held-start recording")
+    if op == "x":
+        from lab.live_pairs import trials
+        return trials(read, cue, idle=mode == "secondary-idle")
     if op == "w":
         from lab.secondary_probe import timing_trials
         return timing_trials(read, cue)

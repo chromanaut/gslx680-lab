@@ -2859,3 +2859,46 @@ python -m lab.held captures/secondary-replay-a4lite.log
    of 18,644 polls. More polls mean more time left. Treat this ratio
    as an estimate. Resolve any stalled scans or timing failures
    before testing live gestures.
+
+## 130. Check live two-finger recovery
+
+Replay the [Lite measurements](../../FINDINGS.md#130-can-the-lite-keep-both-fingers-after-a-held-start).
+The final command uses LLVM and QEMU.
+
+```sh
+python3 -m lab.held examples/secondary-idle-a4lite.log.gz
+python3 -m lab.held examples/secondary-pairs-a4lite.log.gz
+python3 -m unittest tests.test_live_pairs
+python3 -m tools.distant_sim --secondary-live examples/secondary-idle-a4lite.log.gz examples/secondary-pairs-a4lite.log.gz
+```
+
+Follow the [reader setup](../reader.md) and build with `./build.sh`.
+Keep the Lite flat and clear for both idle starts. Check for zero
+contacts and pulses before starting the gestures. Each command runs
+in RAM and resets the reader afterward.
+
+```sh
+python run.py a4lite captures/secondary-idle-a4lite.log --held-start secondary-idle
+python run.py a4lite captures/secondary-pairs-a4lite.log --held-start secondary-pairs
+```
+
+1. Start each round clear. Follow the [prompts](../../lab/live_pairs.py).
+   Rounds 1–2 use one finger at screen center. Rounds 3–6 use two fingers
+   from one hand halfway down the screen at about 25% and 75% of its
+   width. Hold through the calibration reset. It starts after 16 scans
+   with the requested contact count.
+2. At “Tap bottom” keep holding and tap once with the other hand about
+   1 cm above the bottom of the visible display. Rounds 1 and 3 skip
+   this tap. At “Lift all” clear the screen.
+3. Return to the same spots when cued. For one finger, tap once, then
+   hold when asked. For two, shift pressure slightly to the named side
+   without lifting either finger. Lift the right finger first and keep
+   the left down until its cue.
+4. Compare both assigned positions, header and pulse decision to the
+   model on every scan. Starting at the return cue (scan 401), add
+   each bank’s baseline difference back to the samples to reconstruct
+   the untouched reference. Count drops from two contacts to one only
+   when both consecutive reference grids show two peaks. Separately
+   count scans where one raw peak and two corrected candidates produced
+   one point. Use the shifts in effect **before** processing that scan.
+   Check the final release and the following quiet scan.

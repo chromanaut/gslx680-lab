@@ -1,0 +1,122 @@
+"""Experiment 130. Full-grid held starts with tracked reports and pulse decisions."""
+
+from collections import Counter
+from functools import partial
+
+from lab import held, peak_support
+from lab.centered_retaps import reference_values
+from lab.coordinates import THRESHOLD
+from lab.peaks import local_peaks
+from lab.rise_tracking import predictions
+from lab.secondary_probe import snapshot
+
+
+# Fingers held through calibration and whether to interrupt recovery with
+# a separate bottom tap before lifting. Include an uninterrupted control.
+ROUNDS = ((1, False), (1, True), (2, False), (2, True), (2, True), (2, True))
+RETURN = 384
+
+
+def actions(fingers, bottom):
+    schedule = {64: "Tap bottom" if bottom else "Keep holding", 224: "Lift all"}
+    if fingers == 1:
+        schedule.update({RETURN: "Tap center", 570: "Hold center", 830: "Lift all"})
+    else:
+        schedule.update({RETURN: "Hold both", 520: "Press left", 650: "Press right",
+                         780: "Lift right", 900: "Lift left"})
+    return schedule
+
+
+def verify(frames):
+    """Check both positions, cancellation and pulse on every captured scan."""
+    rows = [frame.samples for frame in frames]
+    expected = list(predictions(rows, recovered_points=partial(peak_support.select, "Separate")))
+    for frame, prediction in zip(frames, expected, strict=True):
+        if frame.snapshot != snapshot(frame.scan, prediction):
+            raise ValueError(f"tracking or pulse mismatch at scan {frame.scan}")
+    return expected
+
+
+def reference(read, cue, fingers):
+    start = held.Start(read("x"), tag="x")
+    frames = [start.frame(read(")")) for _ in range(32)]
+    if start.rule.state or any(f.point is not None for f in frames):
+        raise ValueError("reference startup was not clear")
+    if fingers:
+        cue("Hold center" if fingers == 1 else "Hold both")
+        streak = 0
+        for _ in range(3200):
+            frame = start.frame(read(")"))
+            frames.append(frame)
+            if frame.home:
+                raise ValueError("unexpected Home during placement")
+            count = sum(bool(word) for word in frame.snapshot[:2])
+            streak = streak + 1 if count == fingers else 0
+            if streak == 16:
+                break
+        else:
+            raise ValueError(f"timed out waiting for {fingers} steady contacts")
+    verify(frames)
+    return start.means
+
+
+def trials(read, cue, *, idle):
+    rounds = ((0, False),) * 2 if idle else ROUNDS
+    for number, (fingers, bottom) in enumerate(rounds, 1):
+        means = reference(read, cue, fingers)
+        start = held.Start(read("x"), means, tag="x")
+        prompts = {} if idle else actions(fingers, bottom)
+        frames = []
+        for i in range(start.rule.last_scan + 1 - start.scan):
+            if i in prompts:
+                cue(prompts[i])
+            frame = start.frame(read(")"))
+            if idle and (frame.point is not None or max(frame.peak, frame.bezel) >= THRESHOLD
+                         or (start.rule.state and frame.scan <= start.rule.last_scan)):
+                raise ValueError(f"activity during idle scan {frame.scan}")
+            frames.append(frame)
+        expected = verify(frames)
+        if not idle:
+            counts = compare(start, frames, expected)
+            if fingers == 1:
+                cue(f"{number}/{len(rounds)} single reports {counts['single']}/{counts['one_peak']}, "
+                    f"unexpected pairs {counts['unexpected_pair']}")
+            else:
+                cue(f"{number}/{len(rounds)} pairs {counts['pairs']}/{counts['reference']}, "
+                    f"guarded pairs {counts['guarded']}, drops to one {counts['drops']}, "
+                    f"one raw peak with two corrected {counts['mixed']}")
+        cue(f"{number}/{len(rounds)} minimum wait {min(f.polls for f in frames)} polls")
+    return f"Verified {len(rounds)} live trials through expiry"
+
+
+def compare(start, frames, expected):
+    """Compare the same samples against untouched and held-start calibration."""
+    counts = Counter()
+    previous_pair = False
+    for i in range(RETURN, len(frames)):
+        frame, prediction = frames[i], expected[i]
+        points = prediction.report[0]
+        reference = local_peaks(reference_values(start, frame))
+        if len(reference) != 2:
+            if len(reference) == 1:
+                counts["one_peak"] += 1
+                counts["single"] += len(points) == 1
+            previous_pair = False
+            counts["unexpected_pair"] += len(points) == 2
+            continue
+        counts["reference"] += 1
+        pair = len(points) == 2
+        counts["drops"] += previous_pair and len(points) == 1
+        previous_pair = pair
+        if pair:
+            counts["pairs"] += 1
+            counts["guarded"] += prediction.extra
+            counts["raw_pairs"] += len(local_peaks(frame.samples)) == 2
+        elif len(points) == 1 and not prediction.extra and len(local_peaks(frame.samples)) == 1:
+            # With one raw peak the paused controller bypasses the rise
+            # checks. Count candidates only, without changing report history.
+            shifts = expected[i - 1].shifts
+            corrected = [v + s for v, s in zip(frame.samples, shifts, strict=True)]
+            if len(local_peaks(corrected)) == 2:
+                counts["mixed"] += 1
+    return counts

@@ -176,6 +176,9 @@ Run `python3 -m lab.held examples/secondary-replay-a4lite.log.gz` to
 With LLVM and QEMU, run `python3 -m tools.distant_sim --secondary-timing`
 to verify the fixed inputs and timing slots in simulation.
 
+Run `python3 -m lab.held examples/secondary-pairs-a4lite.log.gz` to
+[compare live two-finger returns with the untouched reference](experiments/startup.md#130-check-live-two-finger-recovery).
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

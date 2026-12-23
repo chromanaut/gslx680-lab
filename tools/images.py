@@ -12,7 +12,7 @@ INDEPENDENT_PAGES = {
     "boundary": 22, "boundary8": 22, "boundary_pair": 22, "boundary_second": 22,
     "combined": 22, "combined8": 22, "combined_second": 22, "combined_replay": 22, "combined_missing": 22,
     "distant": 24, "distant_replay": 24, "single_replay": 24, "rise": 28, "rise_replay": 28,
-    "secondary": 30, "secondary_replay": 31,
+    "secondary": 30, "secondary_replay": 31, "secondary_live": 31,
     "budget": 29, "live_peaks": 11, "rollover": 1, "dual": 12, "dual_replay": 12, "ids": 4, "multi": 6,
     "independent_idle": 3, "independent_basic": 3, "independent_mask": 3, "independent": 3,
     "independent_touch": 3, "independent_coordinates": 8,
