@@ -161,6 +161,10 @@ Run `python3 -m lab.held examples/single-replay-a4lite.log.gz` to
 Run `python3 -m lab.held examples/rise-replay-a4lite.log.gz` to
 [check the rise criteria on the controller](experiments/startup.md#125-check-the-rise-criteria-on-the-controller).
 
+Run `python3 -m lab.rise_tracking` to
+[follow recovered taps through contact tracking](experiments/startup.md#126-replay-complete-scans-through-contact-tracking).
+With LLVM and QEMU, run `python3 -m tools.distant_sim --full-grids` to check the controller.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

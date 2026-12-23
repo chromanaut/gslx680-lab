@@ -4987,3 +4987,45 @@ of 63 failed and 64 passed with identical neighboring support.
 The hardware test injected differences after calibration. It leaves
 live gesture accuracy and host interrupt delivery open. The release
 program remains unchanged.
+
+## 126. Can a recovered tap introduce another finger?
+
+**Yes in a synthetic control.** The strongest corrected peak passes
+the rise check, then the detector searches the entire corrected grid
+for peaks. An isolated spike that fails the check on its own can
+therefore appear as a second finger alongside a valid retap. Two
+such spikes can cancel the valid contact.
+
+### What happened in the recordings?
+
+The [controller simulation](docs/experiments/startup.md#126-replay-complete-scans-through-contact-tracking)
+matched the model on all 34,850 scans from 34 A4 and Lite recordings.
+The 1,020 ordinary screen reports and 32 additional reports all used
+ID 1. There were 70 release pulses, no second fingers, cancellations
+or Home reports. The added scans restored four complete contacts
+(90/6, 94/3, 96/2 and 121/2) and extended six others. None joined
+two separate contacts.
+
+Only one restored scan had a shifted electrode outside the winning
+cell and its immediate neighbors. In [94/6](examples/distant-lifts-a4lite.log.gz)
+on scan 600, setting channel 73 to 179, the highest raw reading
+below threshold, gave 405 after correction. Its neighbor was at
+508. The simulation still reported just (315, 416). This check
+varied one channel with the others held fixed.
+
+### What exposed the failure?
+
+All four controls use the same four corrections after Home pauses
+recovery. An isolated corrected corner reaches exactly 180 with no
+rise on adjacent electrodes. The supported center reaches 220.
+
+| Synthetic input on scan 23 | Controller report |
+|---|---|
+| Center alone | ID 1 at (288, 480) |
+| Bottom corner alone | Clear |
+| Center and bottom corner | ID 1 at (32, 864), ID 2 at (288, 480) |
+| Center and both corners | Cancellation |
+
+These controls demonstrate a possible failure without estimating
+its frequency on hardware. Check secondary peaks independently
+before live trials. The release remains unchanged.

@@ -78,7 +78,7 @@ def simulate(out, trial):
     return record(out, start, model.REPORTS, trial, table)
 
 
-def record(out, start, count, trial, table=None, *, shifts=False):
+def record(out, start, count, trial, table=None, *, shifts=False, history=False):
     cmd = ["qemu-system-sparc", "-M", "none", "-cpu", "LEON3", "-m", "32M",
            "-display", "none", "-nic", "none", "-qmp", "stdio",
            "-device", "loader,file=sim.bin,addr=0,cpu-num=0,force-raw=on"]
@@ -93,6 +93,9 @@ def record(out, start, count, trial, table=None, *, shifts=False):
                     break
             else:
                 raise RuntimeError(f"simulation stalled on {trial}")
+            if history:
+                stride = 141 * 4
+                qmp(proc, "pmemsave", val=0x300000 + start * stride, size=count * stride, filename="history")
             if shifts:
                 qmp(proc, "pmemsave", val=0x3000, size=141 * 4, filename="shifts")
             if table is not None:

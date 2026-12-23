@@ -3,6 +3,22 @@
     cmp %l1, BASELINE_SCANS
     ble fake_index
     nop
+.ifdef RISE
+.ifndef FIXED_INPUT
+    ! Save the shifts for the next scan before publishing this report.
+    ! This catches early or transient changes even if the last table agrees.
+    sethi %hi(0x300000), %o0
+    umul %l1, 564, %o1
+    add %o0, %o1, %o0
+    sethi %hi(0x3000), %o1
+    mov 564, %o2
+save_shift:
+    subcc %o2, 4, %o2
+    ld [%o1 + %o2], %o3
+    bne save_shift
+    st %o3, [%o0 + %o2]
+.endif
+.endif
     sethi %hi(0x100000), %o0
     sll %l1, 5, %o1
     add %o0, %o1, %o0
