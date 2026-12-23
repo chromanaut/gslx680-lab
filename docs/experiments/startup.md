@@ -2985,3 +2985,40 @@ python3 -m unittest tests.test_mixed_traces
    −140 on sample 549 only. Check the remaining reports through release.
 
 See the [join, pressure and lift results](../../FINDINGS.md#132-which-finger-keeps-its-id-when-the-other-lands).
+
+## 133. Compare clear readings for a second finger
+
+Run the [offline comparison](../../lab/clear_reference.py) on the
+[fixed masks](#132-replay-fixed-calibration-errors-through-joins-and-lifts)
+and unmodified startup recordings.
+
+```sh
+python3 -m lab.clear_reference
+python3 -m unittest tests.test_clear_reference tests.test_clear_history
+```
+
+1. Start with Track’s last clear screen reading. Give only the mixed
+   pair check a separate copy. Use shifts already applied on this scan.
+   Keep the copy while a contact is reported. On release or without
+   shifts, resume using the ordinary reference.
+2. On an unreported sample, Peak keeps the copy if the strongest
+   corrected screen cell is shifted and reaches 180. Margin lowers
+   this to 116 (180 minus the 64-count correction margin). Cluster
+   also requires rises of 64 at the peak and two neighbors and 32
+   at a third neighbor, relative to the copy after median drift removal.
+   Brief allows Cluster to defer replacement for up to two consecutive
+   missed samples. When a check fails, take the ordinary reference.
+3. Replay each rule with independent ID history. Count drops only
+   between consecutive two-peak reference samples. Check each added
+   point against the earlier clean-reference diagnostic after replay.
+   Verify the original point and ID, shifts, Home, cancellation and
+   pulse decisions. On unmodified starts compare references whenever
+   one raw peak is visible with shifts in effect.
+4. Simulate a −384 drop on cells 62, 67, 72 and 77. Disturb one or
+   all four to reach corrected levels 115, 116, 151, 180 or 320 for
+   one, two, three or five samples. On the next sample, touch the
+   corner and return either the same cells or all four to raw zero.
+   Add 0, 23, 24 or 64 to unshifted cell 57. Count second points and
+   check both the release pulse and subsequent silence.
+
+See [the results](../../FINDINGS.md#133-can-an-earlier-clear-reading-recover-the-stationary-finger).

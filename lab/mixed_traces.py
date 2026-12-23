@@ -20,10 +20,10 @@ RULES = ("Current", "Independent", "Track")
 PREFIX = 6
 
 
-def tracked(rows):
+def tracked(rows, *, reference=None):
     return list(predictions(rows, recovered_points=partial(peak_support.select, "Separate"),
                             mixed_point=partial(mixed_peaks.candidate, "Independent"),
-                            track_pair=True))
+                            track_pair=True, mixed_reference=reference))
 
 
 def traces():
@@ -143,7 +143,7 @@ def score(rows, data, results, *, diagnose=False):
     return counts
 
 
-def trials():
+def inputs():
     for name, rows in traces():
         masks = footprints(rows)
         cases = [(sorted(mask), masked(rows, mask)) for mask in masks]
@@ -151,10 +151,15 @@ def trials():
             # Include the weaker cells surrounding the held finger too.
             cases.append(("full", shifted(rows, tuple(-v for v in rows[5]))))
         for mask, data in cases:
-            variants = compare(data)
-            scores = {rule: score(rows, data, frames, diagnose=rule == "Track")
-                      for rule, frames in variants.items()}
-            yield name, mask, scores
+            yield name, mask, rows, data
+
+
+def trials():
+    for name, mask, rows, data in inputs():
+        variants = compare(data)
+        scores = {rule: score(rows, data, frames, diagnose=rule == "Track")
+                  for rule, frames in variants.items()}
+        yield name, mask, scores
 
 
 def onset(channel, *, inject):

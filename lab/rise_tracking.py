@@ -22,7 +22,8 @@ class Prediction(NamedTuple):
     extra: bool
 
 
-def predictions(rows, program="rise", *, recovered_points=None, mixed_point=None, track_pair=False):
+def predictions(rows, program="rise", *, recovered_points=None, mixed_point=None,
+                track_pair=False, mixed_reference=None):
     """Expected reports and post-scan shifts, starting after 16 calibration scans."""
     single = program in ("single_replay", "rise_replay", "rise")
     model = (Single if single else Distant)(tuple(range(141)), 16)
@@ -35,6 +36,11 @@ def predictions(rows, program="rise", *, recovered_points=None, mixed_point=None
         extra = False
         if single:
             result = model.report(scan, row)
+            # Experiment 133 keeps an optional second reference exclusively
+            # for mixed pairs. Never feed it into single-contact recovery.
+            anchor = model.reference.anchor
+            if mixed_reference is not None:
+                anchor = mixed_reference(row, applied, result, anchor)
             extra = program != "single_replay" and result.screen and not result.ordinary
             if model.paused and not extra:
                 values = row
@@ -51,7 +57,7 @@ def predictions(rows, program="rise", *, recovered_points=None, mixed_point=None
                 and len(points) == 1 and ids and any(applied)):
             # Preserve the raw position. Compare reserving its solo ID
             # with tracking both points together when a finger joins.
-            other = mixed_point(row, applied, model.reference.anchor, previous)
+            other = mixed_point(row, applied, anchor, previous)
             if other is not None:
                 pair = [points[0], other]
                 labels = [ids[0], 3 - ids[0]]
