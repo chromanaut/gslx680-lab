@@ -17,7 +17,7 @@ from lab.single_recovery import Single
 RULES = ("Current", "Continue", "Separate", "Independent", "Disjoint")
 
 
-def admitted(raw, shifts, anchor):
+def admitted(raw, shifts, anchor, *, continuation=False):
     """Decide which masked peaks have support alongside the raw peak."""
     leader, = local_peaks(raw)
     levels = [v + s for v, s in zip(raw, shifts, strict=True)]
@@ -26,7 +26,7 @@ def admitted(raw, shifts, anchor):
     # The visible finger can move one cell after correction. Exclude
     # both neighborhoods when looking for independent evidence.
     matches = patch.intersection(peaks)
-    if len(peaks) < 2 or len(matches) != 1:
+    if len(peaks) < 2 or len(matches) != 1 or (continuation and len(peaks) != 2):
         return {}
     counterpart, = matches
     occupied = patch.union(NEIGHBORS[counterpart])
@@ -35,11 +35,17 @@ def admitted(raw, shifts, anchor):
     for peak in peaks:
         if peak in patch or not shifts[peak] or raw[peak] >= THRESHOLD:
             continue
-        if "Separate" not in peak_support.supported(leader, peak, shifts, delta):
-            continue
+        rules = set(peak_support.supported(leader, peak, shifts, delta))
         near = NEIGHBORS[peak]
-        accepted[peak] = {"Separate"}
-        if any(delta[c] >= NOISE and c not in occupied for c in near):
+        independent = any(delta[c] >= NOISE and c not in occupied for c in near)
+        if continuation and independent and "Three" in rules:
+            # Experiment 134 can waive the unshifted-neighbor requirement
+            # only for a candidate that will be checked against an existing ID.
+            accepted[peak] = {"Continue"}
+        if "Separate" not in rules:
+            continue
+        accepted.setdefault(peak, set()).add("Separate")
+        if independent:
             accepted[peak].add("Independent")
         if occupied.isdisjoint(near):
             accepted[peak].add("Disjoint")

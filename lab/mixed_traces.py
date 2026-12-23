@@ -20,10 +20,10 @@ RULES = ("Current", "Independent", "Track")
 PREFIX = 6
 
 
-def tracked(rows, *, reference=None):
+def tracked(rows, *, reference=None, continuation=None):
     return list(predictions(rows, recovered_points=partial(peak_support.select, "Separate"),
                             mixed_point=partial(mixed_peaks.candidate, "Independent"),
-                            track_pair=True, mixed_reference=reference))
+                            track_pair=True, mixed_reference=reference, continuation=continuation))
 
 
 def traces():
