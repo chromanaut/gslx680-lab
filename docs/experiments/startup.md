@@ -2820,10 +2820,12 @@ python3 -m tools.distant_sim --secondary
 
 ## 129. Time secondary peak checks
 
-Check the [fixed probe](../../FINDINGS.md#129-can-we-measure-the-time-left-after-checking-secondary-peaks)
-offline with LLVM and `qemu-system-sparc`.
+Replay the [Lite measurements](../../FINDINGS.md#129-can-we-measure-the-time-left-after-checking-secondary-peaks).
+Only the last command needs LLVM and `qemu-system-sparc`.
 
 ```sh
+python3 -m lab.held examples/secondary-replay-a4lite.log.gz
+python3 -m lab.budget examples/budget-lite.log.gz
 python3 -m unittest tests.test_secondary_timing tests.test_rise_probe
 python3 -m tools.distant_sim --secondary-timing
 ```
@@ -2840,7 +2842,8 @@ python -m lab.held captures/secondary-replay-a4lite.log
 
 1. Run the [eight cases](../../lab/secondary_probe.py) from a fresh
    controller reset each time. Use Home and five clear scans to
-   establish corrections. Repeat the test sequence on scans 23–28.
+   establish corrections. For the twelve-peak cases, start with a
+   screen contact in place of Home. Repeat the test sequence on scans 23–28.
    Check release on scan 29 and silence on scan 30.
 2. Compare the center, a supported pair, a pair behind an unsupported
    spike, a strength swap with Home, an ambiguous lift and three
