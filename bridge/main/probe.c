@@ -100,7 +100,7 @@ static bool upload(const uint8_t* image, size_t n) {
 // Each fixed bank uses pages 32..63. Index the two 64-byte writes per
 // page separately so identical payloads need only one copy in bridge RAM.
 static bool upload_fixed(unsigned bank) {
-  enum { BANKS = 24, STRIDE = 32 * 2 * 2 };
+  enum { BANKS = 32, STRIDE = 32 * 2 * 2 };
   _Static_assert(sizeof fixed_index == BANKS * STRIDE, "unexpected fixed bank count");
   if (bank >= BANKS) return false;
   const uint8_t* index = fixed_index + bank * STRIDE;
@@ -230,6 +230,7 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 #define HELD_INJECTED ((char)0x80)
 #define HELD_SINGLE ((char)0x81)
 #define HELD_RISE ((char)0x82)
+#define HELD_SECONDARY ((char)0x83)
 #define HELD_GRID 0x0d
 #define HELD_REFERENCE 0x0b
 #define HELD_FOLLOW 0x0c
@@ -239,7 +240,8 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 
 // HELD_NEIGHBORHOOD uses the second-lowest image with two more rows from the same scan slot.
 static bool held_timed(char tag) {
-  return tag == HELD_DISTANT || tag == HELD_INJECTED || tag == HELD_SINGLE || tag == HELD_RISE;
+  return tag == HELD_DISTANT || tag == HELD_INJECTED || tag == HELD_SINGLE || tag == HELD_RISE ||
+         tag == HELD_SECONDARY;
 }
 static bool held_grid(char tag) { return tag == HELD_GRID || held_timed(tag); }
 static bool held_second(char tag) { return tag == HELD_SECOND || tag == HELD_NEIGHBORHOOD || held_grid(tag); }
@@ -254,6 +256,7 @@ static uint32_t held_signature(char tag) {
   if (tag == HELD_INJECTED) return 0x47534c52;
   if (tag == HELD_SINGLE) return 0x47534c53;
   if (tag == HELD_RISE) return 0x47534c54;
+  if (tag == HELD_SECONDARY) return 0x47534c57;
   if (tag == HELD_EIGHT) return SHORT_SIGNATURE;
   if (held_second(tag)) return SECOND_SIGNATURE;
   if (tag == 'P') return 0x47534c3f;
@@ -287,6 +290,7 @@ static bool held_sums(char tag, unsigned first, uint32_t index, char phase) {
   if (tag == HELD_INJECTED) label = 't';
   if (tag == HELD_SINGLE) label = 'u';
   if (tag == HELD_RISE) label = 'v';
+  if (tag == HELD_SECONDARY) label = 'w';
   if (tag == HELD_NEIGHBORHOOD) label = 'n';
   if (tag == HELD_SECOND) label = 'S';
   if (tag == HELD_EIGHT) label = '8';
@@ -307,6 +311,9 @@ static bool held_start(char tag, unsigned first, char phase, unsigned fixture) {
     case HELD_EIGHT: if (!upload(combined8, sizeof combined8)) return false; break;
     case HELD_DISTANT:
       if (!upload(distant, sizeof distant)) return false;
+      break;
+    case HELD_SECONDARY:
+      if (fixture >= 8 || !upload(secondary_replay, sizeof secondary_replay) || !upload_fixed(24 + fixture)) return false;
       break;
     case HELD_SINGLE:
     case HELD_RISE:
@@ -360,7 +367,7 @@ static bool held_frame(unsigned scan, char tag, unsigned first) {
       return false;
     }
   } while (state[1] < scan + held_timed(tag));
-  uint32_t left = 0;
+  uint32_t left = 0, snapshot[4];
   unsigned addr = 0x5400 + 320 * (scan & 7);
   // At channel 40 the second read can start at page offset 0x7c.
   // Include the previous word so that the page ends with an 8-byte read.
@@ -369,8 +376,10 @@ static bool held_frame(unsigned scan, char tag, unsigned first) {
   if (held_grid(tag)) {
     // Aligned reads include the slot header, all screen cells, Home and padding.
     // The next index change fills word 75 with the previous scan's poll budget.
-    uint32_t slot[76];
-    if (!read_pages(addr, (uint8_t*)slot, held_timed(tag) ? 304 : 296, 64)) return false;
+    uint32_t slot[80];
+    unsigned bytes = tag == HELD_SECONDARY ? 320 : held_timed(tag) ? 304 : 296;
+    if (!read_pages(addr, (uint8_t*)slot, bytes, 64)) return false;
+    if (tag == HELD_SECONDARY) memcpy(snapshot, slot + 76, sizeof snapshot);
     if (held_timed(tag)) left = slot[75];
     memcpy(header, slot, sizeof header);
     memcpy(values, slot + 3, 2 * width);
@@ -390,6 +399,9 @@ static bool held_frame(unsigned scan, char tag, unsigned first) {
   if (held_timed(tag)) pos += snprintf(line + pos, sizeof line - pos, " %08lx", left);
   for (unsigned i = 0; i < width / 2; ++i) pos += snprintf(line + pos, sizeof line - pos, " %08lx", values[i + skip]);
   if (held_bezel(tag)) pos += snprintf(line + pos, sizeof line - pos, " %08lx", bezel_delta);
+  if (tag == HELD_SECONDARY)
+    for (unsigned i = 0; i < 4; ++i)
+      pos += snprintf(line + pos, sizeof line - pos, " %08lx", snapshot[i]);
   // After the follow-up scan the list is immutable until the next reset.
   if ((tag == '#' || tag == '.' || held_bezel(tag)) && (header[2] >> 16) + 1 == scan) {
     uint32_t changes[14];
@@ -1357,6 +1369,9 @@ void app_main(void) {
           } else if (selection >= 'k' && selection <= 'z') {
             fixture = selection - 'k';
             cmd = HELD_RISE;
+          } else if (selection >= '0' && selection <= '7') {
+            fixture = selection - '0';
+            cmd = HELD_SECONDARY;
           } else if (selection != 'L') {
             if (selection < 'A' || selection > 'H') break;
             fixture = selection - 'A';

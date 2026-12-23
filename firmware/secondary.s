@@ -1,6 +1,10 @@
 ! Experiment 128. Validate each extra local maximum before counting contacts.
 .set SECONDARY, 1
+.ifdef SECONDARY_TIMING
+.set LIFT_SIGNATURE, 34          ! 47534c57
+.else
 .set LIFT_SIGNATURE, 33          ! 47534c56
+.endif
 
 ! After a pause only an accepted return sets a leader (3000+592).
 ! Its inclusive high row and column are at +596 and +600. During a

@@ -5120,3 +5120,23 @@ These are emulated SPARC instruction counts. The last case forces a
 fresh 140-cell comparison for each peak. Check scan continuity and
 timing on fixed inputs before live gestures. The release program
 is unchanged.
+
+## 129. Can we measure the time left after checking secondary peaks?
+
+The [fixed-input probe](firmware/secondary_replay.s) records how long
+the controller waits for the next scan after processing each grid.
+The 3,888-byte program fits in 31 pages below the input table. It
+saves the positions for IDs 1 and 2, the published report header and
+the decision to pulse GPIO9 in each scan’s verification slot.
+
+[QEMU](docs/experiments/startup.md#129-time-secondary-peak-checks)
+matched the model on all 112 scans across eight resets. The last
+eight slots on each reset retained the six test decisions, one
+release pulse and a quiet scan. An unsupported second peak left
+the third eligible. Three supported peaks cancelled tracking. Both
+twelve-peak cases released cleanly.
+
+Physical timing remains open. The simulator advances the scan index
+on demand, so it cannot establish whether the controller finishes
+before the next real scan. The pulse flag records a software decision.
+Electrical delivery requires a separate GPIO measurement.

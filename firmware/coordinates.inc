@@ -383,6 +383,9 @@ combined_return:
 .endif
     mov 1, %o0
     st %o0, [%i7 + 0x20]
+.ifdef SECONDARY_TIMING
+    st %o0, [%g6 + 316]
+.endif
     mov 3508, %o0                ! about 1 ms on the Lite
 pulse:
     subcc %o0, 1, %o0

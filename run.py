@@ -17,6 +17,7 @@ from lab.reports import decode, decode_peaks
 from tools.images import LINE_READS, PERIOD_READS
 
 BUILD = ROOT / "build"
+GRID_PREFIXES = {f"{tag} ".encode() for tag in held.GRID_TAGS}
 
 
 def locate(name, config):
@@ -51,7 +52,7 @@ def read_grid_reply(port):
     # Bulk read the fixed hex payload. A byte-at-a-time readline can miss the next slot.
     prefix = port.read(2)
     size = 71 * 9 if prefix == b") " else 0
-    if prefix in (b"g ", b"d ", b"t ", b"u ", b"v "):
+    if prefix in GRID_PREFIXES:
         size = 282 * 9
     reply = prefix + port.read(size) + port.readline(256)
     if not reply.endswith(b"\n"):

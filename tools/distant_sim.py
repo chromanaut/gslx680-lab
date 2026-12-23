@@ -32,16 +32,22 @@ copy_input:
 buffers_ready:
 """
     source = source.replace("BASELINE_SCANS + 24", f"BASELINE_SCANS + {count}")
-    (out / "boundary_sim.inc").write_text(source.replace("fake_index:", "fake_index:" + fill))
+    # Fixed inputs replace both buffers. Omit the unused copy loop so
+    # the instrumented secondary program still fits below address 0x1000.
+    if not all(name.endswith("_replay") for name in names):
+        source = source.replace("fake_index:", "fake_index:" + fill)
+    (out / "boundary_sim.inc").write_text(source)
     boundary_sim.assemble(out, names=names)
 
 
 def verify(out, name, rows, *, program="distant"):
     # Even channels occupy the low half of each big-endian SPARC word.
+    timed = program == "secondary_replay"
     if program.endswith("_replay"):
         base = 0x1000
         raw = b"".join(struct.pack("<142h", *row, 0) for row in rows)
-        rows = rows + (rows[-1],) * (1025 - len(rows))
+        if not timed:
+            rows = rows + (rows[-1],) * (1025 - len(rows))
     else:
         base = 0x200000
         raw = b"".join(struct.pack("<142H", *(0xaaaa + x for x in row), 0) for row in rows)
@@ -51,9 +57,9 @@ def verify(out, name, rows, *, program="distant"):
     inputs = b"".join(struct.pack(">I", word) for (word,) in struct.iter_unpack("<I", raw))
     (out / "sim.bin").write_bytes(code.ljust(base, b"\0") + inputs)
     capture_shifts = program in ("rise", "secondary")
-    records = boundary_sim.record(out, 17, len(rows), name, shifts=True, history=capture_shifts)
+    records = boundary_sim.record(out, 17, len(rows), name, shifts=True, history=capture_shifts, slots=timed)
     history = (out / "history").read_bytes() if capture_shifts else None
-    if program == "secondary":
+    if program == "secondary" or timed:
         expected = list(rise_tracking.predictions(rows, recovered_points=partial(peak_support.select, "Separate")))
     else:
         expected = list(rise_tracking.predictions(rows, program))
@@ -64,6 +70,16 @@ def verify(out, name, rows, *, program="distant"):
                              f"{frame.report, frame.status, frame.pulse}")
         if history is not None and struct.unpack_from(">141I", history, (scan - 17) * 564) != frame.shifts:
             raise ValueError(f"{name} scan {scan}: correction mismatch")
+    if timed:
+        from lab.secondary_probe import snapshot
+
+        # The last eight slots cover the six test scans, release and clear.
+        slots = (out / "slots").read_bytes()
+        for scan, frame in enumerate(expected[6:], 23):
+            offset = (scan & 7) * 320
+            if (struct.unpack_from(">I", slots, offset)[0] != scan
+                    or struct.unpack_from(">4I", slots, offset + 304) != snapshot(scan, frame)):
+                raise ValueError(f"{name} scan {scan}: verification slot mismatch")
     if (out / "shifts").read_bytes() != struct.pack(">141I", *expected[-1].shifts):
         raise ValueError(f"{name}: final correction mismatch")
     print(name, len(rows), "scans matched")
@@ -125,6 +141,16 @@ def secondary():
         print(raw, "ordinary scans,", pairs, "pairs,", retained, "pairs retained under masking")
 
 
+def secondary_timing():
+    from lab.secondary_probe import timing_cases
+
+    with TemporaryDirectory() as tmp:
+        out = Path(tmp)
+        assemble(out, count=14, names=("secondary_replay",))
+        for name, rows in timing_cases():
+            verify(out, name, rows, program="secondary_replay")
+
+
 def main():
     with TemporaryDirectory() as tmp:
         out = Path(tmp)
@@ -170,8 +196,11 @@ if __name__ == "__main__":
     modes.add_argument("--rise-sweep", action="store_true", help="check peak rises at all 140 screen cells")
     modes.add_argument("--full-grids", action="store_true", help="run guarded recovery on complete recordings")
     modes.add_argument("--secondary", action="store_true", help="check separate support on recovered peaks")
+    modes.add_argument("--secondary-timing", action="store_true", help="check the fixed-grid timing probe")
     args = parser.parse_args()
-    if args.secondary:
+    if args.secondary_timing:
+        secondary_timing()
+    elif args.secondary:
         secondary()
     elif args.full_grids:
         full_grids()
