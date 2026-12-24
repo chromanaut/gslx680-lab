@@ -231,6 +231,10 @@ Run `python3 -m lab.false_pairs` to
 [check for false second touches](experiments/startup.md#143-stress-second-contacts-beside-one-finger).
 Run `python3 -m lab.pair_controls` for the recorded gestures and simulated lifts.
 
+Run `python3 -m lab.confirm_pairs` to
+[compare one-scan confirmation rules](experiments/startup.md#144-confirm-new-second-contacts).
+Run `python3 -m lab.confirm_controls` for join timing, IDs and releases.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

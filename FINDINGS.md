@@ -5932,3 +5932,69 @@ Keep these [rules](docs/experiments/startup.md#143-stress-second-contacts-beside
 offline. Next, test whether a new second point can wait for one more
 scan of evidence without delaying an already tracked finger.
 No controller firmware changed.
+
+## 144. What does one scan of confirmation cost?
+
+**One scan on the recorded Lite join, sometimes a whole hold in
+simulation.** Requiring growth kept 427 of the 428 earlier recoveries
+and rejected every original disturbance. The [new challenges](docs/experiments/startup.md#144-confirm-new-second-contacts)
+showed why this is still experimental.
+
+In [Lite round 4](examples/secondary-pairs-a4lite.log.gz), both fingers
+appeared on scan 528. The second peak rose from 189 to 571 and earned
+ID 2 on 529. When the raw readings briefly showed two points on 534
+and 537, the left position moved about 48 units. A 32-unit limit
+(Tight) made that finger start over. Allowing 64 units only after
+both IDs were down (Grow) restored eight scans.
+
+Both lift orders from [141](#141-does-bridge-delay-release) kept
+169/169 and 189/190 pairs. The recovered center finger was already
+tracked when bottom arrived, so the join needed no extra scan.
+The bottom finger retained ID 2 for all 92 remaining scans.
+
+### Can noise pass confirmation?
+
+Each entry counts constructed cases with a false second contact.
+The first column combines the three tests from 143. Each new test
+uses the same bottom hold with a different center disturbance.
+
+| Rule | Original / 720 | Move / 240 | Ramp / 240 | Together / 240 |
+|---|---:|---:|---:|---:|
+| Open | 198 | 80 | 66 | 132 |
+| Repeat | 132 | 66 | 66 | 132 |
+| Close | 132 | 0 | 66 | 132 |
+| Tight or Grow | 0 | 0 | 52 | 52 |
+| Expand | 0 | 0 | 0 | 52 |
+
+Position rejected the moving disturbance. Peak growth rejected the
+stationary one. Requiring an unshifted neighbor to grow too worked
+until the disturbance also drove that neighbor. Each of Expand’s
+52 false pairs lasted two scans. None outlasted the neighbor signal.
+The cases cannot estimate how often this happens in use.
+
+### What happens to genuine gestures under simulated offsets?
+
+The last four columns below use the 14 flat-mask gestures from
+[132](#132-which-finger-keeps-its-id-when-the-other-lands). A missed
+join means the two fingers never appeared together.
+
+| Rule | Earlier Lite recoveries / 428 | Paired samples / 2,514 | Immediate joins | Missed joins | ID switches |
+|---|---:|---:|---:|---:|---:|
+| Open | 428 | 2,203 | 12 | 1 | 0 |
+| Repeat or Close | 427 | 2,144 | 6 | 1 | 0 |
+| Tight | 419 | 1,749 | 6 | 2 | 1 |
+| Grow | 427 | 1,767 | 6 | 2 | 1 |
+| Expand | 427 | 1,696 | 6 | 3 | 2 |
+
+Masking channels 63, 67, 73 and 77 in [local-touch](examples/local-touch.log.gz)
+gave corrected peaks of 229, 223 and 203 on samples 551–553. The
+finger was already present and weakening. Open reported 150 paired
+samples and Close reported 145. Grow never joined.
+
+All rules passed the 128 seeded lifts. Grow and Expand had both
+fingers before 20 of 24 simulated lifts on measured startups.
+All 60 challenges on those confirmed pairs preserved the survivor’s
+ID and release timing. No rule added a pair on the single-finger
+controls. Keep the firmware unchanged. Next test whether a steady
+second peak can qualify from its surrounding signal without requiring
+a rise after the peak has already arrived.
