@@ -3249,3 +3249,57 @@ python3 -m lab.gentle_center captures/gentle-center-a4lite.log
 ```
 
 See the [simulation results](../../FINDINGS.md#139-can-a-sustained-hold-end-early-in-replay).
+
+## 139. Live hold comparison
+
+Repeat the [four-round Lite test](#full-rate-follow-up-on-the-lite).
+Use the same lab image for the second set. Keep the center finger
+down alone at “Keep holding”. Lift at “Lift all”, then follow the
+same gentle or normal cue. Check for early activity even without a
+bottom tap.
+
+```sh
+python run.py a4lite captures/gentle-control-a4lite.log --held-start secondary-control
+```
+
+Replay both recordings and verify the compiled lab probe with QEMU.
+
+```sh
+python3 -m lab.gentle_center examples/gentle-center-a4lite.log.gz
+python3 -m lab.gentle_center --control examples/gentle-control-a4lite.log.gz
+python3 -m lab.gentle_holds examples/gentle-center-a4lite.log.gz
+python3 -m lab.gentle_holds --control examples/gentle-control-a4lite.log.gz
+python3 -m tools.distant_sim --secondary-live examples/gentle-idle-a4lite.log.gz examples/gentle-center-a4lite.log.gz examples/gentle-control-a4lite.log.gz
+```
+
+Compare the actual pause flag, first crossings, uninterrupted contact
+length and release pulses. See the [Lite measurements](../../FINDINGS.md#139-live-follow-up-on-the-a4-lite).
+
+## 140. Replay slow approaches
+
+Run the [screen-presence model](../../lab/slow_approach.py) offline.
+
+```sh
+python3 -m lab.slow_approach
+python3 -m unittest tests.test_live_holds
+```
+
+1. Start each model after 16 calibration scans. Keep the controller’s
+   ordinary path, shifts and Home decisions. Compare Current with
+   the recorded points before scoring from the return cue.
+2. **Wait** applies only after a pause. When an inactive scan would
+   replace the reference, retain it if the winning corrected electrode
+   has a shift and reaches 116. To begin at or above 180, require a
+   peak rise of 64, two neighboring rises of 32 and an unshifted
+   neighbor rising by 24. Limit this to eight consecutive updates.
+   Starting a report still requires the original checks.
+3. **Bridge** adds one exception after a guarded report. Continue for
+   one scan at 116–179 only on the same shifted peak with the original
+   rise and unshifted-neighbor checks. A continuation cannot authorize
+   another one. Preserve the previous reference on that scan.
+4. Check each hold for fragmentation and reports outside the untouched
+   interval. Compare earlier recordings, then repeat the 90 paired
+   disturbances from experiment 114. Reject changes to Home, lost
+   reports in those simulations or changes outside their reference taps.
+
+See the [results and remaining risks](../../FINDINGS.md#140-can-a-slow-approach-keep-the-last-clear-reading).

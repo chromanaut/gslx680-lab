@@ -5645,3 +5645,103 @@ This isolates two ways to lose a single finger in the lab probe.
 The [live gentle hold comparison](docs/experiments/startup.md#full-rate-follow-up-on-the-lite)
 is still needed to establish whether either occurs on the reader.
 Release firmware is unchanged.
+
+## 139. Live follow-up on the A4 Lite
+
+**One gentle hold split into 39 contacts and two disappeared entirely.**
+All four normal holds were continuous. The [lab probe](firmware/secondary_live.s)
+ran in RAM on one USB-powered Lite. These results describe the experimental
+program with short calibration. The installed reader was unchanged.
+
+Each round began with a normal center hold through startup. In the
+[first set](examples/gentle-center-a4lite.log.gz) a second finger tapped
+near the bottom of the display. The [control](examples/gentle-control-a4lite.log.gz)
+kept the first finger down alone for the same interval. After lifting,
+the user returned to the center with one finger. The untouched calibration
+showed one continuous return in each round.
+
+| Set | Round | Cue | Median reference peak | Recovery paused | Reported / reference scans | Contacts |
+|---|---:|---|---:|---|---:|---:|
+| Bottom tap | 1 | Gentle | 292.5 | Yes | 127 / 412 | 39 |
+| Bottom tap | 2 | Normal | 643 | Yes | 437 / 437 | 1 |
+| Bottom tap | 3 | Normal | 712 | Yes | 433 / 433 | 1 |
+| Bottom tap | 4 | Gentle | 559 | Yes | 0 / 406 | 0 |
+| Control | 1 | Gentle | 550 | Yes | 0 / 408 | 0 |
+| Control | 2 | Normal | 684 | No | 440 / 440 | 1 |
+| Control | 3 | Normal | 726 | No | 425 / 425 | 1 |
+| Control | 4 | Gentle | 532 | No | 405 / 405 | 1 |
+
+### What interrupted the control?
+
+In control 1 the controller reported center activity on 18 scans
+between scans 20 and 62 while the first finger was still down.
+The untouched reference showed only that finger. Recovery paused
+before the later gentle hold. The other three controls stayed clear
+until the return. A second finger is sufficient to interrupt recovery,
+but the first finger alone can also trigger it.
+
+### Where did the gentle holds go?
+
+- Bottom tap 1 first crossed 180 on scan 571 against the untouched
+  reference. The corrected peak crossed on 574. Against scan 573 the
+  peak rose only 29 and its three strongest neighbors rose 29, 22 and
+  17. Only the raw path reported, starting on 622. The hold lost 51
+  scans at the start, 224 between reports and 10 at the end.
+- Bottom tap 4 crossed on 603 and the corrected peak crossed on 607.
+  It reached threshold on 402 of 406 scans. All 402 failed the rise
+  check as the reference kept following the approaching finger.
+- Control 1 crossed on 547 with a corrected peak of 260. The second
+  neighbor rose 44 against a requirement of 64. All 408 corrected
+  peaks reached threshold and none passed the rise check.
+
+These failures precede any attempt to recover a second finger. Both
+[idle starts](examples/gentle-idle-a4lite.log.gz) were quiet. The
+probe, Python and QEMU agreed on all 12,021 scans including placement
+and idle. The interrupted first recording was excluded. See the
+[live procedure](docs/experiments/startup.md#139-live-hold-comparison).
+
+## 140. Can a slow approach keep the last clear reading?
+
+**All eight returns produced one continuous contact each in replay.**
+The [experiment](docs/experiments/startup.md#140-replay-slow-approaches)
+uses only information available at each scan. We chose the rules after
+seeing these recordings, so they still need an independent test.
+
+The Wait rule keeps an earlier clear reading for up to eight consecutive
+updates while a corrected peak grows. Bridge also allows one supported
+scan below 180 at the same peak after a guarded report. The threshold
+for starting a touch remains 180.
+
+| Return | Live scans (contacts) | Wait | Bridge | Reference scans |
+|---|---:|---:|---:|---:|
+| Bottom tap 1 | 127 (39) | 335 (9) | 409 (1) | 412 |
+| Bottom tap 4 | 0 (0) | 398 (1) | 398 (1) | 406 |
+| Control 1 | 0 (0) | 405 (1) | 405 (1) | 408 |
+
+The other five returns were unchanged. Only scan 880 of bottom tap 1
+needed Bridge. The corrected peak on electrode 77 dipped to 179.
+Keeping that scan also preserved the reference for the rest of the
+hold. The three returns started 3, 8 and 2 scans late, respectively.
+Control 1 ended one scan early. Neither rule added activity outside
+the reference returns or changed the startup reports.
+
+### What changed on other inputs?
+
+Across 46 other full-grid runs, both rules added only scans 606–608
+of the [marked A4 tap](#116-does-the-older-reference-help-on-fresh-a4-retaps).
+In 90 [paired disturbance simulations](#114-which-recovery-rules-work-together),
+an earlier version that retained every qualifying corrected peak gave
+59 early and 65 late reports. Requiring support for an abrupt crossing
+brought those counts back to 38 and 47, the same as the current rule.
+Both revised rules added 34 in-tap scans and left every outside
+decision unchanged. The existing false reports remain.
+
+On the [24 simulated holds](#139-can-a-sustained-hold-end-early-in-replay),
+both rules recovered 222 of 223 scans in each 75% case that ended
+early. At 50% they recovered 216 and 215 of 222 scans on startups 2
+and 4 of hold 1. Startups 1 and 3 still missed that entire hold.
+
+Bridge can extend a real lift by one scan if the residual still meets
+its checks. This comparison measures screen presence and Home only.
+It does not verify coordinates, IDs, interrupt timing or execution on
+the controller. No release firmware changed.

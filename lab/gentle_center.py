@@ -109,7 +109,10 @@ def first(rows, field, minimum=THRESHOLD):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("log", type=Path, nargs="?", help="full-rate secondary-gentle recording")
+    parser.add_argument("--control", action="store_true", help="use the no-bottom-tap recording")
     args = parser.parse_args()
+    if args.control and not args.log:
+        parser.error("--control requires a recording")
     if args.log is None:
         print("Startup, phase, first corrected peak, gates, reports delaying 0/1/2 writes")
         for n, phase, trials in earlier():
@@ -117,7 +120,8 @@ def main():
             print(n, phase, trials[0][93][1], dict(counts[0]),
                   [c["ordinary"] + c["accepted"] for c in counts])
         return
-    runs = list(starts_from_log(args.log, expected="secondary-gentle"))[1::2]
+    mode = "secondary-control" if args.control else "secondary-gentle"
+    runs = list(starts_from_log(args.log, expected=mode))[1::2]
     for n, (pressure, (start, frames)) in enumerate(zip(GENTLE_ROUNDS, runs, strict=True), 1):
         rows = list(trace(start, frames))
         down = [r for r in rows if r.reference >= THRESHOLD]

@@ -94,10 +94,11 @@ def simulate():
         yield key, median(v for v in peaks if v >= THRESHOLD), result
 
 
-def recorded(path):
-    runs = list(starts_from_log(path, expected="secondary-gentle"))[1::2]
+def recorded(path, *, control=False):
+    mode = "secondary-control" if control else "secondary-gentle"
+    runs = list(starts_from_log(path, expected=mode))[1::2]
     for n, (pressure, (start, frames)) in enumerate(zip(live_pairs.GENTLE_ROUNDS, runs, strict=True), 1):
-        if not start.rule.paused:
+        if not control and not start.rule.paused:
             raise ValueError(f"round {n} did not interrupt calibration")
         peaks = [f.peak for f in frames[live_pairs.RETURN:]]
         reports = live_pairs.verify(frames)[live_pairs.RETURN:]
@@ -108,10 +109,13 @@ def recorded(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("log", type=Path, nargs="?", help="full-rate secondary-gentle recording")
+    parser.add_argument("--control", action="store_true", help="use the no-bottom-tap recording")
     args = parser.parse_args()
+    if args.control and not args.log:
+        parser.error("--control requires a recording")
     if args.log:
         print("Recorded round and cue, median peak, coverage in scans")
-        cases = recorded(args.log)
+        cases = recorded(args.log, control=args.control)
     else:
         print("Simulated source, quarters, startup, median peak, coverage in scans")
         cases = simulate()
