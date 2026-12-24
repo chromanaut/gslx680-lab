@@ -211,3 +211,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [142. Replay abrupt returns after a held start](startup.md#142-replay-abrupt-returns-after-a-held-start) | [Can an older reading recover the missed pair?](../../FINDINGS.md#142-can-an-older-reading-recover-the-missed-pair) |
 | [143. Stress second contacts beside one finger](startup.md#143-stress-second-contacts-beside-one-finger) | [When does one finger look like two?](../../FINDINGS.md#143-when-does-one-finger-look-like-two) |
 | [144. Confirm new second contacts](startup.md#144-confirm-new-second-contacts) | [What does one scan of confirmation cost?](../../FINDINGS.md#144-what-does-one-scan-of-confirmation-cost) |
+| [145. Compare spatial support for a second finger](startup.md#145-compare-spatial-support-for-a-second-finger) | [Can spatial support recover a weakening second finger?](../../FINDINGS.md#145-can-spatial-support-recover-a-weakening-second-finger) |

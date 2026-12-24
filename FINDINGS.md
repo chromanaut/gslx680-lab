@@ -5998,3 +5998,62 @@ ID and release timing. No rule added a pair on the single-finger
 controls. Keep the firmware unchanged. Next test whether a steady
 second peak can qualify from its surrounding signal without requiring
 a rise after the peak has already arrived.
+
+## 145. Can spatial support recover a weakening second finger?
+
+**Yes, even when the peak is already fading.** In the masked
+[local-touch hold](examples/local-touch.log.gz), the peak fell from
+229 to 223 on sample 552. All three [shape rules](docs/experiments/startup.md#145-compare-spatial-support-for-a-second-finger)
+confirmed the finger there and recovered 137 paired samples. Grow
+missed the whole hold.
+
+Across the 14 gestures with simulated flat offsets from
+[132](#132-which-finger-keeps-its-id-when-the-other-lands), all five
+rules joined immediately six times. Delay sums count only joins
+that happened.
+
+| Rule | Paired samples / 2,514 | Delayed joins | Total delay in scans | Missed joins | ID switches |
+|---|---:|---:|---:|---:|---:|
+| Close | 2,144 | 7 | 8 | 1 | 0 |
+| Grow | 1,767 | 6 | 22 | 2 | 1 |
+| Three or Wide | 2,136 | 7 | 8 | 1 | 0 |
+| Falloff | 2,021 | 7 | 26 | 1 | 0 |
+
+Falloff checks one electrode farther out than Wide. On all 115
+samples it lost relative to Wide in [two-finger-touch](examples/two-finger-touch.log.gz),
+the panel ended before two sufficiently separated directions could
+be checked.
+
+### Can a disturbance look like a finger?
+
+Each entry counts synthetic cases that produced a false pair.
+None persisted beyond the disturbance or switched IDs.
+
+| Rule | Earlier / 1,440 | Row / 240 | Band / 240 | Local / 240 |
+|---|---:|---:|---:|---:|
+| Close | 330 | 180 | 196 | 196 |
+| Grow | 104 | 44 | 60 | 60 |
+| Three | 0 | 180 | 196 | 196 |
+| Wide | 0 | 0 | 196 | 196 |
+| Falloff | 0 | 0 | 0 | 196 |
+
+Checking the angle between neighbors rejected a single row of
+disturbed cells. Checking the drop farther out also rejected a
+broad band. A compact disturbance passed both checks. These
+constructed cases give no estimate of how often that happens in use.
+
+### What stayed intact?
+
+All five rules kept 427 of 428 earlier Lite recoveries. Both
+[141 lift orders](#141-does-bridge-delay-release) joined immediately
+and retained 169/169 and 189/190 pairs. The bottom finger kept ID 2
+for the remaining 92 scans. No rule added a pair on the single-finger
+controls. All passed the 128 seeded lifts.
+
+Wide and Falloff had both fingers down before 21 of 24 simulated
+lifts on measured startups. All 63 disturbances on those pairs
+preserved the surviving ID and release timing.
+
+Keep the firmware unchanged. Next, compare Wide and Falloff on
+recorded idle, single-finger and post-lift signals to see whether
+either rule admits an extra finger under realistic conditions.
