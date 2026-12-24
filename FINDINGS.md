@@ -5869,3 +5869,66 @@ single touch, including during lift. The earlier Independent check
 The 90 cases above test false screen activity around taps and do
 not cover that risk. Controller memory and timing remain untested.
 No firmware changed.
+
+## 143. When does one finger look like two?
+
+**An earlier contact is useful only if we check where it was.**
+Requiring any previous touch blocked all 66 false pairs from the
+original corner test. With a bottom finger already down for one
+scan, all 66 came back. The existing rule from [142](#142-can-an-older-reading-recover-the-missed-pair)
+is Open in this comparison.
+
+| Rule | Corner | Bottom already down | Two disturbed neighbors | Earlier pairs recovered / 428 |
+|---|---:|---:|---:|---:|
+| Open | 66 | 66 | 66 | 428 |
+| Prior | 0 | 66 | 66 | 427 |
+| Nearby | 0 | 0 | 0 | 414 |
+| Spread | 0 | 0 | 33 | 428 |
+
+The first three columns count false pairs in 240 constructed cases
+each. The bottom tests combine a measured single touch with artificial
+changes at center. Every false pair there lasted three scans and
+ended when the neighbor support disappeared. The bottom ID and final
+release pulse stayed intact. These counts cannot predict how often
+a reader would see a false touch.
+
+### What did the stricter rules lose?
+
+Nearby requires a prior position within half a sensor pitch. It lost
+14 scans at the beginning of [Lite round 4](examples/secondary-pairs-a4lite.log.gz)
+when both fingers appeared together. Spread allows a new point when
+two unshifted neighbors also support it. That recovered all 14 but
+let through the 33 cases with two artificial 64-count rises.
+
+All four rules kept 149/150 center-only, 189/190 paired and 92/92
+bottom-only scans on the [interrupted return](examples/slow-pairs-a4lite.log.gz).
+The bottom finger kept ID 2. The opposite lift order still gave
+169/169 pairs. The only additions to Grow4 across 62 recorded starts
+were on those 189 scans and the earlier Lite pairs in the table.
+
+The [flat masks from 132](#132-which-finger-keeps-its-id-when-the-other-lands)
+exposed a larger cost across 14 two-finger gestures.
+
+| Rule | Paired samples / 2,514 | Immediate joins | Missed joins | ID switches |
+|---|---:|---:|---:|---:|
+| Open | 2,203 | 12 | 1 | 0 |
+| Prior | 2,198 | 10 | 1 | 0 |
+| Nearby | 1,678 | 6 | 3 | 2 |
+| Spread | 2,050 | 10 | 2 | 0 |
+
+No rule added pairs on the single-finger controls. All retained
+the same 169 raw splits under flat masks. With the full measured
+finger profile, all reported one finger on 2,297/2,299 samples.
+
+### Did the lifted finger linger?
+
+No. All rules passed 128 subset lifts with an initial visible pair.
+On measured startups, Open, Prior and Spread had a pair before 22/24
+lifts and passed all 66 disturbances across both lift orders. Nearby
+had a pair before only 17/24 and passed those 51 disturbances.
+No surviving ID was lost or release pulse changed.
+
+Keep these [rules](docs/experiments/startup.md#143-stress-second-contacts-beside-one-finger)
+offline. Next, test whether a new second point can wait for one more
+scan of evidence without delaying an already tracked finger.
+No controller firmware changed.
