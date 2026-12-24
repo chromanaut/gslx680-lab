@@ -48,7 +48,7 @@ def approaching(row, shifts, anchor, age):
             and any(not shifts[c] and delta[c] >= 24 for c in near))
 
 
-def steps(rows, rule):
+def steps(rows, rule, *, history=None):
     """Expose the inputs used for each decision without changing the rule."""
     if rule not in RULES:
         raise ValueError("unknown approach rule")
@@ -58,6 +58,8 @@ def steps(rows, rule):
     for scan, row in enumerate(rows, 17):
         shifts = model.shift
         ref = model.reference
+        if history is not None and model.paused and ref.anchor is not None and any(shifts[:140]):
+            ref.anchor = history(row, shifts, ref.anchor)
         anchor, active = ref.anchor, ref.active
         result = model.report(scan, row)
         bridge = False
