@@ -25,6 +25,26 @@ CLOSE_ROUNDS = (("close", "right"), ("wide", "left"), ("wide", "right"), ("close
 GENTLE_ROUNDS = ("gently", "normally", "normally", "gently")
 
 
+# Experiment 141. The label for each pair is the finger to lift first.
+LIFT_ROUNDS = {
+    "secondary-lifts": ("gentle", "normal", "clear"),
+    "secondary-lift-pairs": ("bottom", "center", "gentle"),
+}
+
+
+def lift_actions(trial):
+    schedule = {64: "Tap bottom", 224: "Lift all"}
+    if trial == "clear":
+        schedule[RETURN] = "Stay clear"
+    else:
+        schedule[RETURN] = "Hold normally" if trial == "normal" else "Hold gently"
+        if trial in ("bottom", "center"):
+            schedule.update({560: "Add bottom", 710: f"Slow lift {trial}", 865: "Lift all"})
+        else:
+            schedule[750] = "Slow lift center"
+    return schedule
+
+
 def gentle_actions(pressure, *, bottom=True):
     return {64: "Tap bottom" if bottom else "Keep holding", 224: "Lift all",
             RETURN: f"Hold {pressure}", 850: "Lift all"}
@@ -85,6 +105,8 @@ def trials(read, cue, mode):
     elif mode in ("secondary-gentle", "secondary-control"):
         bottom = mode == "secondary-gentle"
         rounds = [(1, 1, gentle_actions(p, bottom=bottom)) for p in GENTLE_ROUNDS]
+    elif mode in LIFT_ROUNDS:
+        rounds = [(1, 2 if t in ("bottom", "center") else 1, lift_actions(t)) for t in LIFT_ROUNDS[mode]]
     elif mode == "secondary-close":
         rounds = [(1, 2, close_actions(*trial)) for trial in CLOSE_ROUNDS]
     else:

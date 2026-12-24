@@ -219,6 +219,10 @@ Run `python3 -m lab.slow_approach` to [compare the eight recorded holds](experim
 with two offline recovery rules. Use `--control` with the hold or center
 replay command for the [single-finger control](experiments/startup.md#139-live-hold-comparison).
 
+Run `python3 -m lab.slow_lifts` to
+[compare slow lifts and both lift orders](experiments/startup.md#141-check-slow-lifts-on-the-lite)
+on six Lite trials. Run `python3 -m lab.lift_fades` for the 80 simulated releases.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

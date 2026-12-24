@@ -3303,3 +3303,55 @@ python3 -m unittest tests.test_live_holds
    reports in those simulations or changes outside their reference taps.
 
 See the [results and remaining risks](../../FINDINGS.md#140-can-a-slow-approach-keep-the-last-clear-reading).
+
+## 141. Check slow lifts on the Lite
+
+Keep the [experiment 140 rules](#140-replay-slow-approaches) fixed.
+Use the same RAM probe as in [139](#139-live-hold-comparison).
+Run the idle check with the panel and bezel clear. Each of the other
+commands records three trials. Wait for the cues before touching.
+
+```sh
+python run.py a4lite captures/slow-idle-a4lite.log --held-start secondary-idle
+python run.py a4lite captures/slow-singles-a4lite.log --held-start secondary-lifts
+python run.py a4lite captures/slow-pairs-a4lite.log --held-start secondary-lift-pairs
+```
+
+1. Hold center normally through startup. Tap once with the other hand
+   about 1 cm above the bottom of the visible screen. Lift both hands
+   at “Lift all”.
+2. In the first set, return to center gently, normally, then leave the
+   screen clear in the third trial. Take about one second to lift
+   when cued.
+3. In the second set, return gently each time. At “Add bottom”, keep
+   the center finger down and hold the bottom spot too. Slowly lift
+   bottom first in trial 1 and center first in trial 2. Keep the other
+   finger down until “Lift all”. Trial 3 repeats the gentle single lift.
+
+Replay the saved examples or pass both new gesture logs with
+`--singles PATH --pairs PATH`. QEMU checks the compiled probe on
+the recordings. Wait and Bridge run only in Python.
+
+```sh
+python3 -m lab.slow_lifts
+python3 -m lab.lift_fades
+python3 -m unittest tests.test_slow_lifts
+python3 -m tools.distant_sim --secondary-live examples/slow-idle-a4lite.log.gz examples/slow-singles-a4lite.log.gz examples/slow-pairs-a4lite.log.gz
+```
+
+From the return cue, compare first and last reports with the same
+samples under untouched calibration. Use y = 640 to separate the
+two widely spaced targets. Check missing and extra contacts, ID
+changes between regions, Home, cancellation and the pulse on the
+first clear scan. This measures threshold crossings. There is no
+independent timestamp for fingertip separation.
+
+For a repeatable boundary test, take the eight holds from 139.
+Replace the final 32 active scans with an 8- or 32-scan linear fade
+between held and clear readings paired by scan bank. Append 16
+clear readings. Replay each return on its own startup and the four
+[close and wide startups](#136-record-close-and-wide-holds).
+Score the final contact against the last reference peak of at least
+180 and check that the release pulse is followed by silence.
+
+See the [results](../../FINDINGS.md#141-does-bridge-delay-release).
