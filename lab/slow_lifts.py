@@ -21,11 +21,11 @@ class Output(NamedTuple):
     bridged: bool
 
 
-def tracked(rows, rule):
+def tracked(rows, rule, *, history=None, mixed_point=None):
     """Apply experiment 140 before the existing peak filter and ID assignment."""
     previous = {}
     active = False
-    for reading, raw, shifts, anchor, paused, ordinary in slow_approach.steps(rows, rule):
+    for reading, raw, shifts, anchor, paused, ordinary in slow_approach.steps(rows, rule, history=history):
         points = []
         if reading.screen:
             levels = [x + y for x, y in zip(raw, shifts, strict=True)]
@@ -39,6 +39,13 @@ def tracked(rows, rule):
             else:
                 points = peak_support.select("Separate", raw, shifts, anchor, levels)
         ids = assign(previous, points)
+        if mixed_point is not None and ordinary and paused and len(points) == 1 and ids and any(shifts):
+            other = mixed_point(raw, shifts, anchor, previous)
+            if other is not None:
+                pair = [points[0], other]
+                matched = assign(previous, pair) if previous else [ids[0], 3 - ids[0]]
+                if matched is not None:
+                    points, ids = pair, matched
         previous = {} if ids is None else dict(zip(ids, points, strict=True))
         down = bool(points or reading.home)
         report = sorted(previous.items()), reading.home, ids is None

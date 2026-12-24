@@ -3355,3 +3355,48 @@ Score the final contact against the last reference peak of at least
 180 and check that the release pulse is followed by silence.
 
 See the [results](../../FINDINGS.md#141-does-bridge-delay-release).
+
+## 142. Replay abrupt returns after a held start
+
+Run these commands offline. The first scores the missed pair from the
+[second Lite recording](../../examples/slow-pairs-a4lite.log.gz) in
+[experiment 141](#141-check-slow-lifts-on-the-lite). The second runs
+the longer control sweep. Neither requires hardware.
+
+```sh
+python3 -m lab.clear_history
+python3 -m lab.history_controls
+python3 -m unittest tests.test_abrupt_returns
+```
+
+1. Start with [Wait](#140-replay-slow-approaches). After a pause with
+   corrections, save consecutive raw screen readings only while the
+   corrected screen peak stays below 116 and Home is clear. Clear
+   the history on any correction change.
+2. **Back2, Back4, Back8** try the oldest of the last 2, 4 or 8 such
+   scans once, only on a direct jump to at least 180. Require a full
+   history, no raw screen point, failure against Wait’s reference
+   and success against the older one. Keep the same peak, neighbor
+   and unshifted-neighbor checks. A gradual rise still uses Wait.
+3. **Grow4, Grow8** postpone that retry by one scan. Require the same
+   leading electrode to rise by at least 64 more counts and pass
+   the checks again against the saved reading. Discard the pending
+   retry on Home, a correction change or a failed confirmation.
+   Wait can still publish independently.
+4. For **+pair**, apply the [Independent check](../../lab/mixed_peaks.py)
+   when a single raw point is visible. Track the two positions
+   together as in experiment 132. Compare Wait and Grow4 with and
+   without this check.
+5. Use untouched calibration to identify the center-only, paired
+   and bottom-only intervals for scoring. Check both IDs through
+   the join and lift, the final release pulse and quiet tail.
+   The decision code never receives these labels.
+
+The control sweep compares each rule with Wait on the earlier
+full-grid recordings, 90 paired disturbances, 24 attenuated holds
+and 80 simulated releases. It lists changes for the recordings and
+attenuated holds, then gives totals for disturbances and fades.
+Check for extra reports, lost contacts, splits, changed Home or
+cancellation and reports past the last reference crossing.
+
+See the [results](../../FINDINGS.md#142-can-an-older-reading-recover-the-missed-pair).

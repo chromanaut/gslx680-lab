@@ -5810,3 +5810,62 @@ stayed at 180 preserved the survivor’s ID. When both fell below
 threshold at once, the previous leader could persist for one scan.
 The constructed cases cannot estimate how often late releases occur
 in use. No release firmware changed.
+
+## 142. Can an older reading recover the missed pair?
+
+**Yes, in replay.** The [missed Lite trial](#141-does-bridge-delay-release)
+needed two changes. An older reading let the center finger register.
+Checking for a second peak beside a raw contact then kept the two
+fingers separate. With both changes, the center finger kept ID 1 and
+the bottom finger kept ID 2 through the lift.
+
+| Rule | Center alone / 150 | Both / 190 | Bottom alone / 92 | Bottom ID |
+|---|---:|---:|---:|---:|
+| Wait, Back2 or Wait + pair | 0 | 0 | 92 | 1 |
+| Back4 or Back8 | 150 | 0 | 92 | 1 |
+| Grow4 or Grow8 | 149 | 0 | 92 | 1 |
+| Grow4 + pair | 149 | 189 | 92 | 2 |
+
+The corrected peak jumped from 65 to 204 on scan 600. Back4 could
+use scan 596 as its reference. Grow4 waited for the same electrode
+to rise another 64 counts. It reached 306 on scan 601. When bottom
+arrived on 750, Grow4 alone reassigned ID 1 to it. Adding the
+[Independent check](#131-can-we-recover-a-second-finger-beside-a-visible-one)
+kept both points through 938. Only one corrected peak remained on
+939, a scan before the reference lost center. Bottom continued alone
+through 1,031. Release pulsed on 1,032 and the remaining scans were
+quiet. The other lift order still reported all 169 pairs.
+
+### Why wait a scan?
+
+An immediate retry against scan history was unreliable. On
+[control 1 from experiment 139](examples/gentle-control-a4lite.log.gz),
+Back4 started earlier but then lost the rest of the hold, giving
+1/408 scans. Grow4 preserved Wait’s 405/408. Grow8 gave 407/408.
+
+| Rule | Early scans | Late scans | Clean taps out of 90 |
+|---|---:|---:|---:|
+| Wait | 38 | 47 | 14 |
+| Back2 | 42 | 51 | 10 |
+| Back4 or Back8 | 45 | 51 | 8 |
+| Grow4, Grow8 or Grow4 + pair | 38 | 47 | 14 |
+
+The [paired disturbances](#114-which-recovery-rules-work-together)
+still caused false reports. Confirmation preserved every outside
+report from Wait and added none. Across 62 recorded starts, Grow4
+alone changed only the missed center return. Adding the pair check
+also recovered 428 previously observed pair scans in three earlier
+Lite trials. Home and cancellation stayed unchanged.
+
+All 24 attenuated holds scored the same as Wait. In 80 simulated
+fades, Grow4 + pair reduced complete misses from four to two.
+Twelve holds still split, and no reports lasted past the reference
+lift. These [offline comparisons](docs/experiments/startup.md#142-replay-abrupt-returns-after-a-held-start)
+reuse the recordings that motivated the rules.
+
+**Next check.** Try to trigger a false second finger beside a real
+single touch, including during lift. The earlier Independent check
+[admitted false pairs under deliberate disturbances](#132-which-finger-keeps-its-id-when-the-other-lands).
+The 90 cases above test false screen activity around taps and do
+not cover that risk. Controller memory and timing remain untested.
+No firmware changed.

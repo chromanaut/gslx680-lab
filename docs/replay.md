@@ -223,6 +223,10 @@ Run `python3 -m lab.slow_lifts` to
 [compare slow lifts and both lift orders](experiments/startup.md#141-check-slow-lifts-on-the-lite)
 on six Lite trials. Run `python3 -m lab.lift_fades` for the 80 simulated releases.
 
+Run `python3 -m lab.clear_history` to
+[replay the missed center hold and second finger](experiments/startup.md#142-replay-abrupt-returns-after-a-held-start).
+Run `python3 -m lab.history_controls` to check the same rules against earlier inputs.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
