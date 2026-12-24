@@ -3491,3 +3491,50 @@ confirmation rule can still miss an entire hold if no adjacent
 samples ever qualify.
 
 See the [results](../../FINDINGS.md#144-what-does-one-scan-of-confirmation-cost).
+
+## 145. Compare spatial support for a second finger
+
+Replay the [confirmation controls](#144-confirm-new-second-contacts)
+offline with the same Grow4 startup and tracking decisions.
+
+```sh
+python3 -m lab.pair_shape
+python3 -m lab.pair_shape --controls
+python3 -m unittest tests.test_pair_shape
+```
+
+Keep Close and Grow as references. For each new rule, continue
+tracked points as Close does. For a new second point, Close requires
+eligible candidates within 32 units of each other on consecutive
+scans. Then check the shape on the current scan. The peak can be steady or falling.
+
+Subtract the saved reference from each screen reading and remove
+the median change across the panel. Count neighbors of the new peak
+that rose by at least 24 after this correction. Exclude shifted
+electrodes and the raw and corrected neighborhoods of the visible
+finger.
+
+- **Three** requires at least three such neighbors.
+- **Wide** requires two that form an angle greater than 90 degrees
+  at the peak.
+- **Falloff** requires the same angle. In both directions, the next
+  electrode beyond the neighbor must be on the panel, unshifted and
+  at least 16 counts lower in corrected change.
+
+Run all 1,440 earlier disturbances. For each of the 240 Together
+cases, make three more variants. Leave channel 62 unchanged and
+lower active channels 67, 72 and 77 by 16, 32 and 48 respectively.
+On the first three disturbed scans, use the original channel 57
+signal to set the following neighbors.
+
+1. **Row** drives 56, 52 and 57 at ¾, full and ½ strength.
+2. **Local** adds 66 and 76 at full and ½ strength.
+3. **Band** extends Local one electrode farther in each direction,
+   eight counts below the inner neighbor with a floor of zero.
+
+Use `--controls` to check the first paired scan of the masked
+`local-touch/548` hold, the earlier Lite recoveries, both lift
+orders, ID switches and release timing. The edge regression test
+checks where the outer electrodes needed by Falloff are missing.
+
+See the [results](../../FINDINGS.md#145-can-spatial-support-recover-a-weakening-second-finger).

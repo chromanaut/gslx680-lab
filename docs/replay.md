@@ -235,6 +235,10 @@ Run `python3 -m lab.confirm_pairs` to
 [compare one-scan confirmation rules](experiments/startup.md#144-confirm-new-second-contacts).
 Run `python3 -m lab.confirm_controls` for join timing, IDs and releases.
 
+Run `python3 -m lab.pair_shape` to
+[compare spatial support for a second finger](experiments/startup.md#145-compare-spatial-support-for-a-second-finger).
+Add `--controls` to replay gestures and lifts.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
