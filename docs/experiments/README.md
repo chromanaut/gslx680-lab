@@ -209,3 +209,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [140. Replay slow approaches](startup.md#140-replay-slow-approaches) | [Can a slow approach keep the last clear reading?](../../FINDINGS.md#140-can-a-slow-approach-keep-the-last-clear-reading) |
 | [141. Check slow lifts on the Lite](startup.md#141-check-slow-lifts-on-the-lite) | [Does Bridge delay release?](../../FINDINGS.md#141-does-bridge-delay-release) |
 | [142. Replay abrupt returns after a held start](startup.md#142-replay-abrupt-returns-after-a-held-start) | [Can an older reading recover the missed pair?](../../FINDINGS.md#142-can-an-older-reading-recover-the-missed-pair) |
+| [143. Stress second contacts beside one finger](startup.md#143-stress-second-contacts-beside-one-finger) | [When does one finger look like two?](../../FINDINGS.md#143-when-does-one-finger-look-like-two) |

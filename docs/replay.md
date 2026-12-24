@@ -227,6 +227,10 @@ Run `python3 -m lab.clear_history` to
 [replay the missed center hold and second finger](experiments/startup.md#142-replay-abrupt-returns-after-a-held-start).
 Run `python3 -m lab.history_controls` to check the same rules against earlier inputs.
 
+Run `python3 -m lab.false_pairs` to
+[check for false second touches](experiments/startup.md#143-stress-second-contacts-beside-one-finger).
+Run `python3 -m lab.pair_controls` for the recorded gestures and simulated lifts.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

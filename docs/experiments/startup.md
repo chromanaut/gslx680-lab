@@ -3400,3 +3400,48 @@ Check for extra reports, lost contacts, splits, changed Home or
 cancellation and reports past the last reference crossing.
 
 See the [results](../../FINDINGS.md#142-can-an-older-reading-recover-the-missed-pair).
+
+## 143. Stress second contacts beside one finger
+
+Replay the same Grow4 startup and ID assignment as in
+[142](#142-replay-abrupt-returns-after-a-held-start). The first
+command runs the false contact challenges. The second checks the
+earlier recordings, simulated masks and both lift orders.
+
+```sh
+python3 -m lab.false_pairs
+python3 -m lab.pair_controls
+python3 -m unittest tests.test_false_pairs
+```
+
+Only consider a second point that passes Independent beside a single
+raw screen peak. Run each rule with its own tracking history.
+
+| Rule | Additional condition for the second point |
+|---|---|
+| Open | None. This is Grow4 + pair from 142. |
+| Prior | At least one screen ID on the preceding scan. |
+| Nearby | A preceding position within half a sensor pitch (32 units) of the proposed point. |
+| Spread | Nearby, or two unshifted neighbors rising by at least 24 counts, one by at least 64. Exclude the raw peak’s neighborhood and that of its corrected counterpart. |
+
+1. Repeat the [240 corner cases](../../lab/clear_reference.py) with
+   a disturbance at center. Repeat again with the bottom four sensor
+   rows from eight consecutive scans of the surviving bottom finger
+   in [141](#141-check-slow-lifts-on-the-lite). Start the bottom hold
+   one scan before the join. Keep the disturbance for six scans, with
+   the rise on electrode 57 present for the first three. In the last
+   set copy that rise to 56 too. Count a false join once per case and
+   record how many scans it lasts.
+2. Check the additions to Grow4 across the 62 starts from 142.
+   Compare IDs through the center and bottom lifts. Replay the fixed
+   masks from 132, counting pairs already visible in the raw samples
+   separately from pairs added by recovery.
+3. Repeat the 128 subset lifts from 134. Insert one unmasked pair
+   immediately before the masked pair to give every rule a tracked
+   starting point. For the 24 measured startup combinations from
+   135, count only confirmed pairs before the lift. Set the departing
+   side’s shifted cells to −16, 0 or +16 for three scans. Check whether
+   the lifted contact persists, the survivor loses its ID, or the
+   release pulse changes.
+
+See the [results](../../FINDINGS.md#143-when-does-one-finger-look-like-two).
