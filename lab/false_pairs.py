@@ -55,12 +55,16 @@ def compare(rows):
     base = clear_history.replay(rows, "Grow4")
     for rule in RULES:
         outputs = replay(rows, rule)
-        for before, after in zip(base, outputs, strict=True):
-            old, new = before.report[0], after.report[0]
-            if (before.report[1:] != after.report[1:] or before.pulse != after.pulse
-                    or bool(old) != bool(new) or not {p for _, p in old} <= {p for _, p in new}):
-                raise ValueError(f"{rule} changed an existing contact or pulse")
+        verify(base, outputs, rule)
         yield rule, outputs
+
+
+def verify(base, outputs, rule):
+    for before, after in zip(base, outputs, strict=True):
+        old, new = before.report[0], after.report[0]
+        if (before.report[1:] != after.report[1:] or before.pulse != after.pulse
+                or bool(old) != bool(new) or not {p for _, p in old} <= {p for _, p in new}):
+            raise ValueError(f"{rule} changed an existing contact or pulse")
 
 
 def bottom():
@@ -100,10 +104,10 @@ def challenges():
             yield variant, list(data[:i]) + body + [data[-1]] * 2, i, i + len(body)
 
 
-def stress():
+def stress(*, cases=challenges, model=compare):
     totals = {}
-    for variant, data, start, end in challenges():
-        for rule, outputs in compare(data):
+    for variant, data, start, end in cases():
+        for rule, outputs in model(data):
             counts = totals.setdefault((variant, rule), Counter())
             if any(o.pulse for o in outputs[mixed_traces.PREFIX:start]):
                 raise ValueError("contact before the visible finger")

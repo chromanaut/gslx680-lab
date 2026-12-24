@@ -112,11 +112,11 @@ def missed(raw, shifts, clear):
     return "passes with clean reference"
 
 
-def score(rows, data, results, *, diagnose=False):
+def score(rows, data, results, *, diagnose=False, offset=PREFIX):
     counts = Counter()
     previous = {}
     reference = {}
-    for i, row in enumerate(rows, PREFIX):
+    for i, row in enumerate(rows, offset):
         reference = follow(reference, row)
         points, _, cancel = results[i].report
         labels = match(reference, points)
@@ -129,7 +129,7 @@ def score(rows, data, results, *, diagnose=False):
             counts["pairs"] += len(points) == 2
             counts["reference"] += 1
             if diagnose and not cancel and len(points) < 2:
-                counts[missed(data[i], results[i - 1].shifts, data[PREFIX - 1])] += 1
+                counts[missed(data[i], results[i - 1].shifts, data[offset - 1])] += 1
         elif reference:
             counts["single"] += 1
             counts["single reported"] += len(points) == 1

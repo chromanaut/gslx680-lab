@@ -7,33 +7,33 @@ from lab.coordinates import GRID, NOISE
 from lab.history_controls import recordings
 
 
-def recorded():
+def recorded(*, model=false_pairs.compare):
     """Count additions to Grow4 across all recorded starts."""
     for name, frames in recordings():
         rows = [f.samples for f in frames]
         base = clear_history.replay(rows, "Grow4")
-        for rule, outputs in false_pairs.compare(rows):
+        for rule, outputs in model(rows):
             added = [i for i, (a, b) in enumerate(zip(base, outputs, strict=True))
                      if len(b.report[0]) > len(a.report[0])]
             if added:
                 yield name, rule, len(added)
 
 
-def masks():
+def masks(*, model=false_pairs.compare):
     """Include the one-finger controls and raw splits from experiment 132."""
     totals = {}
     for _, mask, rows, data in mixed_traces.inputs():
-        for rule, outputs in false_pairs.compare(data):
+        for rule, outputs in model(data):
             scores = mixed_traces.score(rows, data, outputs)
             totals.setdefault(("profile" if mask == "full" else "flat", rule), Counter()).update(scores)
     return totals
 
 
-def lifts():
+def lifts(*, model=false_pairs.compare):
     """Disturb the departing side in both lift orders on measured startups."""
     totals = {}
     for _, _, left, i, data in bank_replay.lifts():
-        clean = dict(false_pairs.compare(data))
+        clean = dict(model(data))
         shifts = next(step[2] for j, step in enumerate(slow_approach.steps(data, "Wait")) if j == i)
         cells = [c for c in GRID if (c in bank_replay.LEFT) == left and shifts[c]]
         side = "left" if left else "right"
@@ -52,7 +52,7 @@ def lifts():
             changed = data.copy()
             for j in range(i, i + 3):
                 changed[j] = tuple(level if c in cells else v for c, v in enumerate(data[j]))
-            for rule, col in false_pairs.compare(changed):
+            for rule, col in model(changed):
                 if rule not in ids:
                     continue
                 counts = totals[side, rule]
@@ -64,16 +64,16 @@ def lifts():
     return totals
 
 
-def subsets():
+def subsets(*, model=false_pairs.compare, rules=false_pairs.RULES):
     """Replay every subset of the six shifted electrodes from experiment 134."""
-    totals = {rule: Counter() for rule in false_pairs.RULES}
+    totals = {rule: Counter() for rule in rules}
     for _, _, data in pair_continuity.lifts():
         # Show the original pair once before masking. Otherwise the history
         # rules never see two fingers and cannot be tested for late release.
         i = mixed_traces.PREFIX
         original = tuple(v - shift for v, shift in zip(data[i], data[i - 1], strict=True))
         rows = data[:i] + [original] + data[i:]
-        for rule, col in false_pairs.compare(rows):
+        for rule, col in model(rows):
             pair, *disturbed, single, release, quiet = col[i + 1:]
             counts = totals[rule]
             if len(pair.report[0]) != 2:

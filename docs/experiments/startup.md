@@ -3445,3 +3445,49 @@ raw screen peak. Run each rule with its own tracking history.
    release pulse changes.
 
 See the [results](../../FINDINGS.md#143-when-does-one-finger-look-like-two).
+
+## 144. Confirm new second contacts
+
+Use the [143 inputs](#143-stress-second-contacts-beside-one-finger)
+and Grow4 startup recovery. These commands replay existing recordings
+and synthetic disturbances offline.
+
+```sh
+python3 -m lab.confirm_pairs
+python3 -m lab.confirm_controls
+python3 -m unittest tests.test_confirm_pairs
+```
+
+Only the extra point beside a single raw contact needs confirmation.
+Keep the ordinary raw reports, Home, cancellation and pulse decisions.
+Use the same sensor samples for all rules, with separate ID histories.
+An eligible point must pass Independent on the current scan.
+
+1. **Open** admits it immediately as in experiment 142.
+2. For all other rules, continue immediately within 32 units of a
+   previous position. When two IDs were already down, allow a full
+   sensor pitch (64 units) instead. **Tight** always uses 32.
+3. Otherwise compare the candidate with the immediately preceding
+   scan. Quiet, rejected and raw-pair scans clear pending evidence.
+   **Repeat** requires an eligible candidate on both scans. **Close**
+   also limits the distance between those candidates to 32 units.
+4. **Grow** and **Tight** add two conditions to Close. The same
+   electrode must win and its corrected level must rise by at least
+   64. **Expand** adds a rise of at least 64 on one common unshifted
+   neighbor outside the visible finger’s raw and corrected neighborhoods
+   on both scans.
+
+Run the original 720 challenges. For another 720, change the 240
+two-neighbor cases three ways. **Move** relocates the middle sample
+of the disturbance three rows up and then back. **Ramp** starts
+the active corrected cells at 180 and raises them to 320 on the
+next scan. **Together** adds 64 to electrodes 56 and 57 on the
+second and third samples of Ramp.
+
+Compare the first paired scan, missed joins, ID switches and release
+on the 62 earlier recordings, fixed masks and lifts. Inspect the
+first samples of the masked `local-touch/548` hold separately. A
+confirmation rule can still miss an entire hold if no adjacent
+samples ever qualify.
+
+See the [results](../../FINDINGS.md#144-what-does-one-scan-of-confirmation-cost).

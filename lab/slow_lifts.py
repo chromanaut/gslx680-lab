@@ -21,10 +21,8 @@ class Output(NamedTuple):
     bridged: bool
 
 
-def tracked(rows, rule, *, history=None, mixed_point=None):
-    """Apply experiment 140 before the existing peak filter and ID assignment."""
-    previous = {}
-    active = False
+def proposals(rows, rule, *, history=None):
+    """Compute screen points and optional mixed inputs before ID assignment."""
     for reading, raw, shifts, anchor, paused, ordinary in slow_approach.steps(rows, rule, history=history):
         points = []
         if reading.screen:
@@ -38,9 +36,18 @@ def tracked(rows, rule, *, history=None, mixed_point=None):
                 points = screen(raw if paused else levels)[1]
             else:
                 points = peak_support.select("Separate", raw, shifts, anchor, levels)
+        mixed = ordinary and paused and len(points) == 1 and any(shifts)
+        yield reading, points, (raw, shifts, anchor) if mixed else None
+
+
+def track(scans, mixed_point=None):
+    """Each replay owns its ID history, even when the scan inputs are shared."""
+    previous = {}
+    active = False
+    for reading, points, args in scans:
         ids = assign(previous, points)
-        if mixed_point is not None and ordinary and paused and len(points) == 1 and ids and any(shifts):
-            other = mixed_point(raw, shifts, anchor, previous)
+        if mixed_point is not None and args is not None and ids:
+            other = mixed_point(*args, previous)
             if other is not None:
                 pair = [points[0], other]
                 matched = assign(previous, pair) if previous else [ids[0], 3 - ids[0]]
@@ -51,6 +58,10 @@ def tracked(rows, rule, *, history=None, mixed_point=None):
         report = sorted(previous.items()), reading.home, ids is None
         yield Output(report, active or down, reading.bridged)
         active = down
+
+
+def tracked(rows, rule, *, history=None, mixed_point=None):
+    return track(proposals(rows, rule, history=history), mixed_point)
 
 
 def compare(frames):
