@@ -5745,3 +5745,68 @@ Bridge can extend a real lift by one scan if the residual still meets
 its checks. This comparison measures screen presence and Home only.
 It does not verify coordinates, IDs, interrupt timing or execution on
 the controller. No release firmware changed.
+
+## 141. Does Bridge delay release?
+
+**Once in 80 simulated fades.** Bridge never fired on the six new
+Lite trials. Wait recovered one missed gentle return in replay, but
+both rules missed a center hold that began well before a second
+finger joined. Keep the rules experimental.
+
+The [procedure](docs/experiments/startup.md#141-check-slow-lifts-on-the-lite)
+used the same probe and the unchanged rules from 140. Counts below
+are center reports against the same scans with untouched calibration.
+The final column compares the last Wait report with the last reference
+crossing. It cannot tell when the fingertip physically left the panel.
+
+| Return | Probe | Wait and Bridge | Last center report |
+|---|---:|---:|---|
+| Gentle | 385/419 | 385/419 | 37 scans early |
+| Normal | 461/472 | 461/472 | 10 early |
+| Hands off | 0/0 | 0/0 | Quiet |
+| Lift bottom first | 456/458 | 456/458 | Matched |
+| Lift center first | 0/340 | 0/340 | Missed |
+| Gentle repeat | 0/342 | 325/342 | 14 early |
+
+The [first gentle lift](examples/slow-singles-a4lite.log.gz) had one
+isolated reference crossing after three clear scans. On the repeat,
+the corrected peak reached 123 on scan 589. Wait kept scan 588 as
+its reference and reported ID 1 continuously from 592 through 916.
+The first clear scan pulsed once, then stayed quiet.
+
+### Why did one pair disappear?
+
+In the [second recording](examples/slow-pairs-a4lite.log.gz), lifting
+bottom first gave 169/169 pairs. Center kept ID 1 and bottom had ID 2.
+There was a four-scan center gap before bottom joined, including two
+scans below threshold even under untouched calibration.
+
+In the other trial, the center finger was missing for **150 scans
+before** bottom arrived. The corrected peak jumped from 65 to 204
+on scan 600, skipping the 116–179 range. The strongest unshifted
+neighbor rose by 9 against a requirement of 24. All 150 center-only
+scans failed the cluster check. The bottom touch then took ID 1 for
+all 282 scans. There were zero pairs out of 190, even though 189
+scans had two corrected peaks. Reversing the lift order alone
+cannot explain the difference.
+
+Both [idle starts](examples/slow-idle-a4lite.log.gz) stayed quiet.
+There were no extra contacts, ID jumps between regions, Home reports
+or cancellations during the returns. The recorder fell eight scans
+behind during placement for trial 4. We retained the first three
+complete trials, discarded the partial placement and restarted the
+last three. Python and QEMU matched the probe on all 9,685 retained
+scans, including placement, idle and release pulses.
+
+### How late can the last report be?
+
+Current missed 12 of the 80 constructed returns entirely. Wait and
+Bridge each missed four. Only Bridge went past the last reference
+crossing, on control 3 from experiment 139 with startup 1 from 136
+and an eight-scan fade. On scan 953, electrode 62 still qualified at
+123 while the reference peak had fallen to 174. Release pulsed on
+954. In fixed pairs, dropping either finger to 179 while the other
+stayed at 180 preserved the survivor’s ID. When both fell below
+threshold at once, the previous leader could persist for one scan.
+The constructed cases cannot estimate how often late releases occur
+in use. No release firmware changed.

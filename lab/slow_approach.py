@@ -48,8 +48,8 @@ def approaching(row, shifts, anchor, age):
             and any(not shifts[c] and delta[c] >= 24 for c in near))
 
 
-def replay(rows, rule):
-    """Screen presence only. Never use the untouched reference or gesture cues."""
+def steps(rows, rule):
+    """Expose the inputs used for each decision without changing the rule."""
     if rule not in RULES:
         raise ValueError("unknown approach rule")
     model = Single(tuple(range(141)), 16)
@@ -79,7 +79,14 @@ def replay(rows, rule):
                 age += 1
             else:
                 age = 0
-        yield Reading(result.screen or bridge, result.home, bridge)
+        reading = Reading(result.screen or bridge, result.home, bridge)
+        yield reading, row, shifts, ref.anchor, model.paused, result.ordinary
+
+
+def replay(rows, rule):
+    """Screen presence only. Never use the untouched reference or gesture cues."""
+    for reading, *_ in steps(rows, rule):
+        yield reading
 
 
 def compare(rows):

@@ -207,3 +207,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [139. Check sustained center holds](startup.md#139-check-sustained-center-holds) | [Can a sustained hold end early in replay?](../../FINDINGS.md#139-can-a-sustained-hold-end-early-in-replay) |
 | [139. Live hold comparison](startup.md#139-live-hold-comparison) | [What happened on the Lite?](../../FINDINGS.md#139-live-follow-up-on-the-a4-lite) |
 | [140. Replay slow approaches](startup.md#140-replay-slow-approaches) | [Can a slow approach keep the last clear reading?](../../FINDINGS.md#140-can-a-slow-approach-keep-the-last-clear-reading) |
+| [141. Check slow lifts on the Lite](startup.md#141-check-slow-lifts-on-the-lite) | [Does Bridge delay release?](../../FINDINGS.md#141-does-bridge-delay-release) |
