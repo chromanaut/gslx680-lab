@@ -215,6 +215,10 @@ Run `python3 -m lab.gentle_holds` to
 [check sustained holds for early release](experiments/startup.md#139-check-sustained-center-holds)
 across four recorded startups, or pass a `secondary-gentle` log to score a live run.
 
+Run `python3 -m lab.slow_approach` to [compare the eight recorded holds](experiments/startup.md#140-replay-slow-approaches)
+with two offline recovery rules. Use `--control` with the hold or center
+replay command for the [single-finger control](experiments/startup.md#139-live-hold-comparison).
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
