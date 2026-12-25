@@ -48,11 +48,12 @@ def approaching(row, shifts, anchor, age):
             and any(not shifts[c] and delta[c] >= 24 for c in near))
 
 
-def steps(rows, rule, *, history=None):
+def steps(rows, rule, *, history=None, model=None):
     """Expose the inputs used for each decision without changing the rule."""
     if rule not in RULES:
         raise ValueError("unknown approach rule")
-    model = Single(tuple(range(141)), 16)
+    if model is None:
+        model = Single(tuple(range(141)), 16)
     age = 0
     leader = None
     for scan, row in enumerate(rows, 17):

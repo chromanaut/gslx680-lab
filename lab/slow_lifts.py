@@ -21,9 +21,10 @@ class Output(NamedTuple):
     bridged: bool
 
 
-def proposals(rows, rule, *, history=None):
+def proposals(rows, rule, *, history=None, model=None):
     """Compute screen points and optional mixed inputs before ID assignment."""
-    for reading, raw, shifts, anchor, paused, ordinary in slow_approach.steps(rows, rule, history=history):
+    steps = slow_approach.steps(rows, rule, history=history, model=model)
+    for reading, raw, shifts, anchor, paused, ordinary in steps:
         points = []
         if reading.screen:
             levels = [x + y for x, y in zip(raw, shifts, strict=True)]
