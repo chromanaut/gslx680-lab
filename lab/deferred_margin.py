@@ -67,18 +67,18 @@ def columns(rows):
     return {rule: replay(rows, rule)[2] for rule in RULES}
 
 
-def controls():
+def controls(*, rules=RULES, run=replay, compare=columns):
     for device in ("a4", "a4lite"):
-        for trial in retap_deficit.matched(device, rules=RULES, run=replay):
+        for trial in retap_deficit.matched(device, rules=rules, run=run):
             print(device, *trial)
-    totals, missed = retap_deficit.transfers(recorded_noise.cases(), rules=RULES, run=replay)
+    totals, missed = retap_deficit.transfers(recorded_noise.cases(), rules=rules, run=run)
     for key, runs in missed.items():
         print("Miss", *key, *(run.hits for run in runs.values()))
     for key, counts in totals.items():
         print(*key, dict(counts))
-    for rule, score, pairs in margin_sweep.disturbed(model_columns=columns, rules=RULES):
+    for rule, score, pairs in margin_sweep.disturbed(model_columns=compare, rules=rules):
         print("Disturbed", rule, score, "pairs", pairs)
-    for rule, counts in history_controls.fades(model=columns, rules=RULES).items():
+    for rule, counts in history_controls.fades(model=compare, rules=rules).items():
         print("Fades", rule, dict(counts))
 
 
@@ -107,11 +107,11 @@ def quick_inputs():
             yield (exp, n, delay), data, lift, i + 2, i + 2 + end - begin
 
 
-def quick(inputs):
+def quick(inputs, *, rules=RULES, run=replay):
     totals = {}
     for (exp, n, delay), rows, lift, begin, end in inputs:
-        for rule in RULES:
-            model, _, outputs = replay(rows, rule)
+        for rule in rules:
+            model, _, outputs = run(rows, rule)
             down = [bool(o.report[0]) for o in outputs]
             for i in range(lift, len(rows)):
                 points, home, cancel = outputs[i].report

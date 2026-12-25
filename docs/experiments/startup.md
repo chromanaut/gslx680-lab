@@ -3707,3 +3707,41 @@ python3 -m unittest tests.test_deferred_margin
    late activity and release pulses.
 
 See the [results](../../FINDINGS.md#149-does-waiting-prevent-a-persistent-false-touch).
+
+## 150. Check a rising neighbor against startup
+
+```sh
+python3 -m lab.neighbor_baseline
+python3 -m lab.neighbor_baseline --controls
+python3 -m lab.neighbor_baseline --quick
+python3 -m lab.neighbor_baseline --lifts
+python3 -m unittest tests.test_neighbor_baseline
+```
+
+1. Keep Current and immediate margin 18 as controls. For each new
+   replay start from immediate 18. On every corrected report require
+   an unshifted neighbor with a drift-adjusted rise of at least 24
+   from the quiet reference. Require that same cell to clear 1 or
+   24 counts above startup, or 24 after subtracting the median of
+   the 140 screen cells. Keep Home out of both medians.
+2. Check the main recovered peak, weaker recovered peaks and a
+   candidate beside a visible finger. Keep the existing exclusions
+   around that finger. Leave ordinary raw points alone. Give each
+   replay its own quiet reference, confirmation state and IDs.
+3. Repeat the 65 depths from 148 with both neighbor strengths for
+   five and 32 scans. Then take 48 disjoint 21-scan windows from
+   each of two full-rate idle runs per model. Add 300 to Home on
+   scan one. For eight scans subtract 280, 144 or 220, 96 and 64
+   from electrodes 62, 67, 72 and 77 respectively. Leave the last
+   12 scans intact. Compare with the same windows with Home only.
+4. On a flat input repeat the 144 case with a 24-count increase
+   throughout the return, first across the screen and then on
+   72 and 77 alone. Count windows with any report, windows active
+   throughout and total active scans.
+5. Use `--controls` for the Lite round 2 trace, original retaps,
+   transfers, disturbances and fades. The untouched reference only
+   scores the result. Repeat the shortened gaps from 149 with
+   `--quick`. With `--lifts`, count pairs present immediately before
+   a lift separately from challenges to the remaining finger.
+
+See the [results](../../FINDINGS.md#150-can-a-rising-neighbor-distinguish-a-retap-from-a-return-to-zero).

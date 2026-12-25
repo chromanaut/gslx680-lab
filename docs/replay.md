@@ -253,6 +253,10 @@ Run `python3 -m lab.deferred_margin` to
 [check delayed lift correction against short retaps and persistent drops](experiments/startup.md#149-delay-the-stronger-lift-correction).
 Use `--controls` and `--lifts` separately for the longer comparisons.
 
+Run `python3 -m lab.neighbor_baseline` to
+[check rising neighbors against startup and measured idle noise](experiments/startup.md#150-check-a-rising-neighbor-against-startup).
+Use `--controls`, `--quick` and `--lifts` for the gesture comparisons.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

@@ -1,5 +1,6 @@
 """Experiment 103. Retain a clear reference for one scan after a rejected onset."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 from lab.coordinates import THRESHOLD
@@ -25,6 +26,7 @@ class Reference:
     required_peak: int | None = None
     partial_neighbors: tuple[int, int] | None = None
     partial_samples: tuple[int, ...] | None = None
+    neighbor_check: Callable = qualifies
 
     def step(self, samples, screen, extra, *, require_neighbor=False):
         """Only one rejected onset can defer replacing the clear reference."""
@@ -37,7 +39,7 @@ class Reference:
             two, three, _ = checks(*evidence(raw, shifts, self.anchor))
             screen = three
             limit = 24 if local or require_neighbor else self.distant_limit
-            if screen and limit is not None and not qualifies(limit, raw, shifts, self.anchor):
+            if screen and limit is not None and not self.neighbor_check(limit, raw, shifts, self.anchor):
                 screen = False
             if screen and required is not None:
                 screen = corrected_peak(raw, shifts) >= required

@@ -19,7 +19,7 @@ from lab.tracking import track
 RULES = ("All", "One", "Three", "Each", "Separate", "Strict")
 
 
-def choices(raw, shifts, anchor, levels):
+def choices(raw, shifts, anchor, levels, *, accept=None):
     """The winning peak already passed. Filter the rest before assigning IDs."""
     leader, *others = local_peaks(levels)
     primary = centroid(levels, leader)
@@ -32,6 +32,8 @@ def choices(raw, shifts, anchor, levels):
             or not any(not shifts[c] and delta[c] >= 24 for c in neighbors)):
         raise ValueError("strongest peak no longer passes the rise check")
     for peak in others:
+        if accept is not None and not accept(peak, delta):
+            continue
         point = centroid(levels, peak)
         for rule in supported(leader, peak, shifts, delta):
             keep[rule].append(point)
