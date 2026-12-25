@@ -3783,3 +3783,44 @@ python3 -m unittest tests.test_onset_baseline
    whether the pair eventually appeared.
 
 See the [results](../../FINDINGS.md#151-can-we-check-the-startup-baseline-only-on-the-first-report).
+
+## 152. Compare negative drops with recorded starts
+
+```sh
+python3 -m lab.drop_coverage
+python3 -m unittest tests.test_drop_coverage
+```
+
+1. Use the paired full-grid recordings listed in
+   [drop_coverage.py](../../lab/drop_coverage.py). Verify each log
+   with the original replay. Keep the first 32 clear scans of each
+   reference separate from the following idle or held startup.
+   Exclude finger placement after the reference check.
+2. Score depth on the 140 screen sensors from scans 17–1,040. The
+   untouched calibration for the matching bank labels a scan clear
+   if both screen and Home are below 180. Reset all runs on every
+   other scan. Record four independent maxima per startup.
+   - **Depth** is the magnitude of the deepest negative reading.
+   - **Sustained** is the largest drop maintained by one sensor
+     throughout five consecutive clear scans. Ignore the stability
+     limit here to include even noisy excursions.
+   - **Duration** is the longest run on one sensor at or below −180.
+   - **Width** counts a sensor at or below −180 and its physical
+     neighbors at or below −64 throughout the same five scans.
+3. Replay Current and immediate margin 18 with their normal
+   stability, pause, join and expiry rules. Repeat idle and short
+   reference starts with Home set to 300 on scan 17 only. Preserve
+   the screen samples and deadline. Exclude that injected scan from
+   the quiet report count. The boolean before the rule in the
+   summary indicates this injection.
+4. For each held start also subtract the untouched baseline for
+   the same bank instead of the held calibration, then repeat
+   margin 18. This changes the recorded offsets without modeling
+   any change to analog settling.
+5. Count actual corrections, clear scans with corrections in effect,
+   threshold crossings on shifted sensors and reports on clear
+   scans through 1,041. As positive controls repeat the eight-scan
+   drops and one-scan local rise from 151 on flat input, with
+   144 and 220 on electrode 67.
+
+See the [results](../../FINDINGS.md#152-do-the-constructed-drops-resemble-idle-noise).

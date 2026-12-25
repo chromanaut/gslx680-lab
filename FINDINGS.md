@@ -6468,3 +6468,65 @@ of the delay.
 Before tightening admission again, compare the constructed drops
 with the depth, duration and spatial extent of negative signals
 in recorded idle and held starts.
+
+## 152. Do the constructed drops resemble idle noise?
+
+**No idle start came close to qualifying for lift correction.**
+The deepest five-scan drop was 4 counts on the A4 and 12 on the
+Lite. Even the more permissive rule requires one sensor to drop
+by 180. The deep drops appeared when a finger was present during
+calibration and then lifted.
+
+The [offline comparison](docs/experiments/startup.md#152-compare-negative-drops-with-recorded-starts)
+uses positive numbers for drop magnitudes. Each range spans the
+individual starts. Duration counts consecutive clear scans at a
+depth of at least 180 on one sensor. Width counts the center and
+neighbors sustaining drops of at least 180 and 64 respectively.
+
+| Input | Starts | Deepest sample | Five-scan depth | Duration | Width |
+|---|---:|---:|---:|---:|---:|
+| [A4 idle](examples/grid-onsets-idle-a4.log.gz) | 2 | 8–10 | 3–4 | 0 | 0 |
+| Lite idle | 18 | 13–23 | 3–12 | 0 | 0 |
+| [A4 held](examples/grid-onsets-a4.log.gz), clear intervals | 8 | 260–372 | 254–354 | 408–680 | 3–6 |
+| Lite held, clear intervals | 50 | 501–856 | 488–846 | 155–679 | 4–9 |
+| [Constructed drops](#151-can-we-check-the-startup-baseline-only-on-the-first-report) | 2 | 280 | 280 | 8 | 4 |
+
+### Did the correction create a touch?
+
+Current and immediate margin 18 applied zero corrections across
+20 idle starts and 78 separate 32-scan reference checks. Repeating
+each with a simulated Home press on the first scan also gave zero
+corrections and no subsequent reports.
+
+During held starts, 4 of 8 A4 trials and 39 of 50 Lite trials
+interrupted recovery. Current corrected 6 A4 and all 50 Lite
+starts. Margin 18 corrected all 58. Across 5,340 A4 and 23,615
+Lite clear scans with that correction active, shifted sensors
+peaked at 140 and 139 respectively. No clear scan produced a
+report. Both constructed drops reached 262 after correction
+and produced false touches on all 12 return scans.
+
+Replaying the same gestures against the separate untouched
+calibration reduced the largest five-scan drop to 31 on the A4
+and 103 on the [Lite](examples/secondary-pairs-a4lite.log.gz)
+(round 3, electrode 61, scans 1,031–1,035). None of the 58
+replays applied a correction.
+That separates the effect of calibrating under a finger from
+the signal left behind after it lifts.
+
+### How much idle time did we check?
+
+Each complete idle start covered 1,024 scans within the
+recovery window. That gives 2,048 A4 scans and 18,432 Lite scans,
+roughly 38 seconds and 5 minutes 41 seconds at the
+[periods measured in experiment 50](#50-does-the-combined-touch-program-fit-in-one-scan).
+The short checks add 320 and 2,176 scans respectively. Replays
+reuse the same observations. The overnight recorder retained
+maxima and reports, so it cannot establish five consecutive
+negative readings on an individual sensor.
+
+Keep the constructed drops as stress tests. These short captures
+cannot rule out a rare disturbance, particularly on the marked A4.
+Before adding another filter, check immediate margin 18 against
+Current during active touches across all 58 starts. A quiet screen
+alone cannot reveal an extra finger beside a real one.
