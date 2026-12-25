@@ -3900,3 +3900,42 @@ python3 -m tools.distant_sim --margin
    ```
 
 See the [results](../../FINDINGS.md#154-does-the-controller-reproduce-the-smaller-lift-margin).
+
+## 155. Time the paused lift search
+
+Replay the [Lite capture](../../examples/margin-replay-a4lite.log.gz).
+Only the last command requires LLVM and `qemu-system-sparc`.
+
+```sh
+python3 -m lab.held examples/margin-replay-a4lite.log.gz
+python3 -m unittest tests.test_margin_timing tests.test_rise_probe
+python3 -m tools.distant_sim --margin-timing
+```
+
+To repeat on a reader, follow the [setup](../reader.md). Leave the
+display and bezel clear. The RAM bridge resets the controller once
+per input bank and reboots the reader at the end.
+
+```sh
+./build.sh
+python run.py a4lite captures/margin-replay-a4lite.log --held-start margin-replay
+python -m lab.held captures/margin-replay-a4lite.log
+```
+
+1. Assemble the [timing probe](../../firmware/margin_replay.s) in
+   pages 0–31. Load fourteen grids in pages 32–63. The instrumented
+   QEMU copy moves the table to `0x200000` to make room for logging.
+   On the Lite check every recorded grid against the expected
+   input at the original table location.
+2. Run [eight cases](../../lab/margin_probe.py) from reset. Compare
+   an isolated leader, dense weak neighbors and a corner, then
+   check a strong addition, overflow including Home and a return
+   exactly at threshold. Repeat the pair and twelve-peak cases
+   from [129](#129-time-secondary-peak-checks).
+3. Require consecutive scans 17–30 with completed waits. Check the
+   correction state, initial and added shifts, peak, positions by ID,
+   report header and pulse decisions. Compare the shortest wait on
+   scans 22–30 with the empty wait from
+   [42](../../FINDINGS.md#42-do-the-two-contact-calculations-fit-in-one-scan).
+
+See the [results](../../FINDINGS.md#155-does-the-paused-lift-search-fit-in-one-scan).

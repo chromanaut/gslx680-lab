@@ -4,6 +4,7 @@ from functools import partial
 
 from lab import onset_baseline, peak_support, rise_tracking, secondary_probe
 from lab.distant_probe import grid
+from lab.peaks import NEIGHBORS
 from lab.retap_deficit import Correction
 from lab.rise_probe import proposal
 
@@ -51,3 +52,32 @@ def cases():
         yield f"false hold {neighbor}", onset_baseline.burst([grid()] * 21, 1, neighbor=neighbor)
     for leader in range(140):
         yield f"neighborhood {leader}", neighborhood(leader)
+
+
+def timing_cases():
+    """Experiment 155. Fourteen scans per reset, including the decision at 22."""
+    touch = grid(contact=(140,))
+    weak = dict.fromkeys(range(50, 80), -116)
+    dense = proposal(grid(), weak | {62: -180})
+    # Force a full three-row retry on each quiet scan without finding a pair.
+    isolated = proposal(dense, dict.fromkeys(NEIGHBORS[62], 116))
+    yield "retry", (touch,) + (isolated,) * 13
+    yield "dense", (touch,) + (dense,) * 13
+    corner = neighborhood(139)
+    yield "corner", corner + (corner[-1],) * 8
+
+    # The weak neighbor precedes the leader in raw order. A later strong
+    # drop cannot join until the sixth quiet scan, and then only once.
+    pair = proposal(grid(), {62: -384, 57: -116})
+    late = proposal(pair, {77: -180})
+    prefix = (touch, pair) + (late,) * 4
+    yield "join", prefix + (late,) * 8
+    wide = proposal(pair, dict.fromkeys((*range(10), 140), -180))
+    yield "overflow", (touch, pair) + (wide,) * 12
+    # A supported corrected peak exactly at 180 blocks the pending join.
+    tap = proposal(late, {62: 198, 67: 64, 72: 64, 66: 32})
+    yield "return", prefix + (tap,) * 6 + (late,) * 2
+    # Keep a paired return and the expensive descending-limit control.
+    controls = dict(secondary_probe.timing_cases())
+    for name in ("separate", "distinct limits"):
+        yield name, controls[name]

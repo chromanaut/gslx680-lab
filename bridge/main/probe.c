@@ -100,7 +100,7 @@ static bool upload(const uint8_t* image, size_t n) {
 // Each fixed bank uses pages 32..63. Index the two 64-byte writes per
 // page separately so identical payloads need only one copy in bridge RAM.
 static bool upload_fixed(unsigned bank) {
-  enum { BANKS = 32, STRIDE = 32 * 2 * 2 };
+  enum { BANKS = 40, STRIDE = 32 * 2 * 2 };
   _Static_assert(sizeof fixed_index == BANKS * STRIDE, "unexpected fixed bank count");
   if (bank >= BANKS) return false;
   const uint8_t* index = fixed_index + bank * STRIDE;
@@ -232,6 +232,7 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 #define HELD_RISE ((char)0x82)
 #define HELD_SECONDARY ((char)0x83)
 #define HELD_LIVE_PAIRS ((char)0x84)
+#define HELD_MARGIN ((char)0x85)
 #define HELD_GRID 0x0d
 #define HELD_REFERENCE 0x0b
 #define HELD_FOLLOW 0x0c
@@ -240,7 +241,7 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 #define HELD_SECOND 0x08
 
 // HELD_NEIGHBORHOOD uses the second-lowest image with two more rows from the same scan slot.
-static bool held_snapshot(char tag) { return tag == HELD_SECONDARY || tag == HELD_LIVE_PAIRS; }
+static bool held_snapshot(char tag) { return tag == HELD_SECONDARY || tag == HELD_LIVE_PAIRS || tag == HELD_MARGIN; }
 static bool held_timed(char tag) {
   return tag == HELD_DISTANT || tag == HELD_INJECTED || tag == HELD_SINGLE || tag == HELD_RISE ||
          held_snapshot(tag);
@@ -260,6 +261,7 @@ static uint32_t held_signature(char tag) {
   if (tag == HELD_RISE) return 0x47534c54;
   if (tag == HELD_SECONDARY) return 0x47534c57;
   if (tag == HELD_LIVE_PAIRS) return 0x47534c58;
+  if (tag == HELD_MARGIN) return 0x47534c5a;
   if (tag == HELD_EIGHT) return SHORT_SIGNATURE;
   if (held_second(tag)) return SECOND_SIGNATURE;
   if (tag == 'P') return 0x47534c3f;
@@ -295,6 +297,7 @@ static bool held_sums(char tag, unsigned first, uint32_t index, char phase) {
   if (tag == HELD_RISE) label = 'v';
   if (tag == HELD_SECONDARY) label = 'w';
   if (tag == HELD_LIVE_PAIRS) label = 'x';
+  if (tag == HELD_MARGIN) label = 'y';
   if (tag == HELD_NEIGHBORHOOD) label = 'n';
   if (tag == HELD_SECOND) label = 'S';
   if (tag == HELD_EIGHT) label = '8';
@@ -318,6 +321,9 @@ static bool held_start(char tag, unsigned first, char phase, unsigned fixture) {
       break;
     case HELD_LIVE_PAIRS:
       if (!upload(secondary_live, sizeof secondary_live)) return false;
+      break;
+    case HELD_MARGIN:
+      if (fixture >= 8 || !upload(margin_replay, sizeof margin_replay) || !upload_fixed(32 + fixture)) return false;
       break;
     case HELD_SECONDARY:
       if (fixture >= 8 || !upload(secondary_replay, sizeof secondary_replay) || !upload_fixed(24 + fixture)) return false;
@@ -1379,6 +1385,9 @@ void app_main(void) {
           } else if (selection >= '0' && selection <= '7') {
             fixture = selection - '0';
             cmd = HELD_SECONDARY;
+          } else if (selection >= '!' && selection <= '(') {
+            fixture = selection - '!';
+            cmd = HELD_MARGIN;
           } else if (selection == 'S') {
             cmd = HELD_LIVE_PAIRS;
           } else if (selection != 'L') {
