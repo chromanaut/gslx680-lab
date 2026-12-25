@@ -3824,3 +3824,38 @@ python3 -m unittest tests.test_drop_coverage
    144 and 220 on electrode 67.
 
 See the [results](../../FINDINGS.md#152-do-the-constructed-drops-resemble-idle-noise).
+
+## 153. Audit active contacts after lift
+
+```sh
+python3 -m lab.active_audit
+python3 -m unittest tests.test_active_audit
+```
+
+1. Replay all 1,025 scans of each held start from
+   [152](#152-compare-negative-drops-with-recorded-starts).
+   Current keeps a 64-count margin. After an interruption the
+   candidate allows one stable 180-count drop and a stable
+   116-count neighbor to qualify together, retaining 18 counts
+   on corrected cells. Keep the approach, pair and ID rules fixed.
+2. Compute separate reference peaks and centroids using each
+   recording’s untouched calibration for the matching scan bank.
+   Require identical model outputs until the first clear reference
+   scan. Check every scan for extra points, cancellation, Home
+   and a pulse whenever the current or previous report has a point.
+   Require silence at the end.
+3. After lift, track the reference positions and match each
+   reported point to its nearest reference on that scan. Reject
+   ties and duplicate matches. Compare IDs across models and
+   on consecutive reports of the same reference finger. Count a
+   paired scan as two contact samples. Separate pair misses at
+   the first, last and interior scans.
+4. Group consecutive scans with any reference point into one
+   interval. Compare reported samples, distinct runs, start delay
+   and end shortfall. Count every transition to no points while
+   the reference remains active as an early release.
+5. Compare Euclidean distances to the reference and between
+   models on shared samples. Score added points separately.
+   Summaries use sensor units and the nearest-rank 95th percentile.
+
+See the [results](../../FINDINGS.md#153-does-the-smaller-lift-margin-preserve-active-contacts).
