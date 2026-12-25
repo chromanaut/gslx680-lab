@@ -3990,3 +3990,46 @@ python -m lab.margin_live captures/margin-lifts-a4.log
    each decision to measure peak and neighbor rises.
 
 See the [results](../../FINDINGS.md#156-can-the-marked-a4-recover-a-gentle-return-after-an-interruption).
+
+## 157. Vary the age of the clear reference
+
+Run the [offline comparison](../../lab/reference_age.py) on the
+[marked A4 capture](../../examples/margin-lifts-a4.log.gz). No
+reader or toolchain is required.
+
+```sh
+python3 -m lab.reference_age
+python3 -m lab.reference_age --controls
+python3 -m unittest tests.test_reference_age
+```
+
+1. Replay the first interrupted hold with the 18-count correction.
+   From the return cue, find the shortest gap between a quiet
+   reading and a corrected peak of at least 180 that passes all
+   four rise checks. Search back at most 32 intervals. Discard
+   history on a raw contact, Home or a change of correction.
+   This search diagnoses what was possible.
+2. Separately run the live rule, Wait and twelve alternatives from
+   startup. The alternatives add a fallback to Wait. Keep the last
+   1–12 consecutive rows with corrected screen peak below 116.
+   When a shifted peak enters 116–179 with a full queue, save the
+   oldest row. Depth 1 selects the most recent quiet reading.
+3. At each corrected crossing, try the saved row only if the normal
+   rise check fails. Accept it up to 32 scans after it was sampled.
+   A raw contact, Home, changed shifts, return below 116 or a
+   successful admission clears the fallback. An accepted contact
+   uses the usual continuation and release rules. No cue or
+   untouched calibration enters the detector.
+4. Score the return against the same samples under the untouched
+   calibration. Count active samples covered and reports outside
+   that reference separately. Check the two constructed returns
+   to zero with a one-scan neighbor rise.
+5. With `--controls`, compare Wait and depths 3, 10 and 11 on
+   the complete idle and held starts from
+   [152](#152-compare-negative-drops-with-recorded-starts) and
+   [156](#156-check-live-returns-on-the-marked-a4). Count changed
+   scans, including positions, IDs and pulses. Check for unexpected
+   Home or cancellation, pulse on contact and first release, and
+   silence at the end.
+
+See the [results](../../FINDINGS.md#157-how-long-must-the-clear-reference-survive).
