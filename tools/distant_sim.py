@@ -56,10 +56,14 @@ def verify(out, name, rows, *, program="distant"):
         raise ValueError("simulator code overlaps fixed inputs")
     inputs = b"".join(struct.pack(">I", word) for (word,) in struct.iter_unpack("<I", raw))
     (out / "sim.bin").write_bytes(code.ljust(base, b"\0") + inputs)
-    capture_shifts = program in ("rise", "secondary", "secondary_live")
+    capture_shifts = program in ("rise", "secondary", "secondary_live", "margin")
     records = boundary_sim.record(out, 17, len(rows), name, shifts=True, history=capture_shifts, slots=timed)
     history = (out / "history").read_bytes() if capture_shifts else None
-    if program == "secondary" or timed:
+    if program == "margin":
+        from lab.margin_probe import predictions
+
+        expected = list(predictions(rows))
+    elif program == "secondary" or timed:
         expected = list(rise_tracking.predictions(rows, recovered_points=partial(peak_support.select, "Separate")))
     else:
         expected = list(rise_tracking.predictions(rows, program))
@@ -108,21 +112,36 @@ def full_grids():
             print("Scan 23", frames[6].report)
 
 
+def check_live(tmp, program, name, rows):
+    # Cache by length so every trial runs from reset through its actual last scan.
+    out = Path(tmp) / f"{program}-{len(rows)}"
+    if not out.exists():
+        out.mkdir()
+        assemble(out, count=len(rows), names=(program,))
+    return verify(out, name, rows, program=program)
+
+
+def margin():
+    from lab.drop_coverage import recordings
+    from lab.margin_probe import cases
+
+    with TemporaryDirectory() as tmp:
+        check = partial(check_live, tmp, "margin")
+        fixed = [len(check(name, rows)) for name, rows in cases()]
+        print(len(fixed), "fixed cases,", sum(fixed), "scans")
+        held = [len(check(f"{device} {name}/{n}", tuple(f.samples for f in frames)))
+                for device in ("a4", "a4lite")
+                for kind, name, n, frames, _ in recordings(device) if kind == "held"]
+        print(len(held), "held starts,", sum(held), "scans")
+
+
 def secondary():
     from lab.ids import RECORDINGS
     from lab.local_noise import samples
     from lab.secondary_probe import cases
 
     with TemporaryDirectory() as tmp:
-        def check(name, rows):
-            # Each trial starts at reset. Stop on its actual last scan, even
-            # for short masked returns and recordings longer than 1025 scans.
-            out = Path(tmp) / str(len(rows))
-            if not out.exists():
-                out.mkdir()
-                assemble(out, count=len(rows), names=("secondary",))
-            return verify(out, name, rows, program="secondary")
-
+        check = partial(check_live, tmp, "secondary")
         for name, rows in cases():
             check(name, rows)
         audit = rise_tracking.Audit()
@@ -241,6 +260,7 @@ if __name__ == "__main__":
     modes.add_argument("--sweep", action="store_true", help="move one pre-lift pulse across all 141 channels")
     modes.add_argument("--rise-sweep", action="store_true", help="check peak rises at all 140 screen cells")
     modes.add_argument("--full-grids", action="store_true", help="run guarded recovery on complete recordings")
+    modes.add_argument("--margin", action="store_true", help="check paused lift margins and weak neighbors")
     modes.add_argument("--secondary", action="store_true", help="check separate support on recovered peaks")
     modes.add_argument("--secondary-timing", action="store_true", help="check the fixed-grid timing probe")
     modes.add_argument("--gentle-holds", action="store_true", help="check sustained center holds")
@@ -259,6 +279,8 @@ if __name__ == "__main__":
         secondary_timing(args.secondary_live)
     elif args.secondary_timing:
         secondary_timing()
+    elif args.margin:
+        margin()
     elif args.secondary:
         secondary()
     elif args.full_grids:

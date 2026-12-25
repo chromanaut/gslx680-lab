@@ -268,6 +268,9 @@ Run `python3 -m lab.drop_coverage` to
 Run `python3 -m lab.active_audit` to
 [check active fingers, positions and releases after held starts](experiments/startup.md#153-audit-active-contacts-after-lift).
 
+Run `python3 -m tools.distant_sim --margin` to
+[compare the paused lift correction with Python in QEMU](experiments/startup.md#154-check-the-paused-lift-correction-in-sparc).
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

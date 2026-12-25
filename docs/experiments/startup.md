@@ -3859,3 +3859,44 @@ python3 -m unittest tests.test_active_audit
    Summaries use sensor units and the nearest-rank 95th percentile.
 
 See the [results](../../FINDINGS.md#153-does-the-smaller-lift-margin-preserve-active-contacts).
+
+## 154. Check the paused lift correction in SPARC
+
+Use LLVM and `qemu-system-sparc` for the [lab probe](../../firmware/margin.s).
+No reader is needed.
+
+```sh
+python3 -m unittest tests.test_margin_probe
+python3 -m tools.distant_sim --margin
+```
+
+1. Start with [secondary](../../firmware/secondary.s). Keep the
+   ordinary five-scan search. After a pause, count strong drops and
+   check the 12-cell limit before excluding Home. With exactly one
+   screen leader, repeat the stability check on its row and adjacent
+   rows. Accept only physical neighbors with all five samples from
+   −1,536 through −116 and a span of at most 64. Leave 18 counts on
+   each accepted cell. Only strong drops can join on the next scan.
+2. Run the [controls](../../lab/margin_probe.py) from reset. Sweep
+   every leader with all other cells at −116. Check the span and
+   amplitude limits, a second pause, Home, initial and follow-up
+   overflow, contact vetoes and the last eligible scan (1,040).
+   Keep both false holds from [151](#151-check-the-baseline-when-a-finger-appears).
+3. Replay all held starts from [152](#152-compare-negative-drops-with-recorded-starts).
+   Use the recorded differences after calibration. Compare reports
+   including IDs, Home and cancellation, status, GPIO decision and
+   every post-scan shift with `Correction(18)` and the Separate
+   peak check. This measures agreement with the model. Timing and
+   physical touch accuracy require separate checks.
+4. To check room for a future timing probe, assemble this temporary
+   wrapper with `llvm-mc -triple=sparc -filetype=obj -I firmware`.
+   Measure the uninstrumented `.text` section against the first fixed
+   input at `0x1000`. Keep the wrapper out of device builds.
+
+   ```asm
+   .set SECONDARY_TIMING, 1
+   .include "fixed_input.inc"
+   .include "margin.s"
+   ```
+
+See the [results](../../FINDINGS.md#154-does-the-controller-reproduce-the-smaller-lift-margin).

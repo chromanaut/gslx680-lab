@@ -6591,3 +6591,30 @@ These recordings helped select the rule. Next check the paused
 correction in simulation against fixed inputs and the Python model.
 Keep the [constructed returns to zero](#151-can-we-check-the-startup-baseline-only-on-the-first-report)
 as explicit failure cases. Fresh device checks are still needed.
+
+## 154. Does the controller reproduce the smaller lift margin?
+
+Yes. The [lab program](firmware/margin.s) matched the
+[Python model](lab/margin_probe.py) on **63,951 scans** in QEMU.
+That includes 4,501 scans across 196 fixed cases and 59,450 scans
+from 58 recorded A4 and Lite held starts. Every report, recovery
+state, peak, interrupt decision and all 141 shifts agreed on each
+scan. This isolates the lift correction with the existing secondary
+peak checks. The later approach and mixed-pair rules from
+[153](#153-does-the-smaller-lift-margin-preserve-active-contacts)
+remain offline.
+
+After a pause, a single 180-count drop and a neighboring 116-count
+drop produced shifts of 162 and 98. The sweep admitted only the
+physical neighbors of each of the 140 possible leaders. Home still
+counted toward overflow before exclusion. Ordinary recovery kept
+its 64-count margin. Both [constructed false holds](#151-can-we-check-the-startup-baseline-only-on-the-first-report)
+also appeared on the controller for **12 of 12 scans** each.
+
+The program grew from 3,836 to 4,040 bytes (30 to 32 pages).
+Adding the existing fixed inputs and timing stores in a trial
+assembly took 4,092 bytes, leaving four bytes before the input
+table. Check timing on the controller before trying live gestures.
+The release program is unchanged.
+
+See the [simulation procedure](docs/experiments/startup.md#154-check-the-paused-lift-correction-in-sparc).
