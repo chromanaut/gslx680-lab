@@ -94,7 +94,7 @@ def starts_from_log(path, *, expected=None):
                 frames = []
             if line.strip() == "end":
                 break
-            if tag in ("g", "d", "x"):
+            if tag in ("g", "d", "x", "z"):
                 start = held.Start(line.strip(), reference, tag=tag)
                 reference = start.means if reference is None else None
             elif tag in ("t", "u", "v", "w", "y"):

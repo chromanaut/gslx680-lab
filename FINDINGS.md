@@ -6655,3 +6655,63 @@ The single return, pair and cancellation each produced one release
 pulse decision on scan 29 and silence on scan 30. These results
 support trying live gestures. Fixed inputs cannot establish touch
 accuracy or verify the electrical pulse on GPIO9.
+
+## 156. Can the marked A4 recover a gentle return after an interruption?
+
+**It missed the entire gentle hold.** In the [marked A4 run](examples/margin-lifts-a4.log.gz)
+a finger held at startup was joined by a bottom tap. After both fingers
+lifted, the controller applied the new correction. The untouched
+calibration showed a center contact on 320 scans after the gentle
+return cue. The corrected peak also reached 180 on all 320, yet none
+became a report.
+
+The rise check explains the miss. It compares the peak and its
+neighbors with a recent clear reading, subtracting the median change
+across the screen. With a slow approach, that reading can already
+contain part of the touch. Even the largest measured rises across
+those 320 scans fell short of the requirements.
+
+| Rise in counts | Required | Live rule | Wait in replay |
+|---|---:|---:|---:|
+| Peak | 64 | 31 | 46 |
+| Second strongest neighbor | 64 | 17 | 25 |
+| Third strongest neighbor | 32 | 12 | 16 |
+
+Each maximum is independent. [Wait](#140-can-a-slow-approach-keep-the-last-clear-reading)
+retains the clear reading for up to eight scans. Neither Wait nor
+the additional Grow4 check recovered this hold. Lowering the
+correction margin alone cannot rescue a peak that already clears
+the level check.
+
+### What did the smaller margin change?
+
+For the normal return the live program produced **349 of 386**
+reference samples in one contact. It started on time and released
+37 scans early. Of the misses, 24 fell below 180 after correction
+and 13 crossed 180 but failed the rise check. Replaying the same
+readings with the previous lab rule gave 344 samples. Admitting
+weaker neighbors while keeping 64 counts gave 334. Only the
+18-count version ran on the A4.
+
+On the [earlier Lite hold](examples/gentle-center-a4lite.log.gz)
+from round 1, the new correction alone still gave 127 of 412 scans
+in 39 runs. With Wait the 64-count rule gave 335 in nine runs and
+the 18-count rule gave 411 in one. This explains why the
+[full offline result](#153-does-the-smaller-lift-margin-preserve-active-contacts)
+does not transfer directly to the current controller.
+
+### Did the recorder lose any scans?
+
+All 5,716 scans from the [idle](examples/margin-idle-a4.log.gz)
+and gesture recordings matched Python and QEMU. Both untouched
+starts stayed quiet through expiry. The hands-off return had zero
+reports and pulse decisions after the cue. The normal contact had
+one release pulse followed by silence. No unexpected Home, extra
+finger or cancellation appeared. The pulse decisions describe
+controller output. Electrical delivery was not measured.
+
+The [procedure](docs/experiments/startup.md#156-check-live-returns-on-the-marked-a4)
+uses an untouched calibration as a comparison on the same readings.
+One trial per cue cannot estimate a miss rate. Next compare longer
+clear references with the recorded slow approach and the constructed
+false holds before changing the rise thresholds.

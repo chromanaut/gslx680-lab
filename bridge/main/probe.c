@@ -233,6 +233,7 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 #define HELD_SECONDARY ((char)0x83)
 #define HELD_LIVE_PAIRS ((char)0x84)
 #define HELD_MARGIN ((char)0x85)
+#define HELD_MARGIN_LIVE ((char)0x86)
 #define HELD_GRID 0x0d
 #define HELD_REFERENCE 0x0b
 #define HELD_FOLLOW 0x0c
@@ -241,7 +242,9 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 #define HELD_SECOND 0x08
 
 // HELD_NEIGHBORHOOD uses the second-lowest image with two more rows from the same scan slot.
-static bool held_snapshot(char tag) { return tag == HELD_SECONDARY || tag == HELD_LIVE_PAIRS || tag == HELD_MARGIN; }
+static bool held_snapshot(char tag) {
+  return tag == HELD_SECONDARY || tag == HELD_LIVE_PAIRS || tag == HELD_MARGIN || tag == HELD_MARGIN_LIVE;
+}
 static bool held_timed(char tag) {
   return tag == HELD_DISTANT || tag == HELD_INJECTED || tag == HELD_SINGLE || tag == HELD_RISE ||
          held_snapshot(tag);
@@ -262,6 +265,7 @@ static uint32_t held_signature(char tag) {
   if (tag == HELD_SECONDARY) return 0x47534c57;
   if (tag == HELD_LIVE_PAIRS) return 0x47534c58;
   if (tag == HELD_MARGIN) return 0x47534c5a;
+  if (tag == HELD_MARGIN_LIVE) return 0x47534c5b;
   if (tag == HELD_EIGHT) return SHORT_SIGNATURE;
   if (held_second(tag)) return SECOND_SIGNATURE;
   if (tag == 'P') return 0x47534c3f;
@@ -298,6 +302,7 @@ static bool held_sums(char tag, unsigned first, uint32_t index, char phase) {
   if (tag == HELD_SECONDARY) label = 'w';
   if (tag == HELD_LIVE_PAIRS) label = 'x';
   if (tag == HELD_MARGIN) label = 'y';
+  if (tag == HELD_MARGIN_LIVE) label = 'z';
   if (tag == HELD_NEIGHBORHOOD) label = 'n';
   if (tag == HELD_SECOND) label = 'S';
   if (tag == HELD_EIGHT) label = '8';
@@ -321,6 +326,9 @@ static bool held_start(char tag, unsigned first, char phase, unsigned fixture) {
       break;
     case HELD_LIVE_PAIRS:
       if (!upload(secondary_live, sizeof secondary_live)) return false;
+      break;
+    case HELD_MARGIN_LIVE:
+      if (!upload(margin_live, sizeof margin_live)) return false;
       break;
     case HELD_MARGIN:
       if (fixture >= 8 || !upload(margin_replay, sizeof margin_replay) || !upload_fixed(32 + fixture)) return false;
@@ -1388,6 +1396,8 @@ void app_main(void) {
           } else if (selection >= '!' && selection <= '(') {
             fixture = selection - '!';
             cmd = HELD_MARGIN;
+          } else if (selection == 'M') {
+            cmd = HELD_MARGIN_LIVE;
           } else if (selection == 'S') {
             cmd = HELD_LIVE_PAIRS;
           } else if (selection != 'L') {

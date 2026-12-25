@@ -3939,3 +3939,54 @@ python -m lab.held captures/margin-replay-a4lite.log
    [42](../../FINDINGS.md#42-do-the-two-contact-calculations-fit-in-one-scan).
 
 See the [results](../../FINDINGS.md#155-does-the-paused-lift-search-fit-in-one-scan).
+
+## 156. Check live returns on the marked A4
+
+Replay the [idle](../../examples/margin-idle-a4.log.gz) and
+[gesture](../../examples/margin-lifts-a4.log.gz) captures. Only the
+last command requires LLVM and QEMU.
+
+```sh
+python3 -m lab.held examples/margin-idle-a4.log.gz
+python3 -m lab.margin_live
+python3 -m unittest tests.test_margin_live
+python3 -m tools.distant_sim --margin-live examples/margin-idle-a4.log.gz examples/margin-lifts-a4.log.gz
+```
+
+To record again, follow the [reader setup](../reader.md). The
+[4,060-byte lab program](../../firmware/margin_live.s) uses live
+input with the same tracking slots as [155](#155-time-the-paused-lift-search).
+Keep the display and Home clear through both idle starts. The
+reader reboots after each capture.
+
+```sh
+./build.sh
+python run.py a4 captures/margin-idle-a4.log --held-start margin-idle
+python run.py a4 captures/margin-lifts-a4.log --held-start margin-lifts
+python -m lab.margin_live captures/margin-lifts-a4.log
+```
+
+1. In each round wait for “Hold center” and keep a finger there
+   through calibration. At “Tap bottom” tap once with the other
+   hand about 1 cm above the bottom of the visible display.
+   Keep the center finger down until “Lift all”.
+2. Return to the same spot gently, normally or leave it clear,
+   following the cue for that round. At “Slow lift center” take
+   about a second to lift. Wait for the next placement cue.
+3. Check every grid for consecutive scans, completed waits, correct
+   shifts, positions by ID, Home, cancellation and pulse decisions.
+   Compare each return with the matching bank of the untouched
+   calibration. Count missed and extra samples, runs, release
+   pulses and the last report relative to the last reference point.
+4. [Replay](../../lab/margin_live.py) each recording from startup.
+   Previous uses the original 64-count lab rule. Neighbor64 adds
+   weak neighbors and Neighbor18 also changes the margin. Wait64
+   and Wait18 retain the clear reading during a gradual approach.
+   Grow18 adds the four-scan history check to Wait18. Keep mixed
+   pairs disabled. Check the A4 slots against Neighbor18 and the
+   earlier Lite slots against Previous.
+5. On missed reference samples distinguish a corrected peak below
+   180 from a rejected crossing. Use the clear reading from before
+   each decision to measure peak and neighbor rises.
+
+See the [results](../../FINDINGS.md#156-can-the-marked-a4-recover-a-gentle-return-after-an-interruption).
