@@ -3627,3 +3627,43 @@ and Home exclusion. Apply corrections on the following scan.
    contact can continue without passing those checks again.
 
 See the [results](../../FINDINGS.md#147-can-better-lift-correction-recover-the-missed-a4-retaps).
+
+## 148. Sweep the lift correction margin
+
+Run the [offline sweep](../../lab/margin_sweep.py) and the separate
+control sets. No reader is needed.
+
+```sh
+python3 -m lab.margin_sweep
+python3 -m lab.margin_sweep --controls
+python3 -m lab.margin_sweep --lifts
+python3 -m unittest tests.test_margin_sweep
+```
+
+1. Keep the [147 Neighbor rule](#147-separate-lift-correction-from-retap-confirmation)
+   and sweep every integer margin from 0 to 64 after interruption.
+   Subtract the margin from the magnitude of each qualifying
+   electrode’s least negative reading. Keep the five-scan window,
+   stability limit, 180-count touch threshold and Wide confirmation.
+2. Count the reported upper samples of A4 retap 3 on startup 3
+   alone and on startup 7 beside bottom. Repeat the paired check
+   with Lite retap 5 on startup 3. Group consecutive margins with
+   identical reported sample indices.
+3. Separately repeat the old eight-scan correction on trial 2 from
+   [experiment 27](../../FINDINGS.md#27-what-happens-with-a-finger-down-at-startup).
+   Vary only the margin after that decision on the 20 recorded
+   electrodes. Exclude the next setup hold. This checks what would
+   happen if the margin also changed on uninterrupted starts.
+4. Simulate Home for one scan. Drop 62 by 180 through 244 counts
+   and 67 by 116 or 180. Drop 72 and 77 by 64 and 32. After five
+   identical scans return all cells to zero and count screen reports
+   for 12 scans. Repeat with only four disturbed scans, then with
+   five scans and no drop on 72 or 77.
+5. With `--controls`, compare Current, 18 and Both (zero margin)
+   on the original recordings and 208 transfers from 147. Reuse
+   the [90 disturbances](#114-compare-recovery-combinations) and
+   [80 simulated fades](#141-check-slow-lifts-on-the-lite).
+   With `--lifts`, repeat the [partial and staggered lifts](#143-stress-second-contacts-beside-one-finger).
+   Check extra reports, ID changes, missed samples and release timing.
+
+See the [results](../../FINDINGS.md#148-how-much-lift-margin-can-interrupted-starts-retain).

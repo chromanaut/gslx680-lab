@@ -6176,3 +6176,77 @@ Keep this offline. The margin originally prevented an early report
 in [lift recovery](REVERSE_ENGINEERING.md#one-correction-after-lift).
 Check smaller margins against partial lifts and negative disturbances
 before using a stronger correction on the controller.
+
+## 148. How much lift margin can interrupted starts retain?
+
+**18 counts kept all eight recovered A4 retaps, but made a false
+contact easier to trigger.** Keep the controller unchanged.
+The [sweep](docs/experiments/startup.md#148-sweep-the-lift-correction-margin)
+varied the amount withheld from the lift correction after an
+interruption. The touch threshold stayed at 180.
+
+### Where did the limit come from?
+
+With [A4 retap 3](examples/grid-onsets-a4.log.gz) on startup 7
+beside a simulated bottom hold, only the final sample could join
+the pair. It registered at margins 0–18 and disappeared at 19–64.
+On its original startup without the bottom hold, all three samples
+registered through 36, one through 43 and none above 43. The
+[Lite sample lost in 147](#147-can-better-lift-correction-recover-the-missed-a4-retaps)
+returned at every margin from 1 through 64.
+
+Current uses the original two-electrode qualification and keeps 64
+counts. Both reduced-margin columns allow the weaker stable neighbor
+from 147. The 208 transfers reuse the same gestures across startups.
+
+| Replay | Current | 18 counts | Zero margin |
+|---|---:|---:|---:|
+| Original A4 retaps / 6 | 4 | 5 | 5 |
+| A4 alone, gestures / 56 | 40 | 51 | 51 |
+| A4 beside bottom, gestures / 56 | 42 | 50 | 50 |
+| A4 paired samples / 972 | 905 | 932 | 935 |
+| Lite paired samples / 1,944 | 1,891 | 1,895 | 1,897 |
+| Previously detected samples lost | 0 | 0 | 1 |
+| Split holds / 80 simulated fades | 12 | 6 | 2 |
+| Late releases / 80 simulated fades | 0 | 0 | 3 |
+
+All rules retained the six original Lite retaps and all 40 Lite
+gestures in each transfer condition. No transfer added an extra
+finger, switched the bottom ID or released late. All 128 partial
+lifts preserved the surviving ID and release. Each rule had both
+fingers down for 21 of 24 measured lift setups. All 63 disturbances
+on those pairs passed. The separate 90 disturbed retaps still
+produced 38 early and 47 late screen samples under each rule, with
+no added pairs.
+
+### Can a false correction persist?
+
+Yes. After a simulated Home press, four neighboring electrodes
+dropped for five scans and returned to zero. The model treated the
+drop as a lift. The correction then pushed a zero reading up to
+threshold and the returning neighbors supplied the required rise.
+Every failing case reported a finger throughout the following 12
+clear scans. We stopped measuring there.
+
+| Smallest drop on 62 producing a false contact | 67 drops 116 | 67 drops 180 |
+|---|---:|---:|
+| Current | None through 244 | 244 |
+| Neighbor, 64 counts | 244 | 244 |
+| Neighbor, 18 counts | 198 | 198 |
+| Neighbor, zero margin | 180 | 180 |
+
+Four scans were too short to learn the drop. Keeping electrodes
+72 and 77 quiet also prevented every false report. These are
+constructed signals. Their frequency on a reader is unknown.
+
+The [old two-row recording](examples/held-touch.log.gz) also
+shows why a global reduction would be risky. In trial 2 the
+eight-scan model needed at least 53 counts of margin to stay below
+180 on scan 314, just before the tap. With 18 it reached 214, and
+the post-tap peak reached 197. The new comparison leaves uninterrupted
+starts at 64.
+
+Next test whether waiting for more clear readings before applying
+the stronger correction can reject short disturbances without
+missing quick retaps. Include longer drops to expose the limit of
+a timing check.

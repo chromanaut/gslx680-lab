@@ -245,6 +245,10 @@ Run `python3 -m lab.recorded_noise` to
 Run `python3 -m lab.retap_deficit` to
 [trace missed retaps through lift correction and second-finger confirmation](experiments/startup.md#147-separate-lift-correction-from-retap-confirmation).
 
+Run `python3 -m lab.margin_sweep` to
+[compare lift margins after interrupted starts](experiments/startup.md#148-sweep-the-lift-correction-margin).
+Use `--controls` for retaps and fades or `--lifts` for two-finger releases.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
