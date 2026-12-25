@@ -6530,3 +6530,64 @@ cannot rule out a rare disturbance, particularly on the marked A4.
 Before adding another filter, check immediate margin 18 against
 Current during active touches across all 58 starts. A quiet screen
 alone cannot reveal an extra finger beside a real one.
+
+## 153. Does the smaller lift margin preserve active contacts?
+
+**Yes in these recordings. Proceed to a controller prototype.**
+Immediate margin 18 recovered one missed A4 tap and kept a gentle
+Lite hold continuous. It retained every contact sample from Current.
+The [comparison](docs/experiments/startup.md#153-audit-active-contacts-after-lift)
+uses two offline models on the same eight A4 and 50 Lite starts
+as [152](#152-do-the-constructed-drops-resemble-idle-noise).
+The released firmware is unchanged.
+
+### What improved after the startup finger lifted?
+
+| Measure | Current | Immediate 18 |
+|---|---:|---:|
+| A4 contact samples / 23 | 13 | 16 |
+| Lite contact samples / 12,845 | 12,682 | 12,758 |
+| Continuous reference intervals seen / 51 | 48 | 49 |
+| Intervals split into multiple contacts | 1 | 0 |
+| Releases while the reference was still active | 20 | 11 |
+| Reports after the last reference finger lifted | 0 | 0 |
+
+All 79 added samples came from two gestures.
+
+* [A4 round 3](examples/grid-onsets-a4.log.gz) went from a missed
+  tap to a point on scans 602–604 and a release pulse on 605.
+* [Lite gentle hold 1](examples/gentle-center-a4lite.log.gz) went
+  from nine separate contacts covering 335 of 412 scans to one
+  contact covering 411. It began one scan after the reference,
+  continued through scan 982 and released on 983.
+
+Two one-scan reference intervals still had no report. One was
+[A4 round 1](examples/grid-onsets-a4.log.gz). The other came
+after a three-scan gap at the end of a
+[slow Lite lift](examples/slow-singles-a4lite.log.gz). A reference
+threshold crossing alone cannot establish a deliberate tap.
+
+### What happened to the second finger?
+
+Both models reported both fingers on **3,030 of 3,033** paired
+scans across ten Lite pair intervals. Both missed the first paired
+scan twice and the last paired scan once. Neither dropped a finger
+inside a pair, added a second point to a single reference contact,
+switched a continuing finger’s ID or cancelled tracking. All report
+and release pulses followed the contact state. The marked A4 had
+no two-finger returns after lift in this set.
+
+### How far did positions move?
+
+On the 12,695 contact samples shared by both models, the largest
+change was 11.31 sensor units, under a fifth of the 64-unit electrode
+spacing. Mean distance from the untouched reference went from 11.89
+to 11.69 units. Some gestures moved farther from the reference.
+The largest distance among the 79 added samples was 14.56 units.
+The reference measures agreement with a different calibration of
+the same readings. Physical finger positions were not measured.
+
+These recordings helped select the rule. Next check the paused
+correction in simulation against fixed inputs and the Python model.
+Keep the [constructed returns to zero](#151-can-we-check-the-startup-baseline-only-on-the-first-report)
+as explicit failure cases. Fresh device checks are still needed.

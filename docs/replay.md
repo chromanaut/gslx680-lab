@@ -265,6 +265,9 @@ Use `--joins` to inspect missed confirmations and `--controls`,
 Run `python3 -m lab.drop_coverage` to
 [compare constructed drops with full-grid idle and held starts](experiments/startup.md#152-compare-negative-drops-with-recorded-starts).
 
+Run `python3 -m lab.active_audit` to
+[check active fingers, positions and releases after held starts](experiments/startup.md#153-audit-active-contacts-after-lift).
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
