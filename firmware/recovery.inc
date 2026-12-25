@@ -41,13 +41,21 @@ recovery_first:
 
     mov 0, %i2                   ! number of qualifying channels
 recovery_channels:
+.ifdef MARGIN_RECOVERY
+    mov -180, %i6
+    mov 141, %o6
+.endif
     mov 0, %l6
 recovery_channel:
     sll %l6, 1, %o0
     xor %o0, 2, %o0
     add %o0, 12, %o0
     ldsh [%g6 + %o0], %o1
+.ifdef MARGIN_RECOVERY
+    cmp %o1, %i6
+.else
     cmp %o1, -180
+.endif
     bg recovery_next
     sethi %hi(0x5400), %o2
     add %o2, %o0, %o2
@@ -66,7 +74,11 @@ recovery_sample:
     umul %i3, 320, %i3
     ldsh [%o2 + %i3], %o1
 .endif
+.ifdef MARGIN_RECOVERY
+    cmp %o1, %i6
+.else
     cmp %o1, -180
+.endif
     bg recovery_next
     cmp %o1, -1536
     bl recovery_next
@@ -92,6 +104,9 @@ recovery_max:
     sll %l6, 2, %o0
     sub %g0, %o5, %o5
     sub %o5, 64, %o5             ! leave a noise margin
+.ifdef MARGIN_RECOVERY
+    margin_adjust
+.endif
 .ifdef LIFT_JOIN
     ld [%l2 + %o0], %o1
     cmp %o1, 0
@@ -109,13 +124,20 @@ recovery_max:
     add %i2, 1, %i2
 recovery_next:
     add %l6, 1, %l6
+.ifdef MARGIN_RECOVERY
+    cmp %l6, %o6
+.else
     cmp %l6, 141
+.endif
     bl recovery_channel
     nop
 
 .ifdef LIFT_JOIN
 .ifdef PAUSE_RECOVERY
     pause_filter
+.ifdef MARGIN_RECOVERY
+    margin_retry
+.endif
 .endif
     cmp %i2, 2
 .ifdef SEPARATE_BEZEL
@@ -146,7 +168,7 @@ join_apply:
     ld [%o2 + %o0], %o1
     srl %o1, 16, %o0
     sll %o0, 2, %o0
-    and %o1, 2047, %o1           ! correction is at most 1472
+    and %o1, 2047, %o1           ! even 1536 - 18 fits in 11 bits
     st %o1, [%l2 + %o0]
     add %i5, 1, %i5
     cmp %i5, %i2

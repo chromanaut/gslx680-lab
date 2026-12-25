@@ -23,10 +23,11 @@ class Prediction(NamedTuple):
 
 
 def predictions(rows, program="rise", *, recovered_points=None, mixed_point=None,
-                track_pair=False, mixed_reference=None, continuation=None):
+                track_pair=False, mixed_reference=None, continuation=None, model=None):
     """Expected reports and post-scan shifts, starting after 16 calibration scans."""
     single = program in ("single_replay", "rise_replay", "rise")
-    model = (Single if single else Distant)(tuple(range(141)), 16)
+    if model is None:
+        model = (Single if single else Distant)(tuple(range(141)), 16)
     active = False
     previous = {}
     previous_row = None
