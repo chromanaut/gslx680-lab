@@ -18,8 +18,8 @@ from lab.reports import unpack_point
 
 
 # Printable tags already select other probes on the wire.
-GRID_TAGS = ("g", "d", "t", "u", "v", "w", "x", "y")
-SHORT_COMMANDS = {"x": "\x0aS", "d": "\x0aL", "g": "\x0d", "n": "\x04", "8": "\x06", "S": "\x08"}
+GRID_TAGS = ("g", "d", "t", "u", "v", "w", "x", "y", "z")
+SHORT_COMMANDS = {"z": "\x0aM", "x": "\x0aS", "d": "\x0aL", "g": "\x0d", "n": "\x04", "8": "\x06", "S": "\x08"}
 MODES = {
     "idle": "(", "touch": "(",
     "recover-idle": "{", "recover-touch": "{", "recover-window": "{",
@@ -28,6 +28,7 @@ MODES = {
     "second-idle": "S", "second-retaps": "S",
     "follow-idle": "n", "follow-touch": "n", "follow-retaps": "n", "follow-lifts": "n",
     "single-replay": "u", "rise-replay": "v", "secondary-replay": "w", "margin-replay": "y",
+    "margin-idle": "z", "margin-lifts": "z",
     "secondary-idle": "x", "secondary-pairs": "x", "secondary-close": "x", "secondary-gentle": "x",
     "secondary-control": "x", "secondary-lifts": "x", "secondary-lift-pairs": "x",
     "grid-idle": "g", "grid-lifts": "g", "grid-onsets": "g",
@@ -94,7 +95,7 @@ def lift_groups(trace, *, separate=False, paused_margin=False):
 class Start:
     def __init__(self, reply, reference=None, *, tag="(", model=False, first=None):
         self.tag = tag
-        self.tracked = tag in ("w", "x", "y")
+        self.tracked = tag in ("w", "x", "y", "z")
         self.rise = tag == "v" or self.tracked
         self.single = tag == "u" or self.rise
         self.distant = tag in ("d", "t")
@@ -116,7 +117,7 @@ class Start:
         self.model = model
         self.rule = None
         self.groups = None
-        if tag == "y":
+        if tag in ("y", "z"):
             from lab.retap_deficit import Correction
             self.rule = Correction(18)
         elif self.single:
@@ -212,7 +213,7 @@ class Start:
             raise ValueError("missing or unexpected correction trace")
         overflow = False
         if follow:
-            margin = self.tag == "y" and self.rule.paused
+            margin = self.tag in ("y", "z") and self.rule.paused
             initial, late, overflow = lift_groups(trace, separate=self.separate, paused_margin=margin)
             if (late or overflow) and (report is not None or scan > self.rule.last_scan):
                 raise ValueError("late correction after contact or expiry")
@@ -800,7 +801,7 @@ def experiment(mode, read, cue, *, model=False, compare=False):
     op = MODES[mode]
     if op != "(" and model:
         raise ValueError("use the model with an original held-start recording")
-    if op == "x":
+    if op in ("x", "z"):
         from lab.live_pairs import trials
         return trials(read, cue, mode)
     if op in ("w", "y"):

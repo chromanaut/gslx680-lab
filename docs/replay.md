@@ -274,6 +274,9 @@ Run `python3 -m tools.distant_sim --margin` to
 Run `python3 -m lab.held examples/margin-replay-a4lite.log.gz` to
 [check the Lite’s remaining scan time during paused lift recovery](experiments/startup.md#155-time-the-paused-lift-search).
 
+Run `python3 -m lab.margin_live` to
+[compare interrupted center holds on the marked A4 and Lite](experiments/startup.md#156-check-live-returns-on-the-marked-a4).
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

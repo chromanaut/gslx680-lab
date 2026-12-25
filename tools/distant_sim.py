@@ -47,7 +47,7 @@ buffers_ready:
 
 def verify(out, name, rows, *, program="distant"):
     # Even channels occupy the low half of each big-endian SPARC word.
-    timed = program in ("secondary_replay", "secondary_live", "margin_replay")
+    timed = program in ("secondary_replay", "secondary_live", "margin_replay", "margin_live")
     if program.endswith("_replay"):
         base = 0x200000 if program == "margin_replay" else 0x1000
         raw = b"".join(struct.pack("<142h", *row, 0) for row in rows)
@@ -61,10 +61,10 @@ def verify(out, name, rows, *, program="distant"):
         raise ValueError("simulator code overlaps fixed inputs")
     inputs = b"".join(struct.pack(">I", word) for (word,) in struct.iter_unpack("<I", raw))
     (out / "sim.bin").write_bytes(code.ljust(base, b"\0") + inputs)
-    capture_shifts = program in ("rise", "secondary", "secondary_live", "margin")
+    capture_shifts = program in ("rise", "secondary", "secondary_live", "margin", "margin_live")
     records = boundary_sim.record(out, 17, len(rows), name, shifts=True, history=capture_shifts, slots=timed)
     history = (out / "history").read_bytes() if capture_shifts else None
-    if program in ("margin", "margin_replay"):
+    if program in ("margin", "margin_replay", "margin_live"):
         from lab.margin_probe import predictions
 
         expected = list(predictions(rows))
@@ -205,22 +205,15 @@ def gentle_holds():
             print(score(peaks, reports[RETURN:]))
 
 
-def margin_timing():
-    from lab.margin_probe import timing_cases
+def timing(logs=None, *, margin=False):
+    if margin:
+        from lab.margin_probe import timing_cases
+    else:
+        from lab.secondary_probe import timing_cases
 
     with TemporaryDirectory() as tmp:
         out = Path(tmp)
-        assemble(out, count=14, names=("margin_replay",))
-        for name, rows in timing_cases():
-            verify(out, name, rows, program="margin_replay")
-
-
-def secondary_timing(logs=None):
-    from lab.secondary_probe import timing_cases
-
-    with TemporaryDirectory() as tmp:
-        out = Path(tmp)
-        program = "secondary_replay" if logs is None else "secondary_live"
+        program = ("margin" if margin else "secondary") + ("_replay" if logs is None else "_live")
         assemble(out, count=14, names=(program,))
         for name, rows in timing_cases():
             verify(out, name, rows, program=program)
@@ -282,6 +275,8 @@ if __name__ == "__main__":
     modes.add_argument("--gentle-holds", action="store_true", help="check sustained center holds")
     modes.add_argument("--gentle-rate", action="store_true", help="check full-rate gentle tap transfers")
     modes.add_argument("--gentle-center", action="store_true", help="check the sparse gentle hold transfers")
+    modes.add_argument("--margin-live", nargs="*", type=Path, metavar="LOG",
+                       help="check live paused corrections on control grids and optional recordings")
     modes.add_argument("--secondary-live", nargs="*", type=Path, metavar="LOG",
                        help="check the live probe on control grids and optional full-grid logs")
     args = parser.parse_args()
@@ -292,11 +287,13 @@ if __name__ == "__main__":
     elif args.gentle_center:
         gentle_center()
     elif args.secondary_live is not None:
-        secondary_timing(args.secondary_live)
+        timing(args.secondary_live)
     elif args.secondary_timing:
-        secondary_timing()
+        timing()
     elif args.margin_timing:
-        margin_timing()
+        timing(margin=True)
+    elif args.margin_live is not None:
+        timing(args.margin_live, margin=True)
     elif args.margin:
         margin()
     elif args.secondary:

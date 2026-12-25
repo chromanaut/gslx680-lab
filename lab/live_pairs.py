@@ -28,6 +28,7 @@ GENTLE_ROUNDS = ("gently", "normally", "normally", "gently")
 # Experiment 141. The label for each pair is the finger to lift first.
 LIFT_ROUNDS = {
     "secondary-lifts": ("gentle", "normal", "clear"),
+    "margin-lifts": ("gentle", "normal", "clear"),
     "secondary-lift-pairs": ("bottom", "center", "gentle"),
 }
 
@@ -65,18 +66,22 @@ def actions(fingers, bottom):
     return schedule
 
 
-def verify(frames):
+def verify(frames, *, tag="x"):
     """Check both positions, cancellation and pulse on every captured scan."""
     rows = [frame.samples for frame in frames]
-    expected = list(predictions(rows, recovered_points=partial(peak_support.select, "Separate")))
+    if tag == "z":
+        from lab.margin_probe import predictions as margin_predictions
+        expected = list(margin_predictions(rows))
+    else:
+        expected = list(predictions(rows, recovered_points=partial(peak_support.select, "Separate")))
     for frame, prediction in zip(frames, expected, strict=True):
         if frame.snapshot != snapshot(frame.scan, prediction):
             raise ValueError(f"tracking or pulse mismatch at scan {frame.scan}")
     return expected
 
 
-def reference(read, cue, fingers):
-    start = held.Start(read("x"), tag="x")
+def reference(read, cue, fingers, *, tag="x"):
+    start = held.Start(read(tag), tag=tag)
     frames = [start.frame(read(")")) for _ in range(32)]
     if start.rule.state or any(f.point is not None for f in frames):
         raise ValueError("reference startup was not clear")
@@ -94,12 +99,16 @@ def reference(read, cue, fingers):
                 break
         else:
             raise ValueError(f"timed out waiting for {fingers} steady contacts")
-    verify(frames)
+    verify(frames, tag=tag)
     return start.means
 
 
 def trials(read, cue, mode):
-    idle = mode == "secondary-idle"
+    tag = held.MODES[mode]
+    if tag == "z":
+        # Import the model before the first reference starts filling the ring.
+        import lab.margin_probe
+    idle = mode in ("secondary-idle", "margin-idle")
     if idle:
         rounds = [(0, 0, {})] * 2
     elif mode in ("secondary-gentle", "secondary-control"):
@@ -112,8 +121,8 @@ def trials(read, cue, mode):
     else:
         rounds = [(n, n, actions(n, bottom)) for n, bottom in ROUNDS]
     for number, (initial, returning, prompts) in enumerate(rounds, 1):
-        means = reference(read, cue, initial)
-        start = held.Start(read("x"), means, tag="x")
+        means = reference(read, cue, initial, tag=tag)
+        start = held.Start(read(tag), means, tag=tag)
         frames = []
         for i in range(start.rule.last_scan + 1 - start.scan):
             if i in prompts:
@@ -123,7 +132,7 @@ def trials(read, cue, mode):
                          or (start.rule.state and frame.scan <= start.rule.last_scan)):
                 raise ValueError(f"activity during idle scan {frame.scan}")
             frames.append(frame)
-        expected = verify(frames)
+        expected = verify(frames, tag=tag)
         if not idle:
             counts = compare(start, frames, expected)
             if returning == 1:
