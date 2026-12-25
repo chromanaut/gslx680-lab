@@ -262,6 +262,9 @@ Run `python3 -m lab.onset_baseline` to
 Use `--joins` to inspect missed confirmations and `--controls`,
 `--quick` and `--lifts` for the other gesture comparisons.
 
+Run `python3 -m lab.drop_coverage` to
+[compare constructed drops with full-grid idle and held starts](experiments/startup.md#152-compare-negative-drops-with-recorded-starts).
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
