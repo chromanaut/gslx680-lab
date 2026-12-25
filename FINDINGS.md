@@ -6715,3 +6715,60 @@ uses an untouched calibration as a comparison on the same readings.
 One trial per cue cannot estimate a miss rate. Next compare longer
 clear references with the recorded slow approach and the constructed
 false holds before changing the rise thresholds.
+
+## 157. How long must the clear reference survive?
+
+**At least 18 scan intervals for a quiet reading to
+support a detection in this recording.** On the [marked A4 gentle return](examples/margin-lifts-a4.log.gz)
+the live rule and Wait both missed all 320 reference-active samples.
+A reading from scan 558 let scan 576 pass without relaxing any
+rise threshold. This was enough to start a report. It lasted only
+three scans.
+
+| Reference | Test scan | Peak rise | Second neighbor | Third neighbor | Strongest unshifted neighbor |
+|---:|---:|---:|---:|---:|---:|
+| Required | | 64 | 64 | 32 | 24 |
+| 558 | 576 | 201 | 73 | 33 | 73 |
+| 558 | 579 | 232 | 93 | **30** | 93 |
+| 551 | 574 | 190 | 72 | 32 | 72 |
+
+On scan 579 the peak rose even farther. The third neighbor fell
+two counts short. The controller needs support on every recovered
+scan, so finding the start alone cannot keep the hold continuous.
+
+### Can the detector select a useful reading in time?
+
+The [offline test](docs/experiments/startup.md#157-vary-the-age-of-the-clear-reference)
+kept one earlier reading when the corrected signal entered the
+approach range on scan 561. Each row below uses the same rule and
+a different position in the preceding quiet run.
+
+| Reading kept | Age at acceptance | Reported scans | Hits out of 320 | Outside reference |
+|---:|---:|---:|---:|---:|
+| 560 | 25 | 585–587 | 3 | 0 |
+| 558 | 18 | 576–578 | 3 | 0 |
+| 552 | 23 | 575–628 | 54 | 0 |
+| 551 | 23 | 574–910 | 320 | 17 |
+| 550 | 21 | 571 only | 0 | 1 |
+
+Keeping scan 551 yielded one continuous contact. It included one
+sample before the first reference point, 14 below-threshold samples
+inside the hold and two after the last point. These are differences
+from the untouched calibration. Physical contact times are unknown.
+Moving the saved reading by one scan in either direction lost most
+or all of the hold. This single trial gives us little reason
+to expect depth ten to work reliably on another hold.
+
+### Did other starts change?
+
+Compared with Wait, depths 3, 10 and 11 changed outputs on only
+three of 61 held starts. Besides the marked A4 gentle hold, these
+were Lite gentle-center round 4 and slow-pairs round 3. The marked
+A4 normal return and hands-off control stayed unchanged. All 22
+idle starts were silent. Each recording ended quietly and pulse
+decisions agreed with contact and release.
+
+Both [constructed false holds](#151-can-we-check-the-startup-baseline-only-on-the-first-report)
+still lasted 12 of 12 scans. Keep the firmware unchanged. Next test
+whether using several quiet samples makes the result less sensitive
+to any one reading while preserving clean releases.
