@@ -20,6 +20,12 @@ class Correction(Single):
     """Vary only the five-scan lift decision after a startup interruption."""
 
     def __init__(self, rule):
+        # Experiment 148 varies only the post-interruption margin with
+        # the Neighbor eligibility check. Keep the named controls intact.
+        if type(rule) is int and 0 <= rule <= NOISE:
+            self.margin, rule = rule, "Neighbor"
+        else:
+            self.margin = 0 if rule in ("Full", "Both") else NOISE
         if rule not in RULES:
             raise ValueError("unknown correction rule")
         super().__init__(tuple(range(141)), 16)
@@ -42,8 +48,8 @@ class Correction(Single):
                     low, high = min(samples), max(samples)
                     if -1536 <= low and high <= -(THRESHOLD - NOISE) and high - low <= NOISE:
                         proposed[c] = -high - NOISE
-        if self.rule in ("Full", "Both"):
-            proposed = [v + NOISE if v else 0 for v in proposed]
+        if self.margin != NOISE:
+            proposed = [v + NOISE - self.margin if v else 0 for v in proposed]
         return proposed
 
     def report(self, scan, samples):
@@ -90,12 +96,12 @@ def upper(output):
     return any(slow_lifts.region(p) == "center" for _, p in output.report[0])
 
 
-def transfers(inputs):
+def transfers(inputs, *, rules=RULES):
     totals = {}
     misses = {}
     for case in inputs:
         runs = {}
-        for rule in RULES:
+        for rule in rules:
             model, scans, outputs = replay(case.rows, rule)
             score = recorded_noise.score(case, outputs)
             key = case.device, case.bottom, rule
@@ -115,13 +121,13 @@ def transfers(inputs):
     return totals, misses
 
 
-def matched(device):
+def matched(device, *, rules=RULES):
     """Check the original startup and retap together, including uninterrupted trials."""
     for n, (start, frames) in enumerate(list(starts("grid-onsets-" + device))[1::2], 1):
         rows = [f.samples for f in frames]
         ref = [max(reference_values(start, f)[:140]) >= THRESHOLD for f in frames]
         lift = max(i for i in range(PREFIX) if ref[i]) + 1
-        for rule in RULES:
+        for rule in rules:
             model, _, outputs = replay(rows, rule)
             if rule == "Current":
                 original = outputs

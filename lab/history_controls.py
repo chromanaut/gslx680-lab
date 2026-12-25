@@ -74,12 +74,12 @@ def holds():
                 yield key, rule, score
 
 
-def fades():
-    results = {rule: Counter() for rule in RULES}
+def fades(*, model=compare, rules=RULES):
+    results = {rule: Counter() for rule in rules}
     for case in lift_fades.cases():
         reference = [max(row[:140]) >= THRESHOLD for row in case.reference]
         last = max(i for i, down in enumerate(reference) if down)
-        for rule, outputs in compare(case.rows).items():
+        for rule, outputs in model(case.rows).items():
             counts = results[rule]
             contacts = outputs[RETURN:]
             if any(o.report[1:] != (False, False) or len(o.report[0]) > 1 for o in contacts):
