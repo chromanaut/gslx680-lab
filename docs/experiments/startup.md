@@ -3667,3 +3667,43 @@ python3 -m unittest tests.test_margin_sweep
    Check extra reports, ID changes, missed samples and release timing.
 
 See the [results](../../FINDINGS.md#148-how-much-lift-margin-can-interrupted-starts-retain).
+
+## 149. Delay the stronger lift correction
+
+Use the [offline replay](../../lab/deferred_margin.py). The first
+command runs the negative steps and shortened retaps. The other
+commands repeat the [148 controls](#148-sweep-the-lift-correction-margin)
+and regression tests.
+
+```sh
+python3 -m lab.deferred_margin
+python3 -m lab.deferred_margin --controls
+python3 -m lab.deferred_margin --lifts
+python3 -m unittest tests.test_deferred_margin
+```
+
+1. Compare Current and immediate margin 18 with Wait8 and Wait16.
+   The delayed models use Current for all reports while a second
+   five-scan history proposes the same correction as immediate 18.
+   Only interrupted starts can switch. Keep the normal opportunity
+   for additional electrodes to join on the next scan.
+2. For another three or eleven scans, require every proposed cell
+   to stay within 64 counts of the least negative value that set
+   its correction. Discard the proposal on drift beyond that range,
+   a raw threshold crossing, a screen or Home report, overflow or
+   expiry of the original recovery window. A successful proposal
+   replaces Current’s shifts on the following scan.
+3. Repeat the supported four-electrode drops from 148 for 4, 5, 7,
+   8, 9, 15, 16, 17 and 32 scans. Count screen reports on the
+   12 clear samples after each drop. Check the weak and strong
+   neighbor separately.
+4. Take interrupted full-grid trials with a single hold, gap, retap
+   and release. Keep the initial hold through the immediate correction
+   decision. Keep zero to fifteen more quiet samples, removing whole
+   scan pairs to preserve the bank. Append the two recorded samples
+   before the reference tap, the tap and 24 release samples. Each
+   consecutive pair of gap lengths supplies one replay per trial.
+   Compare active samples, whole missed gestures, splits, early or
+   late activity and release pulses.
+
+See the [results](../../FINDINGS.md#149-does-waiting-prevent-a-persistent-false-touch).

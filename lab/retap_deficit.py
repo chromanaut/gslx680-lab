@@ -58,8 +58,8 @@ class Correction(Single):
         return super().report(scan, samples)
 
 
-def replay(rows, rule):
-    model = Correction(rule)
+def replay(rows, rule, *, factory=Correction):
+    model = factory(rule)
     scans = list(confirm_pairs.proposals(rows, measure=pair_shape.measure, model=model))
     outputs = list(slow_lifts.track(scans, partial(pair_shape.confirm, "Wide")))
     return model, scans, outputs
@@ -96,13 +96,13 @@ def upper(output):
     return any(slow_lifts.region(p) == "center" for _, p in output.report[0])
 
 
-def transfers(inputs, *, rules=RULES):
+def transfers(inputs, *, rules=RULES, run=replay):
     totals = {}
     misses = {}
     for case in inputs:
         runs = {}
         for rule in rules:
-            model, scans, outputs = replay(case.rows, rule)
+            model, scans, outputs = run(case.rows, rule)
             score = recorded_noise.score(case, outputs)
             key = case.device, case.bottom, rule
             counts = totals.setdefault(key, Counter())
@@ -121,14 +121,14 @@ def transfers(inputs, *, rules=RULES):
     return totals, misses
 
 
-def matched(device, *, rules=RULES):
+def matched(device, *, rules=RULES, run=replay):
     """Check the original startup and retap together, including uninterrupted trials."""
     for n, (start, frames) in enumerate(list(starts("grid-onsets-" + device))[1::2], 1):
         rows = [f.samples for f in frames]
         ref = [max(reference_values(start, f)[:140]) >= THRESHOLD for f in frames]
         lift = max(i for i in range(PREFIX) if ref[i]) + 1
         for rule in rules:
-            model, _, outputs = replay(rows, rule)
+            model, _, outputs = run(rows, rule)
             if rule == "Current":
                 original = outputs
             if outputs[:lift] != original[:lift]:

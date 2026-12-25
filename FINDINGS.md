@@ -6250,3 +6250,68 @@ Next test whether waiting for more clear readings before applying
 the stronger correction can reject short disturbances without
 missing quick retaps. Include longer drops to expose the limit of
 a timing check.
+
+## 149. Does waiting prevent a persistent false touch?
+
+**Only for drops that end before the stronger correction takes
+effect.** Waiting three extra scans retained more quick retaps than
+waiting eleven. Both admitted the same false contact once the drop
+lasted through their respective waits. Keep the firmware unchanged.
+
+The [offline comparison](docs/experiments/startup.md#149-delay-the-stronger-lift-correction)
+kept Current active while checking the 18-count correction from
+[148](#148-how-much-lift-margin-can-interrupted-starts-retain).
+Wait8 and Wait16 require eight and sixteen scans in total.
+
+### How long did the disturbance have to last?
+
+Each entry counts drop depths that produced a finger on **all 12
+clear scans** after the disturbance. We tried 65 depths on electrode
+62 with a weaker 116-count drop on 67 and two supporting neighbors.
+
+| Drop length in scans | Current | Immediate 18 | Wait8 | Wait16 |
+|---|---:|---:|---:|---:|
+| 4 | 0 | 0 | 0 | 0 |
+| 5, 7 | 0 | 47 | 0 | 0 |
+| 8, 9, 15 | 0 | 47 | 47 | 0 |
+| 16, 17, 32 | 0 | 47 | 47 | 47 |
+
+The 47 failures cover depths 198–244. When 67 also dropped by 180,
+Current already failed at depth 244 after five scans. Both delays
+inherited that failure during the wait. These are constructed
+disturbances, and the recordings do not establish their frequency.
+
+### Did waiting lose taps?
+
+We shortened the gap before each of 16 recorded retaps eight ways.
+These totals count replays of the same gestures. The fade controls
+use a separate set of 80 simulated releases.
+
+| Rule | Shortened retaps seen / 128 | Active tap samples | Split holds / 80 | Late lifts / 80 |
+|---|---:|---:|---:|---:|
+| Current | 120 | 640 | 12 | 0 |
+| Immediate 18 | 128 | 664 | 6 | 0 |
+| Wait8 | 127 | 661 | 8 | 0 |
+| Wait16 | 123 | 649 | 8 | 0 |
+
+The difference came from [marked A4 round 3](examples/grid-onsets-a4.log.gz).
+Wait8 missed its shortest gap. Wait16 missed the five shortest.
+No quick replay split a tap or reported early or late. All four
+rules missed two holds in the separate fade test.
+
+At the recorded timing both delays kept five of six original A4
+retaps and all six Lite retaps. In the 208 transfers they retained
+all eight A4 joins recovered in 147 and the final Lite sample
+recovered in 148. Wait8 kept 1,895 paired Lite samples and Wait16
+kept 1,894. Neither lost a sample relative to Current, added a false
+finger, changed the bottom ID or delayed release.
+
+All 128 partial lifts and 63 challenges on confirmed pairs retained
+the surviving ID and release timing. The 90 disturbed retaps still
+gave 38 early and 47 late screen samples under each rule, with no
+extra pairs.
+
+The returning neighbors can rise together simply by returning to
+zero. Next check the readings on unshifted neighbors against the
+original startup baseline. Measure how often this distinguishes
+a real retap from a return to zero before adding another delay.
