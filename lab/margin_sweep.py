@@ -19,14 +19,14 @@ def columns(rows):
     return {rule: replay(rows, rule)[2] for rule in RULES}
 
 
-def disturbed():
+def disturbed(*, model_columns=columns, rules=RULES):
     """Repeat the 90 pre-tap and post-tap disturbances, including Home."""
     pairs = Counter()
 
     def model(start, frames):
         if frames[0].scan != 17 or start.channels != tuple(range(141)):
             raise ValueError("expected full-grid inputs")
-        outputs = columns([f.samples for f in frames])
+        outputs = model_columns([f.samples for f in frames])
         for rule, col in outputs.items():
             pairs[rule] += sum(len(o.report[0]) > 1 for o in col)
             if any(a.report[1:] != b.report[1:] for a, b in zip(outputs["Current"], col, strict=True)):
@@ -35,16 +35,16 @@ def disturbed():
 
     trials = combined_recovery.disturbances(model=model)
     scores = combined_recovery.totals(scores for _, scores in trials)
-    for rule, score in zip(RULES, scores, strict=True):
+    for rule, score in zip(rules, scores, strict=True):
         yield rule, score, pairs[rule]
 
 
-def lifted_pairs():
+def lifted_pairs(*, model_columns=columns, rules=RULES):
     """Seed both IDs before a partial lift, then test both measured lift orders."""
     def pairs(rows):
-        return columns(rows).items()
+        return model_columns(rows).items()
 
-    for rule, counts in pair_controls.subsets(model=pairs, rules=RULES).items():
+    for rule, counts in pair_controls.subsets(model=pairs, rules=rules).items():
         print("Partial", rule, dict(counts))
     for key, counts in pair_controls.lifts(model=pairs).items():
         print("Lift", *key, dict(counts))
@@ -108,14 +108,14 @@ def historical():
         yield margin, peaks[start - 1], max(peaks[:start]), max(peaks[end:])
 
 
-def negative(rule, depth, neighbor, *, length=5, support=True):
+def negative(rule, depth, neighbor, *, length=5, support=True, run=replay):
     """A brief Home press, a local negative step and 12 unchanged clear scans."""
     row = list(grid())
     row[62], row[67] = -depth, -neighbor
     if support:
         row[72], row[77] = -NOISE, -NOISE // 2
     rows = [grid(contact=(140,))] + [tuple(row)] * length + [grid()] * 12
-    _, _, outputs = replay(rows, rule)
+    _, _, outputs = run(rows, rule)
     if any(o.report[0] for o in outputs[:-12]):
         raise ValueError("unexpected activity before the negative step ended")
     return sum(bool(o.report[0]) for o in outputs[-12:])

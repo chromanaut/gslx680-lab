@@ -249,6 +249,10 @@ Run `python3 -m lab.margin_sweep` to
 [compare lift margins after interrupted starts](experiments/startup.md#148-sweep-the-lift-correction-margin).
 Use `--controls` for retaps and fades or `--lifts` for two-finger releases.
 
+Run `python3 -m lab.deferred_margin` to
+[check delayed lift correction against short retaps and persistent drops](experiments/startup.md#149-delay-the-stronger-lift-correction).
+Use `--controls` and `--lifts` separately for the longer comparisons.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
