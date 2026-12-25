@@ -257,6 +257,11 @@ Run `python3 -m lab.neighbor_baseline` to
 [check rising neighbors against startup and measured idle noise](experiments/startup.md#150-check-a-rising-neighbor-against-startup).
 Use `--controls`, `--quick` and `--lifts` for the gesture comparisons.
 
+Run `python3 -m lab.onset_baseline` to
+[check whether a brief rise can leave a false finger down](experiments/startup.md#151-check-the-baseline-when-a-finger-appears).
+Use `--joins` to inspect missed confirmations and `--controls`,
+`--quick` and `--lifts` for the other gesture comparisons.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
