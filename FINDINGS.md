@@ -6057,3 +6057,60 @@ preserved the surviving ID and release timing.
 Keep the firmware unchanged. Next, compare Wide and Falloff on
 recorded idle, single-finger and post-lift signals to see whether
 either rule admits an extra finger under realistic conditions.
+
+## 146. Does recorded noise pass the second-finger check?
+
+**No extra contacts in these replays.** Wide and Falloff saw the
+same 17 below-threshold samples with a touch-like shape. Seven
+immediately preceded a reference touch and ten immediately followed
+one. None repeated on the next quiet sample. The absolute threshold
+of 180 kept all of them out.
+
+We [replayed](docs/experiments/startup.md#146-replay-recorded-noise-beside-a-bottom-hold)
+each reader’s recordings against four interrupted startups from
+that reader, alone and with a simulated bottom hold. A reference
+touch means the untouched calibration found a screen peak. These
+counts reuse recordings and offsets. They cannot establish a failure
+rate or distinguish residual signal from a finger still lifting.
+
+### When could a quiet sample look like a finger?
+
+The table covers the 37,358 samples with a bottom hold, no reference
+touch above it and at least one shifted electrode. The peak column
+is the highest corrected level on **any** shifted electrode in that
+group. Shape counts require both the rise and the spatial test at
+the same electrode, ignoring the absolute threshold.
+
+| Reader | Source | Samples | Highest peak | Wide | Falloff |
+|---|---|---:|---:|---:|---:|
+| A4 | Idle recording | 980 | −46 | 0 | 0 |
+| A4 | First eight samples after lift | 224 | 106 | 4 | 4 |
+| A4 | Other quiet samples | 10,906 | 17 | 0 | 0 |
+| Lite | Idle recordings | 2,888 | −46 | 0 | 0 |
+| Lite | First eight samples after lift | 320 | 30 | 6 | 6 |
+| Lite | Other quiet samples | 22,040 | 61 | 7 | 7 |
+
+### What did the rules miss?
+
+In all 208 replays, neither rule added an extra finger, changed
+the bottom ID or delayed release. The final release pulse and
+silence matched the reported contacts. Both rules gave these totals.
+
+| Reader | Simulated bottom hold | Upper gestures seen | Upper samples reported |
+|---|---|---:|---:|
+| A4 | No | 40/56 | 900/972 |
+| A4 | Yes | 42/56 | 905/972 |
+| Lite | No | 40/40 | 1,757/1,944 |
+| Lite | Yes | 40/40 | 1,891/1,944 |
+
+With the bottom hold, all 14 missed A4 gestures were transfers of
+gentle retaps from [116](examples/grid-onsets-a4.log.gz). Ten used
+starts that learned no shifts. The strongest corrected reading
+across the misses was 148. Neither shape rule gets a chance to
+confirm a peak that weak.
+
+Keep Wide for the next comparison. Falloff cost 115 edge samples
+in [145](#145-can-spatial-support-recover-a-weakening-second-finger)
+and provided no additional rejection here. The synthetic broad
+band and compact disturbances remain open risks for Wide. Check
+the A4 correction shortfall before changing the controller.
