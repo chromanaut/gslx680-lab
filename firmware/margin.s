@@ -1,5 +1,7 @@
 ! Experiment 154. Only a paused search can promote weaker neighbors.
+.ifndef LIFT_SIGNATURE
 .set LIFT_SIGNATURE, 36          ! 47534c59
+.endif
 .set MARGIN_RECOVERY, 1
 
 ! Raw columns 0..4 are even on the glass and 5..9 are odd.

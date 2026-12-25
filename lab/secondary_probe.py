@@ -79,13 +79,20 @@ def snapshot(scan, expected):
     return (*positions, header, int(expected.pulse))
 
 
-def timing_trials(read, cue):
+def timing_trials(read, cue, *, margin=False):
     from lab.held import Start
 
-    for index, (name, rows) in enumerate(timing_cases()):
+    if margin:
+        from lab.margin_probe import predictions as predict, timing_cases as fixtures
+        tag, first = "y", "!"
+    else:
+        fixtures = timing_cases
+        predict = partial(predictions, recovered_points=partial(peak_support.select, "Separate"))
+        tag, first = "w", "0"
+    for index, (name, rows) in enumerate(fixtures()):
         # Compute the reference before the controller starts filling the ring.
-        expected = list(predictions(rows, recovered_points=partial(peak_support.select, "Separate")))
-        start = Start(read(f"\x0a{index}"), tag="w")
+        expected = list(predict(rows))
+        start = Start(read("\x0a" + chr(ord(first) + index)), tag=tag)
         waits = []
         for row, prediction in zip(rows, expected, strict=True):
             frame = start.frame(read(")"))
@@ -94,7 +101,12 @@ def timing_trials(read, cue):
             if frame.snapshot != snapshot(frame.scan, prediction):
                 raise ValueError(f"{name} tracking or pulse mismatch on scan {frame.scan}")
             waits.append(frame.polls)
+        if margin:
+            shortest = min(waits[5:])  # first eligible decision through the quiet tail
+            cue(f"{name}  scan 22 {waits[5]}, scan 23 {waits[6]}, "
+                f"minimum from 22 onward {shortest} polls on scan {17 + waits.index(shortest, 5)}")
+            continue
         active = waits[6:12]
         cue(f"{name}  active wait {min(active)}–{max(active)} polls, median {median(active):g}, "
             f"release {waits[12]}, clear {waits[13]}")
-    return "All secondary peak timing grids matched"
+    return "All margin timing grids matched" if margin else "All secondary peak timing grids matched"

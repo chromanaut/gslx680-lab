@@ -271,6 +271,9 @@ Run `python3 -m lab.active_audit` to
 Run `python3 -m tools.distant_sim --margin` to
 [compare the paused lift correction with Python in QEMU](experiments/startup.md#154-check-the-paused-lift-correction-in-sparc).
 
+Run `python3 -m lab.held examples/margin-replay-a4lite.log.gz` to
+[check the Lite’s remaining scan time during paused lift recovery](experiments/startup.md#155-time-the-paused-lift-search).
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

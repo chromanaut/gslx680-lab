@@ -6618,3 +6618,40 @@ table. Check timing on the controller before trying live gestures.
 The release program is unchanged.
 
 See the [simulation procedure](docs/experiments/startup.md#154-check-the-paused-lift-correction-in-sparc).
+
+## 155. Does the paused lift search fit in one scan?
+
+**Yes on the Lite’s eight fixed inputs.** [QEMU and the Lite](docs/experiments/startup.md#155-time-the-paused-lift-search)
+each matched Python on all 112 scans. The 4,092-byte
+[program](firmware/margin_replay.s) ends four bytes before the table
+at `0x1000`. Every input grid read back from the Lite’s verification
+slots matched the selected bank. No missing or stale scans appeared.
+
+The [recording](examples/margin-replay-a4lite.log.gz) gives the
+following shortest waits from the first eligible correction on scan
+22 through scan 30. A longer wait means more time left before the
+next scan. The percentages use the earlier
+[empty wait](#42-do-the-two-contact-calculations-fit-in-one-scan) of
+18,644 polls.
+
+| Input | Shortest wait (polls) | Estimated interval left |
+|---|---:|---:|
+| Retry with an isolated leader | 17,269 | 92.6% |
+| Three dense rows | 17,119 | 91.8% |
+| Corner surrounded by weak drops | 17,313 | 92.9% |
+| Add a strong drop on the next scan | 17,603 | 94.4% |
+| Reject additions on overflow | 17,503 | 93.9% |
+| Recovered contact at threshold | 16,000 | 85.8% |
+| Two supported peaks | 15,867 | 85.1% |
+| Twelve peaks with decreasing limits | 12,535 | 67.2% |
+
+The isolated drop stayed uncorrected through nine attempts. The dense
+case corrected the leader and all eight neighbors. The corner accepted
+only three neighbors. A later strong drop joined once, while overflow
+or a corrected peak of 180 preserved just the original pair.
+
+The slowest case again came from [checking twelve peaks](#129-can-we-measure-the-time-left-after-checking-secondary-peaks).
+The single return, pair and cancellation each produced one release
+pulse decision on scan 29 and silence on scan 30. These results
+support trying live gestures. Fixed inputs cannot establish touch
+accuracy or verify the electrical pulse on GPIO9.

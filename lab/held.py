@@ -18,7 +18,7 @@ from lab.reports import unpack_point
 
 
 # Printable tags already select other probes on the wire.
-GRID_TAGS = ("g", "d", "t", "u", "v", "w", "x")
+GRID_TAGS = ("g", "d", "t", "u", "v", "w", "x", "y")
 SHORT_COMMANDS = {"x": "\x0aS", "d": "\x0aL", "g": "\x0d", "n": "\x04", "8": "\x06", "S": "\x08"}
 MODES = {
     "idle": "(", "touch": "(",
@@ -27,7 +27,7 @@ MODES = {
     "short-idle": "8", "short-retaps": "8",
     "second-idle": "S", "second-retaps": "S",
     "follow-idle": "n", "follow-touch": "n", "follow-retaps": "n", "follow-lifts": "n",
-    "single-replay": "u", "rise-replay": "v", "secondary-replay": "w",
+    "single-replay": "u", "rise-replay": "v", "secondary-replay": "w", "margin-replay": "y",
     "secondary-idle": "x", "secondary-pairs": "x", "secondary-close": "x", "secondary-gentle": "x",
     "secondary-control": "x", "secondary-lifts": "x", "secondary-lift-pairs": "x",
     "grid-idle": "g", "grid-lifts": "g", "grid-onsets": "g",
@@ -67,7 +67,7 @@ class Frame:
         return self.peak >= THRESHOLD
 
 
-def lift_groups(trace, *, separate=False):
+def lift_groups(trace, *, separate=False, paused_margin=False):
     if not re.fullmatch(r"\d+ \d+( [0-9a-f]{8}){1,12}", trace):
         raise ValueError("invalid correction trace")
     first, total, *words = trace.split()
@@ -75,10 +75,18 @@ def lift_groups(trace, *, separate=False):
     overflow = total == 13
     pairs = [divmod(int(word, 16), 65536) for word in words]
     minimum = 1 if separate and pairs[0][0] == 140 else 2
+    # A sole strong leader is stored before the second pass over weaker
+    # neighbors. Only those neighbors may be out of order with the leader.
+    low, high = (162, 1518) if paused_margin else (116, 1472)
+    weak = paused_margin and any(amount < low for _, amount in pairs[:first])
+    ordered = pairs[1:first] if weak else pairs[:first]
+    lower, upper = (98, 161) if weak else (low, high)
     if (not minimum <= first <= len(pairs) or len(pairs) != (first if overflow else total)
             or len(dict(pairs)) != len(pairs)
-            or any(channel > 140 or not 116 <= amount <= 1472 for channel, amount in pairs)
-            or sorted(pairs[:first]) != pairs[:first] or sorted(pairs[first:]) != pairs[first:]):
+            or any(channel > (139 if paused_margin else 140) for channel, _ in pairs)
+            or any(not low <= amount <= high for _, amount in pairs[:1] + pairs[first:])
+            or any(not lower <= amount <= upper for _, amount in pairs[1:first])
+            or sorted(ordered) != ordered or sorted(pairs[first:]) != pairs[first:]):
         raise ValueError("invalid correction groups")
     return dict(pairs[:first]), dict(pairs[first:]), overflow
 
@@ -86,7 +94,7 @@ def lift_groups(trace, *, separate=False):
 class Start:
     def __init__(self, reply, reference=None, *, tag="(", model=False, first=None):
         self.tag = tag
-        self.tracked = tag in ("w", "x")
+        self.tracked = tag in ("w", "x", "y")
         self.rise = tag == "v" or self.tracked
         self.single = tag == "u" or self.rise
         self.distant = tag in ("d", "t")
@@ -108,7 +116,10 @@ class Start:
         self.model = model
         self.rule = None
         self.groups = None
-        if self.single:
+        if tag == "y":
+            from lab.retap_deficit import Correction
+            self.rule = Correction(18)
+        elif self.single:
             from lab.single_recovery import Single
             self.rule = Single(self.channels, self.scan)
         elif self.distant:
@@ -201,7 +212,8 @@ class Start:
             raise ValueError("missing or unexpected correction trace")
         overflow = False
         if follow:
-            initial, late, overflow = lift_groups(trace, separate=self.separate)
+            margin = self.tag == "y" and self.rule.paused
+            initial, late, overflow = lift_groups(trace, separate=self.separate, paused_margin=margin)
             if (late or overflow) and (report is not None or scan > self.rule.last_scan):
                 raise ValueError("late correction after contact or expiry")
             if self.rule.shift != [initial.get(c, 0) for c in self.channels]:
@@ -791,9 +803,9 @@ def experiment(mode, read, cue, *, model=False, compare=False):
     if op == "x":
         from lab.live_pairs import trials
         return trials(read, cue, mode)
-    if op == "w":
+    if op in ("w", "y"):
         from lab.secondary_probe import timing_trials
-        return timing_trials(read, cue)
+        return timing_trials(read, cue, margin=op == "y")
     if op in ("t", "u", "v"):
         from lab.distant_probe import fixed_trials
         if op in ("u", "v"):

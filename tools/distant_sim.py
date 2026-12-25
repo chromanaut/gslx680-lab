@@ -36,15 +36,20 @@ buffers_ready:
     # the instrumented secondary program still fits below address 0x1000.
     if not all(name.endswith("_replay") for name in names):
         source = source.replace("fake_index:", "fake_index:" + fill)
+    if "margin_replay" in names:
+        # The real image ends four bytes before its table. Only the QEMU
+        # copy needs extra space for register and report instrumentation.
+        fixed = (ROOT / "firmware/fixed_input.inc").read_text()
+        (out / "fixed_input.inc").write_text(fixed.replace("0x1000", "0x200000"))
     (out / "boundary_sim.inc").write_text(source)
     boundary_sim.assemble(out, names=names)
 
 
 def verify(out, name, rows, *, program="distant"):
     # Even channels occupy the low half of each big-endian SPARC word.
-    timed = program in ("secondary_replay", "secondary_live")
+    timed = program in ("secondary_replay", "secondary_live", "margin_replay")
     if program.endswith("_replay"):
-        base = 0x1000
+        base = 0x200000 if program == "margin_replay" else 0x1000
         raw = b"".join(struct.pack("<142h", *row, 0) for row in rows)
         if not timed:
             rows = rows + (rows[-1],) * (1025 - len(rows))
@@ -59,7 +64,7 @@ def verify(out, name, rows, *, program="distant"):
     capture_shifts = program in ("rise", "secondary", "secondary_live", "margin")
     records = boundary_sim.record(out, 17, len(rows), name, shifts=True, history=capture_shifts, slots=timed)
     history = (out / "history").read_bytes() if capture_shifts else None
-    if program == "margin":
+    if program in ("margin", "margin_replay"):
         from lab.margin_probe import predictions
 
         expected = list(predictions(rows))
@@ -200,6 +205,16 @@ def gentle_holds():
             print(score(peaks, reports[RETURN:]))
 
 
+def margin_timing():
+    from lab.margin_probe import timing_cases
+
+    with TemporaryDirectory() as tmp:
+        out = Path(tmp)
+        assemble(out, count=14, names=("margin_replay",))
+        for name, rows in timing_cases():
+            verify(out, name, rows, program="margin_replay")
+
+
 def secondary_timing(logs=None):
     from lab.secondary_probe import timing_cases
 
@@ -260,6 +275,7 @@ if __name__ == "__main__":
     modes.add_argument("--sweep", action="store_true", help="move one pre-lift pulse across all 141 channels")
     modes.add_argument("--rise-sweep", action="store_true", help="check peak rises at all 140 screen cells")
     modes.add_argument("--full-grids", action="store_true", help="run guarded recovery on complete recordings")
+    modes.add_argument("--margin-timing", action="store_true", help="check the paused lift timing probe")
     modes.add_argument("--margin", action="store_true", help="check paused lift margins and weak neighbors")
     modes.add_argument("--secondary", action="store_true", help="check separate support on recovered peaks")
     modes.add_argument("--secondary-timing", action="store_true", help="check the fixed-grid timing probe")
@@ -279,6 +295,8 @@ if __name__ == "__main__":
         secondary_timing(args.secondary_live)
     elif args.secondary_timing:
         secondary_timing()
+    elif args.margin_timing:
+        margin_timing()
     elif args.margin:
         margin()
     elif args.secondary:
