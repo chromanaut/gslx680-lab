@@ -242,6 +242,9 @@ Add `--controls` to replay gestures and lifts.
 Run `python3 -m lab.recorded_noise` to
 [check recorded noise and lift signals beside a simulated bottom hold](experiments/startup.md#146-replay-recorded-noise-beside-a-bottom-hold).
 
+Run `python3 -m lab.retap_deficit` to
+[trace missed retaps through lift correction and second-finger confirmation](experiments/startup.md#147-separate-lift-correction-from-retap-confirmation).
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

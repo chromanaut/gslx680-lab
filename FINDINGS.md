@@ -6114,3 +6114,65 @@ in [145](#145-can-spatial-support-recover-a-weakening-second-finger)
 and provided no additional rejection here. The synthetic broad
 band and compact disturbances remain open risks for Wide. Check
 the A4 correction shortfall before changing the controller.
+
+## 147. Can better lift correction recover the missed A4 retaps?
+
+**Eight of the 14 missed transfers recovered at the same 180-count
+touch threshold.** All 14 reached threshold with both changes.
+Six still failed the second-finger check. These are replays of
+six gentle retaps under several measured startup offsets.
+
+### Where did the signal go?
+
+In [A4 starts 2 and 3](examples/grid-onsets-a4.log.gz), only electrode
+67 qualified for correction. The controller model needs two, so it
+applied nothing. These starts accounted for ten misses. Allowing a
+smaller but stable drop on neighboring 62 recovered six.
+
+Starts 6 and 7 already corrected both electrodes. Leaving 64 counts
+of margin still put four transfers below threshold. Removing that
+margin recovered two of them.
+
+| [Replay rule](docs/experiments/startup.md#147-separate-lift-correction-from-retap-confirmation) | A4 gestures alone / 56 | A4 gestures beside bottom / 56 | Paired samples / 972 |
+|---|---:|---:|---:|
+| Current | 40 | 42 | 905 |
+| Neighbor | 45 | 48 | 923 |
+| Full | 44 | 44 | 914 |
+| Both | 51 | 50 | 935 |
+
+### Why did six still miss?
+
+- Four copies of round 1 lasted one reference scan each. Their
+  corrected peaks reached 182–219. A new second finger needs two
+  consecutive eligible readings.
+- Round 3 under starts 2 and 3 reached 201 and 223 respectively.
+  All three samples in each transfer qualified as candidates. Only
+  the first had neighbors more than 90 degrees apart. On the two
+  samples where Close could confirm the position, Wide rejected it.
+
+### Did the original gestures improve?
+
+With the [original A4 rounds](#116-does-the-older-reference-help-on-fresh-a4-retaps)
+and no simulated bottom hold, Both recovered all three samples of
+round 3. The first clear scan was 359. Starting on scan 384, the
+model added 123 on electrode 62 and 304 on 67. The tap went from
+zero reports to three. Round 1 had no startup interruption and
+still missed. Overall detection went from four to five of six taps
+and from 13 to 16 of 23 samples.
+
+The [Lite](examples/grid-onsets-a4lite.log.gz) kept all six original
+retaps and all 40 gestures in each transfer condition. All four idle
+starts stayed quiet, as did the four lift-only controls after the
+initial lift. Across the transfers no rule added extra contacts,
+changed the bottom ID or delayed release.
+
+No A4 sample previously reported was lost. On the Lite, Both gained
+seven paired samples and lost one (1,891 to 1,897). In the transfer
+of round 5 onto start 3, the last upper sample moved from (352, 480)
+to (289, 492), just over the 64-unit continuation limit. Current
+placed it at (291, 487), within the limit. The bottom ID stayed put.
+
+Keep this offline. The margin originally prevented an early report
+in [lift recovery](REVERSE_ENGINEERING.md#one-correction-after-lift).
+Check smaller margins against partial lifts and negative disturbances
+before using a stronger correction on the controller.

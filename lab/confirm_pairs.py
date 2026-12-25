@@ -36,10 +36,10 @@ def evidence(raw, shifts, anchor):
     return Evidence(centroid(levels, peak), peak, levels[peak], support)
 
 
-def proposals(rows, *, measure=evidence):
+def proposals(rows, *, measure=evidence, model=None):
     prior = None
     history = clear_history.History(4, True)
-    for reading, points, args in slow_lifts.proposals(rows, "Wait", history=history):
+    for reading, points, args in slow_lifts.proposals(rows, "Wait", history=history, model=model):
         current = measure(*args) if args is not None else None
         yield reading, points, (current, prior) if current is not None else None
         # A quiet scan, a raw pair or a rejected peak breaks confirmation.

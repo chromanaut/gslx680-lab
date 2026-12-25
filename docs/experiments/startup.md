@@ -3582,3 +3582,48 @@ python3 -m unittest tests.test_recorded_noise
    upper reading throughout the gesture.
 
 See the [results](../../FINDINGS.md#146-does-recorded-noise-pass-the-second-finger-check).
+
+## 147. Separate lift correction from retap confirmation
+
+Run the [offline comparison](../../lab/retap_deficit.py) and its
+regression tests. No device is required.
+
+```sh
+python3 -m lab.retap_deficit
+python3 -m unittest tests.test_retap_deficit
+```
+
+Keep Grow4, Wide and the 180-count touch threshold from
+[146](#146-replay-recorded-noise-beside-a-bottom-hold). Vary only
+the five-scan correction after a contact interrupted startup.
+
+- **Current** requires two stable screen electrodes at or below
+  −180. It adds the magnitude of the least negative reading on
+  each qualifying electrode, less a 64-count margin.
+- **Neighbor** allows one qualifying electrode to bring in adjacent
+  electrodes at or below −116 (180 minus 64) during the initial
+  decision. Each must still stay within a 64-count range across
+  five samples, with no reading below −1,536. Keep the margin.
+- **Full** keeps the original eligibility rule and removes the
+  margin from the correction.
+- **Both** combines Neighbor and Full.
+
+Keep the same startup deadline, next-scan join, 12-electrode limit
+and Home exclusion. Apply corrections on the following scan.
+
+1. Replay the original eight rounds on each reader. Print the first
+   clear reference scan after the hold, the first scan using shifts,
+   electrodes that qualified alone, corrections at the transfer
+   boundary and reported versus reference tap samples. Check that
+   reports before lift stay unchanged and no extra contacts follow.
+   Replay both idle starts per reader with Both.
+2. Repeat all 208 transfers from 146. Count missed gestures and
+   samples lost relative to Current, extra contacts, late releases
+   and changes to the bottom finger’s ID.
+3. For every A4 retap that Current missed beside the bottom hold,
+   print the highest corrected upper reading and counts of Independent
+   candidates, Close passes, Wide passes and actual reports. Evaluate
+   Close and Wide as new joins with no prior IDs. An established
+   contact can continue without passing those checks again.
+
+See the [results](../../FINDINGS.md#147-can-better-lift-correction-recover-the-missed-a4-retaps).
