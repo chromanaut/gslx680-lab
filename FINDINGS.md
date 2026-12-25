@@ -6376,8 +6376,9 @@ simulated bottom hold. The last two columns count separate tests.
 | Median24 | 48 | 46 | 37 | 37 | 120 | 9 |
 
 Median24 gained seven of the 14 A4 joins Current missed and lost
-three previously seen joins. Both 24-count checks lost the last
-Lite sample from 148. No transfer added a false point, switched the
+three previously seen joins. Both 24-count checks delayed the
+Lite join by one scan, as verified in [151](#151-can-we-check-the-startup-baseline-only-on-the-first-report).
+No transfer added a false point, switched the
 bottom ID or delayed lift. All 128 partial lifts passed. Where a
 pair was present, all three disturbances per lift preserved the
 survivor and release timing.
@@ -6392,3 +6393,78 @@ Next measure how much evidence a neighbor provides at first
 contact versus continuation. Test whether checking only the first
 contact can preserve weak holds without admitting a persistent
 false touch after a brief local change.
+
+## 151. Can we check the startup baseline only on the first report?
+
+**That restores weak holds, but a single false report can keep
+itself alive.** Allowing just one weak scan restored the same
+pre-lift pairs and bounded the extension in the burst test. Neither
+change recovered the missed joins. Keep the controller unchanged.
+
+The [replay](docs/experiments/startup.md#151-check-the-baseline-when-a-finger-appears)
+uses the same median check as [150](#150-can-a-rising-neighbor-distinguish-a-retap-from-a-return-to-zero)
+for new recovered fingers. **Onset** waives the absolute level test
+near a point reported on the previous scan. **Grace** permits one
+such scan before requiring fresh evidence. Both still require the
+neighbor to have risen relative to the quiet reference.
+
+### What happened after a brief disturbance?
+
+After a simulated drop, a one-scan rise of 24 counts on two nearby
+sensors triggered a false finger. The quiet reference stayed at
+the lower level during contact. Simply returning to zero still
+satisfied the rise check, so Onset reported the finger for **all
+1,024 subsequent flat scans**. Beside a simulated bottom finger
+it took a two-scan rise to confirm a false pair. That pair lasted
+just as long. Grace added one scan in each case.
+
+We also repeated each case at two drop depths over 192 recorded
+idle windows. The values below count trials with a false finger
+**after** the rise ended, out of 384 per row.
+
+| Bottom hold | Rise length | Median24 | Onset | Grace |
+|---|---:|---:|---:|---:|
+| No | 1 scan | 0 | 298 | 298 |
+| No | 2 scans | 0 | 374 | 324 |
+| Yes | 1 scan | 0 | 0 | 0 |
+| Yes | 2 scans | 0 | 248 | 248 |
+
+Every Onset extension lasted the entire remaining 10 or 11 scans.
+Every Grace extension lasted one. All three checks stayed quiet
+at the center without the added rise. The drops and rises were
+injected. These counts do not estimate false touches in use.
+
+### Did more real fingers survive?
+
+| Rule | Lite round 2 samples / 6 | Pairs before lift / 24 | A4 joins / 56 | Lite joins / 40 | Shortened taps / 128 (samples) |
+|---|---:|---:|---:|---:|---:|
+| Current | 6 | 21 | 42 | 40 | 120 (640) |
+| Immediate 18 | 6 | 21 | 50 | 40 | 128 (664) |
+| Median24 | 1 | 9 | 46 | 37 | 120 (576) |
+| Onset | 5 | 21 | 46 | 37 | 120 (608) |
+| Grace | 5 | 21 | 46 | 37 | 120 (608) |
+
+On the 208 transfers neither new rule added a false point, switched
+the bottom ID or delayed release. Both passed the 128 partial lifts
+and 63 challenges to a surviving finger. Both missed six holds,
+split six and released none late in 80 fades. Onset missed 3,779
+reference samples in those fades and Grace missed 6,595. In the
+90 disturbed retaps both produced 30 early and 47 late samples,
+two more late samples than Median24.
+
+### Where did the Lite sample go?
+
+For Lite retap 5 on startup 3, immediate 18 reported the upper
+finger on samples 2–6. Both 24-count checks from 150 rejected the
+first candidate, leaving sample 2 without confirmation. They
+reported samples 3–6, including the final sample restored in 148.
+
+Across both models Grace missed the first pair report from
+immediate 18 on 16 transfers. Nine joined later. All seven complete
+misses lacked a candidate on **both** scans at that first join.
+Letting a weak first candidate through would only address part
+of the delay.
+
+Before tightening admission again, compare the constructed drops
+with the depth, duration and spatial extent of negative signals
+in recorded idle and held starts.

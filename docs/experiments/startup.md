@@ -3745,3 +3745,41 @@ python3 -m unittest tests.test_neighbor_baseline
    a lift separately from challenges to the remaining finger.
 
 See the [results](../../FINDINGS.md#150-can-a-rising-neighbor-distinguish-a-retap-from-a-return-to-zero).
+
+## 151. Check the baseline when a finger appears
+
+```sh
+python3 -m lab.onset_baseline
+python3 -m lab.onset_baseline --controls
+python3 -m lab.onset_baseline --joins
+python3 -m lab.onset_baseline --quick
+python3 -m lab.onset_baseline --lifts
+python3 -m unittest tests.test_onset_baseline
+```
+
+1. Compare Current, immediate margin 18 and Median24 from 150 with
+   Onset and Grace. Keep the ordinary point, rise, shape and
+   confirmation checks. For a new corrected candidate require
+   Median24 on each scan until it appears in a report.
+2. Match the visible or strongest point first, consuming at most
+   one previous point per match. Require a unique nearest point
+   within half a pitch after a single report or a full pitch after
+   a pair. Onset waives the absolute neighbor level on a match.
+   Grace disallows consecutive waivers on the same contact. Only
+   reported points carry forward. Keep ID assignment separate.
+3. Repeat the simulated Home interruption and eight-scan drop
+   from 150. Move the 64-count drop from electrode 77 to 52 so
+   52 and 72 flank the peak on 62. Add 24 on both for zero, one
+   or two scans at return. Repeat with a steady 300-count point
+   on electrode 2 from the return onward.
+4. On flat inputs use the 144-count drop on 67 and follow each
+   burst for 1,024 scans. Over the recorded A4 and Lite idle
+   windows use both 144 and 220 on 67. Count activity during the
+   burst and on any or all remaining scans. Check the bottom ID.
+5. Repeat the transfer, fade, shortened retap and lift controls
+   from 150. For each paired gesture where Grace lacked the first
+   upper report seen with immediate 18, use `--joins` to check
+   candidate presence on the preceding and current scans and
+   whether the pair eventually appeared.
+
+See the [results](../../FINDINGS.md#151-can-we-check-the-startup-baseline-only-on-the-first-report).
