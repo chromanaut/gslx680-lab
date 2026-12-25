@@ -3538,3 +3538,47 @@ orders, ID switches and release timing. The edge regression test
 checks where the outer electrodes needed by Falloff are missing.
 
 See the [results](../../FINDINGS.md#145-can-spatial-support-recover-a-weakening-second-finger).
+
+## 146. Replay recorded noise beside a bottom hold
+
+Run the [offline comparison](../../lab/recorded_noise.py) and
+its regression tests. No device is needed.
+
+```sh
+python3 -m lab.recorded_noise
+python3 -m unittest tests.test_recorded_noise
+```
+
+1. Take the first 400 samples of interrupted rounds 2, 3, 6 and 7
+   on the [A4](../../examples/grid-onsets-a4.log.gz) and
+   [Lite](../../examples/grid-onsets-a4lite.log.gz). Keep each
+   startup intact through its initial lift.
+2. For each startup, replay samples 400 onward (zero-based) from
+   all eight rounds on that reader. Restore the untouched readings
+   using the recorded bank and subtract the startup’s matching bank
+   offsets as in [135](#135-transfer-measured-startup-offsets).
+   Require the original round to reconstruct exactly.
+3. Also transfer `common-idle` and the first 414 samples of
+   `common-touch` on the A4. On the Lite use `two-finger-idle`,
+   `local-idle` and the first 548 samples of `local-touch`. Stop
+   before Home or the two-finger gesture. Try both bank phases,
+   preserving scan parity across gaps. Each stored sample drives
+   one decision.
+4. Repeat each transfer with the bottom four rows held at their
+   readings from the strongest bottom tap sample of that startup.
+   Apply the offsets after substitution. Restore the original rows
+   for the last two samples to check release and silence.
+5. Score the transferred samples against the original screen peaks.
+   Count a gesture once if any sample in its continuous reference
+   contact was detected. Check extra fingers, survivor ID changes,
+   late lifts, Home, cancellation and pulse timing.
+6. With the bottom hold present, inspect shifted cells during each
+   reference gap. Ignore the 180 cutoff for this diagnostic only.
+   Require the peak and two neighbors to rise by 64 and a third
+   neighbor by 32 after median subtraction. Apply the [145 shape
+   tests](#145-compare-spatial-support-for-a-second-finger) at that
+   cell. Count samples, including those immediately before or after
+   contact. For each gesture Wide missed, check the maximum corrected
+   upper reading throughout the gesture.
+
+See the [results](../../FINDINGS.md#146-does-recorded-noise-pass-the-second-finger-check).

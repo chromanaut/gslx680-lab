@@ -30,10 +30,15 @@ def measure(raw, shifts, anchor):
     if candidate is None:
         return None
     delta = rises(range(140), raw[:140], anchor)
-    y, x = POSITION[candidate.peak]
+    return Shape(candidate, *directions(candidate.peak, candidate.support, shifts, delta))
+
+
+def directions(peak, neighbors, shifts, delta):
+    """Check eligible neighbors independently of the center's absolute level."""
+    y, x = POSITION[peak]
     support = set()
     falling = set()
-    for c in candidate.support:
+    for c in neighbors:
         if delta[c] < 24:
             continue
         dy, dx = POSITION[c][0] - y, POSITION[c][1] - x
@@ -44,7 +49,7 @@ def measure(raw, shifts, anchor):
             outer = GRID[r * 10 + col]
             if not shifts[outer] and delta[c] - delta[outer] >= NOISE // 4:
                 falling.add((dy, dx))
-    return Shape(candidate, support, falling)
+    return support, falling
 
 
 def confirm(rule, current, prior, previous):

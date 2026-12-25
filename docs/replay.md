@@ -239,6 +239,9 @@ Run `python3 -m lab.pair_shape` to
 [compare spatial support for a second finger](experiments/startup.md#145-compare-spatial-support-for-a-second-finger).
 Add `--controls` to replay gestures and lifts.
 
+Run `python3 -m lab.recorded_noise` to
+[check recorded noise and lift signals beside a simulated bottom hold](experiments/startup.md#146-replay-recorded-noise-beside-a-bottom-hold).
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
