@@ -21,7 +21,7 @@ class Output(NamedTuple):
     bridged: bool
 
 
-def proposals(rows, rule, *, history=None, model=None):
+def proposals(rows, rule, *, history=None, model=None, recovered=None):
     """Compute screen points and optional mixed inputs before ID assignment."""
     steps = slow_approach.steps(rows, rule, history=history, model=model)
     for reading, raw, shifts, anchor, paused, ordinary in steps:
@@ -35,6 +35,8 @@ def proposals(rows, rule, *, history=None, model=None):
                 points = [centroid(levels, peak)]
             elif ordinary:
                 points = screen(raw if paused else levels)[1]
+            elif recovered is not None:
+                points = recovered(raw, shifts, anchor, levels)
             else:
                 points = peak_support.select("Separate", raw, shifts, anchor, levels)
         mixed = ordinary and paused and len(points) == 1 and any(shifts)

@@ -6315,3 +6315,80 @@ The returning neighbors can rise together simply by returning to
 zero. Next check the readings on unshifted neighbors against the
 original startup baseline. Measure how often this distinguishes
 a real retap from a return to zero before adding another delay.
+
+## 150. Can a rising neighbor distinguish a retap from a return to zero?
+
+**A neighbor can still carry the imprint of the startup finger even
+when it received no lift correction.** Subtracting the screen median
+blocked every simulated return over measured idle noise, but it also
+lost real touch samples and most of the pairs in one lift test.
+Keep these checks in replay only.
+
+The [experiment](docs/experiments/startup.md#150-check-a-rising-neighbor-against-startup)
+adds a second test to immediate margin 18 from
+[148](#148-how-much-lift-margin-can-interrupted-starts-retain).
+The same uncorrected neighbor that rose by 24 counts from quiet
+must now read above startup by at least 1 (Positive), 24 (Raw24)
+or 24 after removing the current screen median (Median24).
+
+### What happened when the drop ended?
+
+All three checks rejected all 260 exact returns to zero. Immediate
+18 reported a finger throughout 188 of them. Current did so twice.
+
+We also added two artificial drops to each of 192 idle windows
+recorded on the A4 and Lite. Each entry counts windows with **any
+false report / reports on all 12 scans** after the drop ended.
+The same windows without a drop gave zero reports for every rule.
+
+| Rule | Weaker neighbor (144) | Stronger neighbor (220) |
+|---|---:|---:|
+| Current | 0 / 0 | 192 / 190 |
+| Immediate 18 | 190 / 190 | 192 / 192 |
+| Positive | 190 / 40 | 192 / 40 |
+| Raw24 | 167 / 0 | 169 / 0 |
+| Median24 | 0 / 0 | 0 / 0 |
+
+A uniform 24-count rise after a constructed drop fooled Raw24 for
+all 12 scans. Median24 rejected that change. Raising just electrodes
+72 and 77 by 24 instead fooled both rules for all 12 scans. These
+tests measure susceptibility. They cannot tell us how often such
+drops occur on a reader.
+
+### Which touches did the checks lose?
+
+On [Lite round 2](examples/grid-onsets-a4lite.log.gz), electrode
+72 read 5 counts above startup at scan 610 but 129 above the
+untouched reference. Even after removing panel drift it read only
+10. Median24 accepted scan 611, rejected 612 and never regained the
+tap. Immediate 18 kept all six scans. All three checks still saw
+five of six original A4 retaps and all six Lite retaps at least once.
+
+The 208 transfers replayed recorded signals alone and beside a
+simulated bottom hold. The last two columns count separate tests.
+
+| Rule | A4 alone / 56 | A4 joins / 56 | Lite alone / 40 | Lite joins / 40 | Shortened taps / 128 | Pairs present before lift / 24 |
+|---|---:|---:|---:|---:|---:|---:|
+| Current | 40 | 42 | 40 | 40 | 120 | 21 |
+| Immediate 18 | 51 | 50 | 40 | 40 | 128 | 21 |
+| Positive | 51 | 50 | 40 | 40 | 128 | 16 |
+| Raw24 | 51 | 50 | 39 | 37 | 128 | 13 |
+| Median24 | 48 | 46 | 37 | 37 | 120 | 9 |
+
+Median24 gained seven of the 14 A4 joins Current missed and lost
+three previously seen joins. Both 24-count checks lost the last
+Lite sample from 148. No transfer added a false point, switched the
+bottom ID or delayed lift. All 128 partial lifts passed. Where a
+pair was present, all three disturbances per lift preserved the
+survivor and release timing.
+
+Across 80 fades the new checks split six holds each with no late
+lifts. Positive and Raw24 missed four holds and Median24 missed
+six, up from two with immediate 18. On the 90 disturbed retaps,
+early and late samples fell from 38 and 47 to 30 and 45 for all
+three checks. Median24 also missed two more retaps.
+
+Next measure how much evidence a neighbor provides at first
+contact versus continuation. Test whether checking only the first
+contact can preserve weak holds without admitting a persistent
+false touch after a brief local change.
