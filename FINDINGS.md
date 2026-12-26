@@ -6772,3 +6772,65 @@ Both [constructed false holds](#151-can-we-check-the-startup-baseline-only-on-th
 still lasted 12 of 12 scans. Keep the firmware unchanged. Next test
 whether using several quiet samples makes the result less sensitive
 to any one reading while preserving clean releases.
+
+## 158. Does combining quiet readings make recovery less sensitive to timing?
+
+A ten-scan median recovered all 320 reference-active samples of
+the [marked A4 gentle hold](examples/margin-lifts-a4.log.gz) at
+three consecutive placements. A single quiet reading worked at
+only one. The median still lost the hold when the window moved
+one scan past that range.
+
+### Where did the window work?
+
+The approach began on scan 561. Skipping four readings means
+taking the median of scans 547–556 at each electrode and leaving
+out 557–560. The [offline sweep](docs/experiments/startup.md#158-combine-quiet-readings-before-a-return)
+kept the same 18-count correction and all four rise thresholds.
+
+| Newest quiet readings skipped | Single reading | Mean of ten | Median of ten | Reported scans with median |
+|---:|---:|---:|---:|---|
+| 2 | 3 | 54 | 309 | 575–890 |
+| 3 | 53 | 54 | 320 | 575–910 |
+| 4 | 54 | 309 | 320 | 575–910 |
+| 5 | 4 | 309 | 320 | 575–910 |
+| 6 | 49 | 0 | 0 | 571 only |
+
+Counts are hits out of 320. The single reading worked best at
+skip 9, reporting 574–910. No mean covered the whole hold at
+more than one placement. Of the widths tested, only the ten-scan
+median covered it at three adjacent placements.
+
+The continuous report from 575 through 910 included 14 internal
+dips below the untouched calibration threshold and two scans
+after its last point. Physical lift time is unknown.
+
+### Why did the adjacent placements fail?
+
+* Skipping two readings let the A4 acquire on 575. On 891 the
+  corrected peak was still 214, above the required 180. The
+  third neighbor rose by 31 counts, one short of 32.
+* Skipping six gave an early point on 571. The corrected peak
+  fell to 178 on 572. The first point had already consumed the
+  saved reference, leaving no retry for the main hold.
+* On [Lite gentle-center round 4](examples/gentle-center-a4lite.log.gz),
+  skipping two gave just **1 of 406** samples. The third neighbor
+  fell from 34 to 30 on the second scan even as the corrected
+  peak climbed from 210 to 220. Skipping three through six gave
+  404 of 406. Wait alone gave 398.
+
+### What else changed?
+
+Across seven settings, outputs differed from Wait on only three
+of 61 held starts. The third was Lite slow-pairs round 3, where
+all seven covered 341 of 342 samples, up from 325. The normal
+A4 hold still ended 37 scans early (349 of 386). The hands-off
+return and all 22 idle starts stayed quiet. All recordings passed
+the pulse, Home, cancellation and final release checks.
+
+All 144 settings still reported both
+[constructed false holds](#151-can-we-check-the-startup-baseline-only-on-the-first-report)
+for 12 of 12 scans. The window was selected on one A4 hold.
+Keep the firmware unchanged. Next test whether retaining a
+reference briefly after a one-scan contact permits a retry
+without introducing duplicate taps or delaying release.
