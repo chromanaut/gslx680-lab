@@ -4,7 +4,7 @@ import struct
 import unittest
 
 import run
-from lab import distant_probe, held, margin_probe, rise_probe, secondary_probe, single_probe
+from lab import distant_probe, held, margin_probe, rise_probe, secondary_probe, single_probe, snapshot_probe
 from lab.baseline import starts_from_log
 from lab.paths import EXAMPLES
 from lab.single_recovery import Single
@@ -16,12 +16,15 @@ LOG = EXAMPLES / "rise-replay-a4lite.log.gz"
 
 class RiseProbeTests(unittest.TestCase):
     def test_shared_payloads_reconstruct_all_banks(self):
-        data, index = fixed_blocks()
-        self.assertEqual(len(index), 40 * 32 * 4)
-        self.assertEqual(len(data) % 64, 0)
+        chunks, pieces, index = fixed_blocks()
+        self.assertEqual(len(index), 41 * 32 * 4)
+        self.assertEqual(len(chunks) % 16, 0)
+        self.assertEqual(len(pieces) % 8, 0)
+        data = b"".join(chunks[16 * i:16 * i + 16] for i, in struct.iter_unpack("<H", pieces))
+        self.assertEqual(len(data), len(pieces) * 8)
         blocks = iter(struct.iter_unpack("<H", index))
         for cases in (distant_probe.cases, single_probe.cases, rise_probe.additional,
-                      secondary_probe.timing_cases, margin_probe.timing_cases):
+                      secondary_probe.timing_cases, margin_probe.timing_cases, snapshot_probe.distinct_bank):
             for _, payload in struct.iter_unpack("<B128s", distant_probe.input_pages(cases)):
                 lo, hi = next(blocks)[0], next(blocks)[0]
                 self.assertEqual(data[64 * lo:64 * lo + 64] + data[64 * hi:64 * hi + 64], payload)

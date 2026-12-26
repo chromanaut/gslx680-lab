@@ -4220,3 +4220,47 @@ python3 -m tools.distant_sim --snapshots
    input readback, the final shifts and tracked verification slots.
 
 See the [results](../../FINDINGS.md#162-can-the-controller-save-the-right-quiet-grids).
+
+## 163. Time quiet snapshots on the Lite
+
+Replay the two recordings and check the
+[observer](../../lab/snapshot_timing.py). Only the final command
+needs LLVM and QEMU.
+
+```sh
+python3 -m lab.held examples/snapshot-control-a4lite.log.gz
+python3 -m lab.held examples/snapshot-replay-a4lite.log.gz
+python3 -m unittest tests.test_snapshot_timing tests.test_rise_probe
+python3 -m tools.distant_sim --snapshots
+```
+
+For a fresh run, follow the [reader setup](../reader.md) and keep
+the display and bezel clear. Each command after the build loads
+the bridge into RAM and reboots the reader when finished.
+
+```sh
+./build.sh
+python run.py a4lite captures/snapshot-replay-a4lite.log --held-start snapshot-replay
+python run.py a4lite captures/snapshot-control-a4lite.log --held-start margin-replay
+```
+
+1. Reuse the [eight margin banks](#155-time-the-paused-lift-search).
+   The 4,436-byte [fixed probe](../../firmware/snapshot_replay.s)
+   uses pages 0–34 and its inputs use pages 108–139. The control
+   keeps its original table on pages 32–63.
+2. Start each case with stale bytes (`0xa5`) in both grids and
+   the phase log. Word `0x280c` sets the last observed scan.
+   Record scans 17–54, repeating input 14 after scan 30. A ninth
+   case ends at scan 32 so that the two copies still hold distinct
+   data from scans 23 and 26. Check slot order and every signed cell.
+3. Read each verification slot after the next scan completes its
+   wait count. The fixed observer stops writing at the selected
+   boundary while the controller keeps reporting. The bridge checks
+   all 4,096 input bytes including padding before returning the
+   state, grids and one phase word per scan starting at `0x2a40`.
+   In QEMU run one extra scan to check that the observer stays put.
+4. Check phases against Python. Compare waits on phases 7 and 10
+   with the following quiet scan when its input is identical.
+   Compare all shared reports and correction groups with the control.
+
+See the [results](../../FINDINGS.md#163-do-quiet-snapshots-fit-between-scans-on-the-lite).

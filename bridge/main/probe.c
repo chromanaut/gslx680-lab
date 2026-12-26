@@ -97,23 +97,42 @@ static bool upload(const uint8_t* image, size_t n) {
   return true;
 }
 
-// Each fixed bank uses pages 32..63. Index the two 64-byte writes per
-// page separately so identical payloads need only one copy in bridge RAM.
-static bool upload_fixed(unsigned bank) {
-  enum { BANKS = 40, STRIDE = 32 * 2 * 2 };
+static bool read_pages(unsigned addr, uint8_t* data, size_t left, unsigned chunk);
+
+// Index each 64-byte write separately to share payloads in bridge RAM.
+// Only snapshot replay moves the table beyond the 35-page program.
+static bool fixed_table(unsigned bank, unsigned first, bool verify) {
+  enum { BANKS = 41, STRIDE = 32 * 2 * 2 };
   _Static_assert(sizeof fixed_index == BANKS * STRIDE, "unexpected fixed bank count");
   if (bank >= BANKS) return false;
   const uint8_t* index = fixed_index + bank * STRIDE;
-  for (unsigned page = 32; page < 64; ++page) {
-    if (!set(0xf0, page, 0)) return false;
+  for (unsigned page = first; page < first + 32; ++page) {
+    if (!verify && !set(0xf0, page, 0)) return false;
     for (unsigned reg = 0; reg < 128; reg += 64) {
       unsigned block = index[0] | (index[1] << 8);
-      if (block >= sizeof fixed_data / 64 || !write_reg(reg, fixed_data + 64 * block, 64)) return false;
+      if (block >= sizeof fixed_pieces / 8) return false;
+      const uint8_t* pieces = fixed_pieces + 8 * block;
+      uint8_t data[64];
+      for (unsigned i = 0; i < 4; ++i) {
+        unsigned chunk = pieces[2 * i] | (pieces[2 * i + 1] << 8);
+        if (chunk >= sizeof fixed_data / 16) return false;
+        memcpy(data + 16 * i, fixed_data + 16 * chunk, 16);
+      }
+      if (verify) {
+        uint8_t actual[64];
+        if (!read_pages(page * 128 + reg, actual, sizeof actual, 64)) return false;
+        if (memcmp(actual, data, sizeof actual)) {
+          snprintf(error, sizeof error, "ERROR fixed table page %u offset %u", page, reg);
+          return false;
+        }
+      } else if (!write_reg(reg, data, 64)) return false;
       index += 2;
     }
   }
   return true;
 }
+
+static bool upload_fixed(unsigned bank) { return fixed_table(bank, 32, false); }
 
 static bool upload_and_restart(const uint8_t* image, size_t n) {
   return upload(image, n) && set(0xe0, 0, 10) && halt() && set(0xe0, 0, 50);
@@ -234,6 +253,7 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 #define HELD_LIVE_PAIRS ((char)0x84)
 #define HELD_MARGIN ((char)0x85)
 #define HELD_MARGIN_LIVE ((char)0x86)
+#define HELD_QUIET ((char)0x87)
 #define HELD_GRID 0x0d
 #define HELD_REFERENCE 0x0b
 #define HELD_FOLLOW 0x0c
@@ -243,7 +263,8 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 
 // HELD_NEIGHBORHOOD uses the second-lowest image with two more rows from the same scan slot.
 static bool held_snapshot(char tag) {
-  return tag == HELD_SECONDARY || tag == HELD_LIVE_PAIRS || tag == HELD_MARGIN || tag == HELD_MARGIN_LIVE;
+  return tag == HELD_SECONDARY || tag == HELD_LIVE_PAIRS || tag == HELD_MARGIN ||
+         tag == HELD_MARGIN_LIVE || tag == HELD_QUIET;
 }
 static bool held_timed(char tag) {
   return tag == HELD_DISTANT || tag == HELD_INJECTED || tag == HELD_SINGLE || tag == HELD_RISE ||
@@ -266,6 +287,7 @@ static uint32_t held_signature(char tag) {
   if (tag == HELD_LIVE_PAIRS) return 0x47534c58;
   if (tag == HELD_MARGIN) return 0x47534c5a;
   if (tag == HELD_MARGIN_LIVE) return 0x47534c5b;
+  if (tag == HELD_QUIET) return 0x47534c5d;
   if (tag == HELD_EIGHT) return SHORT_SIGNATURE;
   if (held_second(tag)) return SECOND_SIGNATURE;
   if (tag == 'P') return 0x47534c3f;
@@ -303,6 +325,7 @@ static bool held_sums(char tag, unsigned first, uint32_t index, char phase) {
   if (tag == HELD_LIVE_PAIRS) label = 'x';
   if (tag == HELD_MARGIN) label = 'y';
   if (tag == HELD_MARGIN_LIVE) label = 'z';
+  if (tag == HELD_QUIET) label = 'q';
   if (tag == HELD_NEIGHBORHOOD) label = 'n';
   if (tag == HELD_SECOND) label = 'S';
   if (tag == HELD_EIGHT) label = '8';
@@ -311,6 +334,37 @@ static bool held_sums(char tag, unsigned first, uint32_t index, char phase) {
   for (unsigned bank = 0; bank < 2; ++bank)
     for (unsigned i = 0; i < width + held_bezel(tag); ++i)
       pos += snprintf(line + pos, sizeof line - pos, " %08lx", sums[bank][i]);
+  send_line(line);
+  return true;
+}
+
+// Eight extended margin banks and a shorter pair of distinct quiet grids.
+static unsigned quiet_stop(unsigned fixture) { return fixture == 8 ? 32 : 54; }
+
+static bool quiet_start(unsigned fixture) {
+  if (fixture > 8 || !upload(snapshot_replay, sizeof snapshot_replay) ||
+      !fixed_table(32 + fixture, 108, false)) return false;
+  // Dirty both slots and the phase trace on every reset. The reserved
+  // fourth word tells only this fixed observer when to stop writing.
+  uint32_t block[16];
+  for (unsigned off = 0; off < 576 + 38 * 4; off += sizeof block) {
+    memset(block, 0xa5, sizeof block);
+    if (!off) block[3] = quiet_stop(fixture);
+    if (!set(0xf0, (0x2800 + off) / 128, 0) ||
+        !write_reg(off % 128, (uint8_t*)block, sizeof block)) return false;
+  }
+  return true;
+}
+
+static bool quiet_readback(unsigned fixture) {
+  static uint32_t words[144 + 38];
+  static char line[2 + 9 * (144 + 38)];
+  unsigned count = 144 + quiet_stop(fixture) - 16;
+  if (!fixed_table(32 + fixture, 108, true) ||
+      !read_pages(0x2800, (uint8_t*)words, count * 4, 64)) return false;
+  int pos = snprintf(line, sizeof line, "R");
+  for (unsigned i = 0; i < count; ++i)
+    pos += snprintf(line + pos, sizeof line - pos, " %08lx", words[i]);
   send_line(line);
   return true;
 }
@@ -329,6 +383,9 @@ static bool held_start(char tag, unsigned first, char phase, unsigned fixture) {
       break;
     case HELD_MARGIN_LIVE:
       if (!upload(margin_live, sizeof margin_live)) return false;
+      break;
+    case HELD_QUIET:
+      if (!quiet_start(fixture)) return false;
       break;
     case HELD_MARGIN:
       if (fixture >= 8 || !upload(margin_replay, sizeof margin_replay) || !upload_fixed(32 + fixture)) return false;
@@ -1338,7 +1395,7 @@ void app_main(void) {
   usb_serial_jtag_driver_config_t cfg = {.tx_buffer_size = 4096, .rx_buffer_size = 256};
   ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&cfg));
   bool ready = board(), scanning = false;
-  unsigned row = 16, trial = 0, first = 0;
+  unsigned row = 16, trial = 0, first = 0, quiet_fixture = 0;
   char tag = 0;
   for (;;) {
     char cmd;
@@ -1396,6 +1453,9 @@ void app_main(void) {
           } else if (selection >= '!' && selection <= '(') {
             fixture = selection - '!';
             cmd = HELD_MARGIN;
+          } else if (selection >= 'T' && selection <= 'T' + 8) {
+            quiet_fixture = fixture = selection - 'T';
+            cmd = HELD_QUIET;
           } else if (selection == 'M') {
             cmd = HELD_MARGIN_LIVE;
           } else if (selection == 'S') {
@@ -1447,7 +1507,12 @@ void app_main(void) {
           touch = neighborhood_reader;
         }
         if (held_grid(tag)) touch = grid_reader;
-        ok = held_signature(tag) && held_frame(row, tag, first);
+        if (tag == HELD_QUIET && row == quiet_stop(quiet_fixture) + 1) {
+          ok = quiet_readback(quiet_fixture);
+          tag = 0;
+        } else {
+          ok = held_signature(tag) && held_frame(row, tag, first);
+        }
         touch = normal;
         if (ok) ++row;
         break;

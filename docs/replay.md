@@ -300,6 +300,10 @@ Add `--controls` to check every sampling offset against the recorded starts.
 Run `python3 -m tools.distant_sim --snapshots` to
 [check saved quiet grids and unchanged reports in QEMU](experiments/startup.md#162-check-quiet-snapshots-in-sparc).
 
+Run `python3 -m lab.held examples/snapshot-replay-a4lite.log.gz` to
+[check the Lite’s saved grids and compare copy waits](experiments/startup.md#163-time-quiet-snapshots-on-the-lite).
+Replay `examples/snapshot-control-a4lite.log.gz` with the same command for the original margin program.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

@@ -60,6 +60,18 @@ def cases():
     yield from margin_probe.timing_cases()
 
 
+def distinct_bank():
+    # Stop after two copies, before the repeated last row replaces either.
+    yield "distinct grids", dict(cases())["quiet 10"][:14]
+
+
+def timing_cases():
+    for name, rows in margin_probe.timing_cases():
+        yield name, rows + (rows[-1],) * 24
+    for name, rows in distinct_bank():
+        yield name, rows + (rows[-1],) * 2
+
+
 def recordings():
     for device in ("a4", "a4lite"):
         for kind, name, n, frames in reference_age.captures(device):

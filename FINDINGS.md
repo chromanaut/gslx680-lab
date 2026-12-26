@@ -7074,3 +7074,36 @@ each simulation unchanged.
 The [simulation](docs/experiments/startup.md#162-check-quiet-snapshots-in-sparc)
 checks the address layout and contents. Physical scan timing and
 RAM behavior still need a reader test. The release is unchanged.
+
+## 163. Do quiet snapshots fit between scans on the Lite?
+
+**Yes for these fixed inputs.** The [Lite replay](examples/snapshot-replay-a4lite.log.gz)
+matched Python on 320 consecutive post-calibration slots across nine
+resets. Every input table survived readback. All phases, final state
+words and both saved grids matched, including an untouched pair of
+slots and a pair with different values in every cell.
+
+| Scan type | Scans | Shortest wait (polls) | Median wait (polls) |
+|---|---:|---:|---:|
+| Copy one grid | 59 | 17,808 | 17,824 |
+| No copy, including active contacts | 261 | 12,529 | 17,857 |
+
+Longer waits mean more time left. For 56 copies the next scan
+used the same input and stayed quiet. The copy left **34.5 fewer
+polls** at the median (range 23–43), about 0.19% of the
+[empty interval](#42-do-the-two-contact-calculations-fit-in-one-scan)
+of 18,644 polls. This paired estimate excludes two copies at the
+end of a run and one followed by a different grid.
+
+The shortest wait came from the twelve-peak case on scan 28,
+leaving about 67% of the interval. The [margin control](examples/snapshot-control-a4lite.log.gz)
+on the same bridge left 12,534 polls there. The two programs agreed
+on corrections, tracked reports and pulse decisions for all 112
+shared scans. This measures the cost of saving grids. Using them
+to decide which touches to report still needs a separate test.
+
+The first ESP32-S3 bridge build loaded but never answered the
+initial USB query. Sharing 16-byte pieces of the fixed inputs
+reduced their storage from 39,296 to 19,072 bytes. The smaller
+bridge completed both runs. The [procedure](docs/experiments/startup.md#163-time-quiet-snapshots-on-the-lite)
+uses RAM only. The released touch program is unchanged.
