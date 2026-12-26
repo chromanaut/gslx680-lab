@@ -6834,3 +6834,57 @@ for 12 of 12 scans. The window was selected on one A4 hold.
 Keep the firmware unchanged. Next test whether retaining a
 reference briefly after a one-scan contact permits a retry
 without introducing duplicate taps or delaying release.
+
+## 159. Can we retry a brief contact without reporting two presses?
+
+Yes, if we wait one scan before publishing a recovered point.
+In the [offline replay](docs/experiments/startup.md#159-retry-a-quiet-reference-after-a-brief-contact),
+both readers recovered a continuous hold after an isolated first
+point. Publishing that point immediately split each gesture into
+two presses. Confirmation lost a constructed one-scan tap that
+needed recovery.
+
+### What changed on the two difficult holds?
+
+Both examples use a ten-scan median from
+[158](#158-does-combining-quiet-readings-make-recovery-less-sensitive-to-timing).
+The marked A4 skips six recent quiet readings and the Lite skips
+two. These placements each produced a single point before retry.
+
+| Reader and policy | Reported scans | Reference samples covered | Presses |
+|---|---|---:|---:|
+| A4 once | 571 | 0/320 | 1 |
+| A4 immediate retry | 571, 575–910 | 320/320 | 2 |
+| A4 confirmed retry | 576–910 | 319/320 | 1 |
+| Lite once | 605 | 1/406 | 1 |
+| Lite immediate retry | 605, 607–1008 | 403/406 | 2 |
+| Lite confirmed retry | 608–1008 | 401/406 | 1 |
+
+The A4 retry used the same window at ages 26 and 30 scans.
+The Lite used its window at ages 13 and 15. Continuing contact
+kept one ID under confirmation. The final release pulse was on
+911 for the A4 and 1009 for the Lite with either retry policy.
+The A4 report included the same 14 internal dips and two samples
+past the last reference point as in 158. The reference comes from
+an untouched calibration of the same readings. Physical contact
+times are unknown.
+
+### What does confirmation cost?
+
+For constructed taps needing the saved reference, confirmation
+reported zero, one and two points for taps lasting one, two and
+three scans respectively. The suppressed tap produced no pulse.
+Every reported tap released on the first clear scan. Ordinary
+raw taps of all three lengths passed immediately.
+
+Across the three placements, only three of 61 held starts changed
+from the corresponding single-use rule. In the other placements
+on those two holds and on Lite slow-pairs round 3, confirmation
+removed only the first point. The A4 normal return still ended
+37 scans early. The hands-off return and all 22 idle starts stayed
+quiet. Both constructed false holds still lasted 12 of 12 scans.
+The existing path already admits them without the saved median.
+
+Keep the firmware unchanged. Next measure how often brief taps
+in recorded gestures actually depend on one recovered scan before
+deciding whether to accept the cost of confirmation.

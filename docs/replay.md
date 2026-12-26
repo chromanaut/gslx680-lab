@@ -285,6 +285,10 @@ Run `python3 -m lab.reference_window` to
 [compare means and medians of quiet readings](experiments/startup.md#158-combine-quiet-readings-before-a-return).
 Add `--controls` to check seven settings against Wait on both readers.
 
+Run `python3 -m lab.reference_retry` to
+[compare immediate and confirmed retries](experiments/startup.md#159-retry-a-quiet-reference-after-a-brief-contact).
+Add `--controls` to check for changes across both readers.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

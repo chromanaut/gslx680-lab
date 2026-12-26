@@ -28,6 +28,10 @@ class Earlier:
     def reference(self):
         return self.quiet[0]
 
+    def take(self):
+        anchor, self.older = self.older, None
+        return anchor
+
     def __call__(self, row, shifts, anchor):
         raw = row[:140]
         contact = max(row) >= THRESHOLD  # includes Home
@@ -62,7 +66,7 @@ class Earlier:
             if slow_approach.supported(row, shifts, anchor, peak):
                 self.older = None
             elif slow_approach.supported(row, shifts, self.older, peak):
-                anchor, self.older = self.older, None
+                anchor = self.take()
         return anchor
 
 
