@@ -62,6 +62,9 @@ support_record:
     retry_record
 .endif
 support_done:
+.ifdef RETRY_TRACE
+    trace_retry
+.endif
 .endm
 
 .include "snapshot_probe.s"

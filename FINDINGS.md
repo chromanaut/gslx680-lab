@@ -7238,3 +7238,64 @@ matched Python on 69 controls, 83 recordings and the seven fixed
 inputs, 87,274 scans in total. The probe uses 4,732 bytes in 37
 pages and one additional state word at `0x328c`. The fixed version
 uses 4,824 bytes in 38 pages. The release is unchanged.
+
+## 167. Does confirmed retry match live input on the Lite?
+
+**The controller matched Python, but recovery still lost real
+touches after interrupted startup.** In the [four live rounds](examples/retry-lifts-a4lite.log.gz)
+a finger stayed on the center through calibration. A second finger
+tapped near the bottom before both lifted. This tests a difficult
+startup sequence. It does not estimate failure rates during reading.
+
+### Which touches reached the reader?
+
+Each ratio counts reported scans against the same samples under
+untouched calibration, starting at the return cue. Runs count
+separate appearances of the center point.
+
+| Return gesture | Center | Center runs | Bottom | Both together |
+|---|---:|---:|---:|---:|
+| Gentle hold | 377/398 | 6 | — | — |
+| Quick tap | 0/7 | 0 | — | — |
+| Lift bottom first | 81/444 | 42 | 181/182 | 42/182 |
+| Lift center first | 9/348 | 1 | 269/269 | 0/180 |
+
+The [Wait comparison](lab/retry_live.py) gave identical reports
+and pulses in the first three rounds. In the fourth, Wait missed
+the center entirely. The [live probe](firmware/retry_live.s)
+recorded a rejection on scan 563, a provisional pass against the
+older grid on 564 and a confirmed point on 565. Scan 564 stayed
+silent. The point lasted through 573 and released on 574, well
+before the bottom finger joined on 731. No other scan used the
+older grid. No return produced a Home event, cancellation, ID
+switch between regions or extra point relative to the reference.
+All four ended quiet.
+
+### Why did the tap disappear?
+
+The corrected peak reached 185–386 on scans 552–558, above the
+180 threshold throughout. The strongest rise at a neighboring cell
+without a startup correction reached only 20. The [rise check](firmware/rise.inc)
+requires 24. The abrupt tap skipped the gradual approach that
+would have armed the older grid.
+
+That check also cut short the fourth return. On 574 the corrected
+peak was 445 and the unshifted neighbor rose by 19. The detector
+then replaced the clear grid with a reading taken during contact.
+In the first round, nine of the 21 missed scans fell below 180.
+The other twelve crossed 180 but failed the rise checks. A lower
+peak threshold alone cannot account for these gaps.
+
+### What did the recorder verify?
+
+Both [idle trials](examples/retry-idle-a4lite.log.gz) stayed clear.
+Across 6,983 scans including reference startups, Python and QEMU
+matched the decisions, reports and pulses. The four held starts
+left at least 15,767 polls before the next scan. The 69 simulated
+controls also matched, including the two [known false holds](#151-can-we-check-the-startup-baseline-only-on-the-first-report).
+
+The first idle attempt stopped on scan 17. A halfword store
+duplicated the diagnostic value into the Home sample over I2C.
+The 4,788-byte [probe](docs/experiments/startup.md#167-check-confirmed-retry-on-live-input)
+writes both halves together. Only the corrected captures are included.
+Both runs used RAM and rebooted the Lite. The release is unchanged.

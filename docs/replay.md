@@ -317,6 +317,10 @@ Run `python3 -m lab.confirmed_retry` to
 Use `python3 -m tools.distant_sim --confirmed-retry` for QEMU and
 `python3 -m lab.held examples/retry-replay-a4lite.log.gz` for the Lite timing run.
 
+Run `python3 -m lab.retry_live` to
+[compare live Lite returns against Wait](experiments/startup.md#167-check-confirmed-retry-on-live-input).
+Use `python3 -m lab.held examples/retry-idle-a4lite.log.gz` for the untouched trials.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

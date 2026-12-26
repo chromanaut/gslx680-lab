@@ -14,7 +14,7 @@ INDEPENDENT_PAGES = {
     "distant": 24, "distant_replay": 24, "single_replay": 24, "rise": 28, "rise_replay": 28,
     "secondary": 30, "secondary_replay": 31, "secondary_live": 31, "margin": 32, "margin_replay": 32, "margin_live": 32,
     "snapshot_probe": 34, "snapshot_replay": 35, "snapshot_support": 35,
-    "approach_wait": 37, "confirmed_retry": 37, "retry_replay": 38,
+    "approach_wait": 37, "confirmed_retry": 37, "retry_replay": 38, "retry_live": 38,
     "budget": 29, "live_peaks": 11, "rollover": 1, "dual": 12, "dual_replay": 12, "ids": 4, "multi": 6,
     "independent_idle": 3, "independent_basic": 3, "independent_mask": 3, "independent": 3,
     "independent_touch": 3, "independent_coordinates": 8,

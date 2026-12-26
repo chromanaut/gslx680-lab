@@ -18,9 +18,10 @@ from lab.reports import unpack_point
 
 
 # Printable tags already select other probes on the wire.
-MARGIN_TAGS = ("y", "z", "q", "k")
+MARGIN_TAGS = ("y", "z", "q", "k", "j")
 GRID_TAGS = ("g", "d", "t", "u", "v", "w", "x", *MARGIN_TAGS)
-SHORT_COMMANDS = {"z": "\x0aM", "x": "\x0aS", "d": "\x0aL", "g": "\x0d", "n": "\x04", "8": "\x06", "S": "\x08"}
+SHORT_COMMANDS = {"j": "\x0aR", "z": "\x0aM", "x": "\x0aS", "d": "\x0aL",
+                  "g": "\x0d", "n": "\x04", "8": "\x06", "S": "\x08"}
 MODES = {
     "idle": "(", "touch": "(",
     "recover-idle": "{", "recover-touch": "{", "recover-window": "{",
@@ -30,6 +31,7 @@ MODES = {
     "follow-idle": "n", "follow-touch": "n", "follow-retaps": "n", "follow-lifts": "n",
     "single-replay": "u", "rise-replay": "v", "secondary-replay": "w", "margin-replay": "y",
     "snapshot-replay": "q", "retry-replay": "k",
+    "retry-idle": "j", "retry-lifts": "j",
     "margin-idle": "z", "margin-lifts": "z",
     "secondary-idle": "x", "secondary-pairs": "x", "secondary-close": "x", "secondary-gentle": "x",
     "secondary-control": "x", "secondary-lifts": "x", "secondary-lift-pairs": "x",
@@ -64,6 +66,7 @@ class Frame:
     screen_peak: int | None = None  # corrected screen peak, excluding the bezel
     polls: int | None = None  # completed wait iterations before the next scan
     snapshot: tuple[int, ...] = ()  # assigned ID positions, published header and pulse
+    retry: int | None = None  # live decision and attempts used
 
     @property
     def down(self):
@@ -119,7 +122,7 @@ class Start:
         self.model = model
         self.rule = None
         self.groups = None
-        if tag == "k":
+        if tag in ("k", "j"):
             from lab.confirmed_retry import Confirmed
             self.rule = Confirmed()
         elif tag in MARGIN_TAGS:
@@ -181,8 +184,11 @@ class Start:
         home = False
         screen = None
         point = int(point, 16)
+        retry = None
         if self.separate:
-            if delta[-1]:
+            if self.tag == "j":
+                retry = delta[-1]
+            elif delta[-1]:
                 raise ValueError("invalid bezel padding")
             delta = delta[:-1]
             bezel = delta[-1] + self.offsets[bank][-1]
@@ -229,6 +235,8 @@ class Start:
             # All channels are present. Never feed the device decision back into the model.
             if self.single:
                 expected = self.rule.report(scan, delta)
+                if retry is not None and retry != self.rule.trace_word:
+                    raise ValueError(f"retry decision or attempt count disagrees at scan {scan}")
                 visible = expected.screen if self.rise else expected.ordinary
                 if (bool(point), home) != (visible, expected.home):
                     raise ValueError(f"single-history report disagrees at scan {scan}")
@@ -253,7 +261,7 @@ class Start:
             # Project detection only. The unrecorded rows preclude a full centroid.
             report = "screen" if effective >= THRESHOLD else None
         return Frame(scan, report, peak, effective, min(delta), max(delta), delta,
-                     status & 0xffff if self.recover else None, bezel, home, screen, polls, snapshot)
+                     status & 0xffff if self.recover else None, bezel, home, screen, polls, snapshot, retry)
 
 
 def wait_for(start, read, down, count):
@@ -812,7 +820,7 @@ def experiment(mode, read, cue, *, model=False, compare=False):
     if op == "q":
         from lab.snapshot_timing import trials
         return trials(read, cue)
-    if op in ("x", "z"):
+    if op in ("x", "z", "j"):
         from lab.live_pairs import trials
         return trials(read, cue, mode)
     if op in ("w", "y"):
