@@ -12,9 +12,18 @@
     st %g0, [%l2 + SUPPORT_WORD]
     sethi %hi(0x2c00), %o0
     st %o0, [%l2 + SUPPORT_REF]
+.ifdef CONFIRMED_RETRY
+    retry_init
+.endif
 .endm
 
 .macro support_finish
+.ifdef CONFIRMED_RETRY
+    ld [%l2 + RETRY_USES], %o0
+    cmp %o0, 2
+    be support_done
+    nop
+.endif
     ld [%l2 - 2048], %o0         ! negative phase is the age of a frozen grid
     cmp %o0, 0
     bge support_done
@@ -49,6 +58,9 @@ support_limit:
     mov 3, %o0                   ! 3: only the older grid passed
 support_record:
     st %o0, [%l2 + SUPPORT_WORD]
+.ifdef CONFIRMED_RETRY
+    retry_record
+.endif
 support_done:
 .endm
 

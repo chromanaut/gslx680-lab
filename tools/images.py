@@ -14,7 +14,7 @@ INDEPENDENT_PAGES = {
     "distant": 24, "distant_replay": 24, "single_replay": 24, "rise": 28, "rise_replay": 28,
     "secondary": 30, "secondary_replay": 31, "secondary_live": 31, "margin": 32, "margin_replay": 32, "margin_live": 32,
     "snapshot_probe": 34, "snapshot_replay": 35, "snapshot_support": 35,
-    "approach_wait": 37,
+    "approach_wait": 37, "confirmed_retry": 37, "retry_replay": 38,
     "budget": 29, "live_peaks": 11, "rollover": 1, "dual": 12, "dual_replay": 12, "ids": 4, "multi": 6,
     "independent_idle": 3, "independent_basic": 3, "independent_mask": 3, "independent": 3,
     "independent_touch": 3, "independent_coordinates": 8,
@@ -109,13 +109,13 @@ def startup_pages(scan, probe, *, entry=0x4d80):
 
 def fixed_blocks():
     """Share identical I2C payloads across fixed-grid banks in the RAM bridge."""
-    from lab import distant_probe, margin_probe, rise_probe, secondary_probe, snapshot_probe
+    from lab import confirmed_retry, distant_probe, margin_probe, rise_probe, secondary_probe, snapshot_probe
 
     blocks = {}
     chunks = {}
     indexes = bytearray()
     for cases in (distant_probe.cases, rise_probe.cases, secondary_probe.timing_cases,
-                  margin_probe.timing_cases, snapshot_probe.distinct_bank):
+                  margin_probe.timing_cases, snapshot_probe.distinct_bank, confirmed_retry.timing_banks):
         for i, (page, low, high) in enumerate(struct.iter_unpack("<B64s64s", distant_probe.input_pages(cases))):
             if page != 32 + i % 32:
                 raise ValueError("unexpected fixed grid page order")

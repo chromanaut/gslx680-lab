@@ -4330,3 +4330,40 @@ python3 -m tools.distant_sim --approach-wait
    including 26 cued tap windows, and 22 idle starts.
 
 See the [results](../../FINDINGS.md#165-does-waiting-preserve-a-slow-touch-on-the-controller).
+
+## 166. Check confirmed retry and time it on the Lite
+
+Compare reports with [Wait](#165-check-the-eight-scan-wait-rule)
+and replay the [fixed inputs](../../lab/confirmed_retry.py).
+Only the final command needs LLVM and QEMU.
+
+```sh
+python3 -m lab.confirmed_retry
+python3 -m lab.held examples/retry-replay-a4lite.log.gz
+python3 -m unittest tests.test_confirmed_retry tests.test_rise_probe
+python3 -m tools.distant_sim --confirmed-retry
+```
+
+1. Check the [controller](../../firmware/confirmed_retry.s) against
+   the [two-snapshot replay](../../lab/reference_cost.py). Compare
+   the active grid, hold flag, wait age, frozen grids and attempt
+   counter after each scan. Verify points, IDs, Home and pulses.
+2. Force a replacement with nine approach scans. Check consecutive
+   support, a single retry, exhaustion, ages 32 and 33, a new quiet
+   run and interruption by Home or a raw point. The first older-only
+   pass must leave the published report clear.
+3. Score the 61 held starts, 26 cued tap windows and 22 idle starts.
+   Inspect the marked A4 return and the Lite gentle and slow pair
+   recordings for extra presses or missing releases.
+4. For fresh timing data, follow the [reader setup](../reader.md).
+   Leave the display and bezel clear. The [fixed program](../../firmware/retry_replay.s)
+   expands each 14-grid bank at `0x3600` into 36 scans. Verify the
+   recorded grids and report words on each scan before comparing
+   the remaining wait polls. The reader reboots after the RAM run.
+
+```sh
+./build.sh
+python run.py a4lite captures/retry-replay-a4lite.log --held-start retry-replay
+```
+
+See the [results](../../FINDINGS.md#166-can-a-retry-recover-a-gentle-hold-without-an-extra-press).

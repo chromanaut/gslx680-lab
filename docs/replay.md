@@ -312,6 +312,11 @@ Run `python3 -m lab.approach_wait` to
 [compare the margin and Wait reports on recorded gestures](experiments/startup.md#165-check-the-eight-scan-wait-rule).
 Use `python3 -m tools.distant_sim --approach-wait` to verify the controller in QEMU.
 
+Run `python3 -m lab.confirmed_retry` to
+[compare confirmed retry with Wait](experiments/startup.md#166-check-confirmed-retry-and-time-it-on-the-lite).
+Use `python3 -m tools.distant_sim --confirmed-retry` for QEMU and
+`python3 -m lab.held examples/retry-replay-a4lite.log.gz` for the Lite timing run.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

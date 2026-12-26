@@ -18,7 +18,7 @@ from lab.reports import unpack_point
 
 
 # Printable tags already select other probes on the wire.
-MARGIN_TAGS = ("y", "z", "q")
+MARGIN_TAGS = ("y", "z", "q", "k")
 GRID_TAGS = ("g", "d", "t", "u", "v", "w", "x", *MARGIN_TAGS)
 SHORT_COMMANDS = {"z": "\x0aM", "x": "\x0aS", "d": "\x0aL", "g": "\x0d", "n": "\x04", "8": "\x06", "S": "\x08"}
 MODES = {
@@ -29,7 +29,7 @@ MODES = {
     "second-idle": "S", "second-retaps": "S",
     "follow-idle": "n", "follow-touch": "n", "follow-retaps": "n", "follow-lifts": "n",
     "single-replay": "u", "rise-replay": "v", "secondary-replay": "w", "margin-replay": "y",
-    "snapshot-replay": "q",
+    "snapshot-replay": "q", "retry-replay": "k",
     "margin-idle": "z", "margin-lifts": "z",
     "secondary-idle": "x", "secondary-pairs": "x", "secondary-close": "x", "secondary-gentle": "x",
     "secondary-control": "x", "secondary-lifts": "x", "secondary-lift-pairs": "x",
@@ -119,7 +119,10 @@ class Start:
         self.model = model
         self.rule = None
         self.groups = None
-        if tag in MARGIN_TAGS:
+        if tag == "k":
+            from lab.confirmed_retry import Confirmed
+            self.rule = Confirmed()
+        elif tag in MARGIN_TAGS:
             from lab.retap_deficit import Correction
             self.rule = Correction(18)
         elif self.single:
@@ -803,6 +806,9 @@ def experiment(mode, read, cue, *, model=False, compare=False):
     op = MODES[mode]
     if op != "(" and model:
         raise ValueError("use the model with an original held-start recording")
+    if op == "k":
+        from lab.confirmed_retry import trials
+        return trials(read, cue)
     if op == "q":
         from lab.snapshot_timing import trials
         return trials(read, cue)

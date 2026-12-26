@@ -47,13 +47,21 @@ buffers_ready:
 
 def verify(out, name, rows, *, program="distant"):
     # Even channels occupy the low half of each big-endian SPARC word.
-    wait = program == "approach_wait"
-    active_stride = {"snapshot_support": 284, "approach_wait": 288}.get(program, 0)
+    retry = program in ("confirmed_retry", "retry_replay")
+    wait = retry or program == "approach_wait"
+    active_stride = 292 if retry else {"snapshot_support": 284, "approach_wait": 288}.get(program, 0)
     snapshot = bool(active_stride) or program in ("snapshot_probe", "snapshot_replay")
-    timed = program in ("snapshot_replay", "secondary_replay", "secondary_live", "margin_replay", "margin_live")
+    timed = program in ("retry_replay", "snapshot_replay", "secondary_replay", "secondary_live", "margin_replay", "margin_live")
     if program.endswith("_replay"):
         base = {"margin_replay": 0x200000, "snapshot_replay": 0x3600}.get(program, 0x1000)
         table = rows
+        if retry:
+            from lab.confirmed_retry import expand
+
+            base = 0x3600
+            table = rows[:2] + rows[16:17] + rows[25:36]
+            if len(table) != 14 or expand(table) != tuple(rows):
+                raise ValueError("wrong retry input schedule")
         if program == "snapshot_replay":
             table = rows[:14]
             if len(table) != 14 or any(row != table[-1] for row in rows[14:]):
@@ -89,14 +97,18 @@ def verify(out, name, rows, *, program="distant"):
         if active_stride:
             from lab.snapshot_support import spans
 
-            trace = verify_support(out, name, rows, wait=wait)
+            trace = verify_support(out, name, rows, wait=wait, retry=retry)
             if any(trace):
                 print(name, *((outcome.name, start, end) for outcome, start, end in spans(trace)))
-        verify_snapshots(out, name, rows, fixed=timed, decisions=trace)
+        verify_snapshots(out, name, rows, fixed=program == "snapshot_replay", decisions=trace)
         if timed and (out / "snapshot_table").read_bytes() != inputs:
             raise ValueError(f"{name}: fixed snapshot inputs overwritten")
     history = (out / "history").read_bytes() if capture_shifts else None
-    if wait:
+    if retry:
+        from lab.confirmed_retry import predictions
+
+        expected = list(predictions(rows))
+    elif wait:
         from lab.approach_wait import predictions
 
         expected = list(predictions(rows))
@@ -135,16 +147,22 @@ def verify(out, name, rows, *, program="distant"):
     return expected
 
 
-def verify_support(out, name, rows, *, wait=False):
+def verify_support(out, name, rows, *, wait=False, retry=False):
     from lab.approach_wait import Wait
     from lab.snapshot_support import observations
 
-    model = Wait() if wait else None
-    stride = 288 if wait else 284
+    if retry:
+        from lab.confirmed_retry import Confirmed, observations
+
+        model, stride = Confirmed(), 292
+    else:
+        model, stride = (Wait(), 288) if wait else (None, 284)
     data = (out / "active").read_bytes()
     trace = []
     for i, (decision, anchor, held) in enumerate(observations(rows, model=model)):
         trace.append(decision)
+        if retry and struct.unpack_from(">I", data, stride * i + 288)[0] != model.uses:
+            raise ValueError(f"{name} scan {i+17}: retry counter mismatch")
         if wait:
             age = -1 if model.reference.active else model.age
             actual = struct.unpack_from(">i", data, stride * i + 284)[0]
@@ -199,15 +217,21 @@ def snapshots():
         print(len(trials), "recordings,", sum(trials), "scans")
 
 
-def snapshot_support(*, wait=False):
+def snapshot_support(*, wait=False, retry=False):
     from lab.snapshot_probe import recordings
-    if wait:
+    if retry:
+        from lab.confirmed_retry import cases, timing_cases
+    elif wait:
         from lab.approach_wait import cases
     else:
         from lab.snapshot_support import cases
 
     with TemporaryDirectory() as tmp:
-        check = partial(check_live, tmp, "approach_wait" if wait else "snapshot_support")
+        if retry:
+            banks = [len(check_live(tmp, "retry_replay", name, rows)) for name, rows in timing_cases()]
+            print(len(banks), "fixed banks", sum(banks), "scans")
+        program = "confirmed_retry" if retry else "approach_wait" if wait else "snapshot_support"
+        check = partial(check_live, tmp, program)
         for label, trials in (("controls", cases()), ("recordings", recordings())):
             counts = [len(check(name, rows)) for name, rows in trials]
             print(len(counts), label, sum(counts), "scans")
@@ -386,6 +410,7 @@ if __name__ == "__main__":
     modes.add_argument("--sweep", action="store_true", help="move one pre-lift pulse across all 141 channels")
     modes.add_argument("--rise-sweep", action="store_true", help="check peak rises at all 140 screen cells")
     modes.add_argument("--full-grids", action="store_true", help="run guarded recovery on complete recordings")
+    modes.add_argument("--confirmed-retry", action="store_true", help="check deferred older-grid recovery")
     modes.add_argument("--approach-wait", action="store_true", help="check eight-scan clear reference retention")
     modes.add_argument("--snapshot-support", action="store_true", help="check older-grid support in isolation")
     modes.add_argument("--snapshots", action="store_true", help="verify quiet snapshots and original reports")
@@ -401,8 +426,8 @@ if __name__ == "__main__":
     modes.add_argument("--secondary-live", nargs="*", type=Path, metavar="LOG",
                        help="check the live probe on control grids and optional full-grid logs")
     args = parser.parse_args()
-    if args.approach_wait or args.snapshot_support:
-        snapshot_support(wait=args.approach_wait)
+    if args.confirmed_retry or args.approach_wait or args.snapshot_support:
+        snapshot_support(wait=args.approach_wait, retry=args.confirmed_retry)
     elif args.snapshots:
         snapshots()
     elif args.gentle_holds:

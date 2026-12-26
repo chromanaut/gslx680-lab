@@ -85,13 +85,13 @@ def cases():
         proposal(pair, {62: 165}), proposal(pair, first | second), proposal(pair, second), pair, pair)
 
 
-def compare(device):
-    """Compare the margin and Wait reports with the same calibration and inputs."""
+def compare(device, *, before=margin_probe.predictions, after=predictions, labels=("margin", "Wait")):
+    """Compare two probes on the same held and idle recordings."""
     counts = Counter()
     for kind, name, n, frames in reference_age.captures(device):
         rows = [f.samples for f in frames]
-        old = list(margin_probe.predictions(rows))
-        new = list(predictions(rows))
+        old = list(before(rows))
+        new = list(after(rows))
         counts[kind] += 1
         audit = reference_age.audit(frames, new)
         if kind == "idle" and (audit["active"] or audit["clear"]):
@@ -103,7 +103,7 @@ def compare(device):
             left, right = window
             target, = [(i, j) for i, j in short_taps.intervals(frames)
                        if i >= left and (right is None or j <= right)]
-            for label, outputs in (("margin", old), ("Wait", new)):
+            for label, outputs in zip(labels, (old, new), strict=True):
                 score = short_taps.score(outputs[left:right], target[0] - left, target[1] - left)
                 counts[label + " taps"] += bool(score.hits)
                 counts[label + " split"] += score.runs > 1
@@ -116,8 +116,8 @@ def compare(device):
             counts["changed scans"] += len(changed)
         if changed or name == "margin-lifts":
             print(device, name, n, len(changed), "changed scans")
-            print("margin", reference_window.coverage(frames, old))
-            print("Wait  ", reference_window.coverage(frames, new))
+            for label, outputs in zip(labels, (old, new), strict=True):
+                print(label, reference_window.coverage(frames, outputs))
     return counts
 
 
