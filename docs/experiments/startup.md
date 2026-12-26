@@ -4144,3 +4144,43 @@ python3 -m unittest tests.test_short_taps
    pulses and the quiet tail.
 
 See the [results](../../FINDINGS.md#160-does-confirmation-lose-recorded-short-taps).
+
+## 161. Compare the cost of saved references
+
+Run the [offline replay](../../lab/reference_cost.py) with the
+same held starts and synthetic returns as
+[160](#160-audit-short-taps-under-confirmation).
+
+```sh
+python3 -m lab.reference_cost
+python3 -m lab.reference_cost --controls
+python3 -m unittest tests.test_reference_cost
+```
+
+1. Keep the confirmed retry and 18-count correction. Sweep the
+   oldest input age from each window width through 20 scans.
+   Compare one reading, a two-scan mean and medians of three
+   and ten on both difficult holds.
+2. Compare the skip-four ten-scan median and a single reading
+   ten scans back with two rotating snapshots. Test every phase
+   of two schedules. Copy the current row every nine scans or
+   the row six scans back every three. Require all source and
+   intervening scans to belong to one quiet run. On approach,
+   use the older copy only if both exist. Count expiry from
+   its original scan. Keep the reset conditions from
+   [157](#157-vary-the-age-of-the-clear-reference).
+3. Count 140 signed halfwords per saved screen grid, excluding
+   Home. For consecutive histories assume the seven prior grids
+   in the verification ring are available. For periodic copies
+   reserve two grids. Compare steady-state copies and the number
+   of input values combined when the approach starts.
+4. Replay the normal and hands-off A4 controls. For each setting
+   move one-, two- and three-scan bursts from two scans earlier
+   to seven later. Repeat without the burst, keeping the full
+   approach and quiet tail. Check both false holds from
+   [151](#151-check-the-baseline-when-a-finger-appears).
+5. With `--controls`, compare all reports and pulses against
+   the median. Require silent idle starts and unchanged cued
+   tap windows. Print differences over the complete recordings.
+
+See the [results](../../FINDINGS.md#161-can-two-quiet-readings-replace-the-median).

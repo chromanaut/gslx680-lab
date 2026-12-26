@@ -6952,3 +6952,73 @@ Carry confirmation forward for the saved reference only. Keep
 ordinary taps immediate. Before implementing a ten-scan median
 on the controller, check whether a cheaper reference with the
 same retry rule preserves these gains. Firmware is unchanged.
+
+## 161. Can two quiet readings replace the median?
+
+**Prototype two snapshots, updated every third quiet scan.**
+Copy the reading from six scans ago and keep the older of the
+last two copies for a gradual approach. At every tested sampling
+offset this matched the tap and release behavior of a fixed
+ten-scan delay. The [offline comparison](docs/experiments/startup.md#161-compare-the-cost-of-saved-references)
+kept confirmation, one retry and the original 32-scan expiry.
+
+### Why these ages?
+
+On the marked A4, a single reading 10–19 scans old at the start
+of the approach covered all 320 reference samples in one press.
+At age 9 it covered only 53. At age 20 the backup expired before
+the second crossing. The mean of two first reached 320 at age
+12, the median of three at 11 and the median of ten at 17.
+Age always counts from the oldest input.
+
+The [existing ring](firmware/coordinates.inc) holds the current
+grid and seven previous ones. By copying from six scans back
+every third quiet scan, the older snapshot is 10–12 scans old
+when the approach begins. Copying the current grid every ninth
+scan instead gives ages 10–18, leaving less time for a retry.
+
+| Reference | Extra grid bytes | Copies per nine quiet scans | Values to combine at approach |
+|---|---:|---:|---:|
+| Median of ten, skip four | 1,960 | 9 | 1,400 |
+| Single reading, age ten | 840 | 9 | 0 |
+| Two snapshots, every ninth scan | 560 | 1 | 0 |
+| Two snapshots, every third scan | 560 | 3 | 0 |
+
+These are steady-state estimates for packed grids. A copy moves
+70 words, following the [existing reference copy](firmware/rise.inc).
+The median and fixed delay need seven and three older grids beyond
+the ring respectively. The estimate excludes counters, the existing
+active reference and the work to install it. Timing, code size and
+available RAM still need controller checks.
+
+### Did any recorded gestures change?
+
+Across 61 held starts the only change from the skip-four median
+was one earlier point on the A4 gentle return, scan 575. Both
+snapshot schedules reported 575–910 (320/320) on the A4 and
+606–1008 (403/406) on the Lite. The normal A4 return still ended
+37 scans early. All 26 cued tap windows matched the median,
+including the [missed A4 tap](#160-does-confirmation-lose-recorded-short-taps).
+The hands-off return and all 22 idle starts stayed quiet.
+
+### Does the extra time matter?
+
+Each entry counts detections across ten arrival times. Ranges
+cover all starting offsets for that schedule.
+
+| Reference | One scan | Two scans | Three scans |
+|---|---:|---:|---:|
+| Median of ten, skip four | 0 | 7 | 7 |
+| Single reading, age ten | 8 | 10 | 10 |
+| Every ninth scan | 2–8 | 4–10 | 4–10 |
+| Every third scan | 8 | 10 | 10 |
+
+The one-scan detections still needed two consecutive signals.
+When the sample just before the burst qualified, the burst itself
+confirmed it. Removing that preceding sample in the two earliest
+timings lost the one-scan burst. Removing the burst entirely gave
+no reports or pulses. No detected burst split or released late.
+
+Both constructed false holds still produced 12 of 12 reports.
+The timing sweep reuses one A4 approach. These results justify
+a prototype on the controller. The release firmware is unchanged.
