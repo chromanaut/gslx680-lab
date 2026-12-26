@@ -7144,3 +7144,46 @@ Both constructed false holds still lasted 12 scans through that path.
 The 4,476-byte probe fits in 35 pages. The [previous timing test](#163-do-quiet-snapshots-fit-between-scans-on-the-lite)
 covered copying. The additional neighborhood and median checks still
 need timing on a reader. The release is unchanged.
+
+## 165. Does waiting preserve a slow touch on the controller?
+
+**Yes in replay.** On one [Lite hold](examples/gentle-center-a4lite.log.gz)
+the previous margin probe reported 39 separate contacts. The
+[Wait probe](firmware/approach_wait.s) reported one, covering 411
+of 412 scans above threshold under the untouched calibration.
+It also recovered three missed Lite holds and a marked A4 tap.
+
+These are the five starts where reports or pulse decisions changed.
+Counts refer to scans in the return gesture that also crossed the
+untouched threshold. Physical contact times are unknown.
+
+| Recording | Margin | Wait | First and last Wait reports |
+|---|---:|---:|---:|
+| [A4 onset 6](examples/grid-onsets-a4.log.gz) | 0 | 3 | 606–608 |
+| [Lite gentle 1](examples/gentle-center-a4lite.log.gz) | 127 | 411 | 572–982 |
+| [Lite gentle 4](examples/gentle-center-a4lite.log.gz) | 0 | 398 | 611–1008 |
+| [Lite gentle control 1](examples/gentle-control-a4lite.log.gz) | 0 | 405 | 549–953 |
+| [Lite slow pair 3](examples/slow-pairs-a4lite.log.gz) | 0 | 325 | 592–916 |
+
+Each changed return produced one continuous contact. The A4 tap
+kept the clear grid on scan 605, reported on 606–608 and pulsed
+once on release at 609. Across the 26 cued tap windows, detection
+rose from 24 to 25. Neither probe split a tap or released one late.
+The [remaining A4 miss](#160-does-confirmation-lose-recorded-short-taps)
+never reached the corrected threshold. All 22 idle starts stayed quiet.
+
+### What still needs the saved grid?
+
+Of the [73 previously observed candidates](#164-when-does-an-older-grid-support-a-missed-touch),
+Wait handled 55. The older grid alone still qualified on 18 scans.
+On the [marked A4](examples/margin-lifts-a4.log.gz) these were 571
+and 574–582. Wait missed the entire gentle return. On the Lite they
+were 605–610 in gentle 4 and 590–591 in slow pair 3, immediately
+before Wait reported each touch. The probe records those decisions
+without using them. Both constructed false holds still occur.
+
+[QEMU](docs/experiments/startup.md#165-check-the-eight-scan-wait-rule)
+matched the Python Wait model on 86,626 scans across 59 controls
+and 83 recordings. The probe is 4,632 bytes in 37 pages. It adds
+one state word at `0x3288`. Timing on a reader remains unmeasured.
+The release is unchanged.

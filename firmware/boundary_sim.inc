@@ -22,11 +22,19 @@ save_shift:
 .ifdef SNAPSHOT_SUPPORT
     ! Verify the active reference and its hold flag after the extra walk.
     sethi %hi(0x500000), %o0
+.ifdef APPROACH_WAIT
+    umul %l1, 288, %o1
+.else
     umul %l1, 284, %o1
+.endif
     add %o0, %o1, %o0
     sethi %hi(0x3000), %o1
     ld [%o1 + 584], %o2
     st %o2, [%o0 + 280]
+.ifdef APPROACH_WAIT
+    ld [%o1 + WAIT_AGE], %o2
+    st %o2, [%o0 + 284]
+.endif
     sethi %hi(0x2c00), %o1
     mov 280, %o2
 save_active:

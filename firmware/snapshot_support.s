@@ -2,7 +2,9 @@
 ! corrected peak. The usual rise decision has already updated 2c00,
 ! the pending flag and the selected peak before the second walk.
 .set SNAPSHOT_SUPPORT, 1
+.ifndef LIFT_SIGNATURE
 .set LIFT_SIGNATURE, 41
+.endif
 .set SUPPORT_REF, 644             ! 3284, just past the secondary limits
 .set SUPPORT_WORD, -2036         ! 280c, fourth snapshot word relative to 3000
 

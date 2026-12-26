@@ -4297,3 +4297,36 @@ python3 -m tools.distant_sim --snapshot-support
    the 26 cued tap windows separately.
 
 See the [results](../../FINDINGS.md#164-when-does-an-older-grid-support-a-missed-touch).
+
+## 165. Check the eight-scan Wait rule
+
+Run offline. Only the final command needs LLVM and QEMU.
+
+```sh
+python3 -m lab.approach_wait
+python3 -m unittest tests.test_approach_wait
+python3 -m tools.distant_sim --approach-wait
+```
+
+1. Apply [Wait](../../lab/slow_approach.py) to the 18-count margin
+   probe. After an interrupted startup, keep the last clear grid
+   for up to eight consecutive replacements while the strongest
+   corrected cell has a shift and reaches 116. Continue testing
+   each new scan for a report at 180.
+2. For an abrupt crossing that failed the normal test, require
+   rises of 64 at the peak, 32 at two neighbors and 24 at an
+   unshifted neighbor to start waiting. Use the same median
+   subtraction as the normal rise test. Check each boundary
+   and a half-count median.
+3. Verify the wait counter, clear grid, active or pending flag,
+   shifts and [older-grid decisions](#164-check-support-from-the-older-grid)
+   after every scan. A pending rise leaves the counter at zero.
+   A reported screen point sets it to −1 so the release replaces
+   the reference. Check changes of peak, Home, two-finger IDs and
+   the final release pulse.
+4. Compare the [probe model](../../lab/approach_wait.py) with
+   the original Python Wait replay and the simulated controller.
+   Score both the margin and Wait reports on 61 held starts,
+   including 26 cued tap windows, and 22 idle starts.
+
+See the [results](../../FINDINGS.md#165-does-waiting-preserve-a-slow-touch-on-the-controller).
