@@ -289,6 +289,10 @@ Run `python3 -m lab.reference_retry` to
 [compare immediate and confirmed retries](experiments/startup.md#159-retry-a-quiet-reference-after-a-brief-contact).
 Add `--controls` to check for changes across both readers.
 
+Run `python3 -m lab.short_taps --recorded` to
+[check short tap coverage under confirmation](experiments/startup.md#160-audit-short-taps-under-confirmation).
+Omit `--recorded` to vary the timing of constructed returns.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

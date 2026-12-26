@@ -4106,3 +4106,41 @@ python3 -m unittest tests.test_reference_retry
    and insert raw screen and Home contacts during the dip.
 
 See the [results](../../FINDINGS.md#159-can-we-retry-a-brief-contact-without-reporting-two-presses).
+
+## 160. Audit short taps under confirmation
+
+Run the [offline audit](../../lab/short_taps.py) on the existing
+A4 and Lite recordings.
+
+```sh
+python3 -m lab.short_taps --recorded
+python3 -m lab.short_taps
+python3 -m unittest tests.test_short_taps
+```
+
+1. Replay the 61 held starts from [159](#159-retry-a-quiet-reference-after-a-brief-contact)
+   with immediate and confirmed retry at skips 2, 4 and 6. Keep
+   the original correction, rise thresholds and age limit.
+2. Use the [grid](../../lab/held.py) and [pair](../../lab/live_pairs.py)
+   cue schedules to locate deliberate center retaps. End the
+   scoring window at the next hold cue if present. Require one
+   uninterrupted reference interval per cued tap. Separately
+   count every interval after the startup finger lifts.
+3. Compare complete tap reports and pulses. Count starts and
+   releases relative to the reference interval, with positive
+   offsets for delays. Track a lost interval only if immediate
+   retry covered it and confirmation missed it entirely. At
+   skip 4, inspect the signal peaks from A4 grid-onsets rounds
+   1 and 3 and the end of Lite slow-singles round 1.
+4. Without `--recorded`, vary the [constructed A4 tap](../../lab/reference_retry.py)
+   from one to three scans. Keep the early crossing on 571.
+   Starting from 575, advance the burst by removing up to two
+   scans from the end of the dip or delay it by inserting up
+   to seven copies of 572. Append quiet readings 547–550.
+5. For each of the 90 inputs, require overlap with the inserted
+   burst for detection. Count separate presses after the return
+   cue, including an early point that could duplicate a tap.
+   Measure timing from the overlapping contact. Verify release
+   pulses and the quiet tail.
+
+See the [results](../../FINDINGS.md#160-does-confirmation-lose-recorded-short-taps).
