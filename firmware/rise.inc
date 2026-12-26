@@ -112,6 +112,9 @@ rise_next_row:
     bl rise_row
     add %o0, 1, %o0
 
+.ifdef APPROACH_WAIT
+    wait_limit
+.endif
     ! Peak and two neighbors must rise by 64, a third by 32.
     sub %i6, 64, %i6
     cmp %i6, %i2
@@ -154,6 +157,9 @@ rise_check:
     nop
 rise_clear:
     st %g0, [%l2 + 584]
+.ifdef APPROACH_WAIT
+    wait_clear
+.endif
     add %g6, 12, %o0
     sethi %hi(0x2c00), %o1
     mov 280, %o2
@@ -175,6 +181,9 @@ rise_accept:
     mov %i4, %i1
     st %g0, [%l2 + 588]
 rise_hold:
+.ifdef APPROACH_WAIT
+    wait_hold
+.endif
     mov 1, %o0
     ba rise_done
     st %o0, [%l2 + 584]

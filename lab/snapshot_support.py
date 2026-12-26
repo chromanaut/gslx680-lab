@@ -25,10 +25,11 @@ class Observation(NamedTuple):
     held: bool
 
 
-def observations(rows):
-    """Observe every eligible crossing, retaining the unmodified margin history."""
+def observations(rows, *, model=None):
+    """Observe each eligible crossing without feeding the older grid back."""
     history = reference_cost.Snapshots(3, 0, 6)
-    model = Correction(18)
+    if model is None:
+        model = Correction(18)
     for scan, row in enumerate(rows, 17):
         shifts = model.shift
         peak = history.collect(row, shifts) if model.paused and any(shifts[:140]) else None

@@ -308,6 +308,10 @@ Run `python3 -m lab.snapshot_support` to
 [find returns supported by an older grid](experiments/startup.md#164-check-support-from-the-older-grid).
 Use `python3 -m tools.distant_sim --snapshot-support` to verify the controller decisions in QEMU.
 
+Run `python3 -m lab.approach_wait` to
+[compare the margin and Wait reports on recorded gestures](experiments/startup.md#165-check-the-eight-scan-wait-rule).
+Use `python3 -m tools.distant_sim --approach-wait` to verify the controller in QEMU.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

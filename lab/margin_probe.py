@@ -9,10 +9,9 @@ from lab.retap_deficit import Correction
 from lab.rise_probe import proposal
 
 
-def predictions(rows):
-    # Preserve the secondary probe's return checks and tracking. Later
-    # mixed-pair and approach rules exist only in the full offline replay.
-    return rise_tracking.predictions(rows, model=Correction(18),
+def predictions(rows, *, model=None):
+    # Keep the same secondary-peak checks and tracking across probes.
+    return rise_tracking.predictions(rows, model=Correction(18) if model is None else model,
                                      recovered_points=partial(peak_support.select, "Separate"))
 
 
