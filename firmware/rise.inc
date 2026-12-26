@@ -1,4 +1,7 @@
 .macro check_rise
+.ifdef SNAPSHOTS
+    snapshot_step
+.endif
 ! Experiment 125. Ordinary points keep their raw weights after a pause.
 ! Only a confirmed extra point can use the resumed shifts. Both the
 ! centroid and second-peak search consult the same selector at 3000+588.

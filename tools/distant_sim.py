@@ -47,10 +47,16 @@ buffers_ready:
 
 def verify(out, name, rows, *, program="distant"):
     # Even channels occupy the low half of each big-endian SPARC word.
-    timed = program in ("secondary_replay", "secondary_live", "margin_replay", "margin_live")
+    snapshot = program in ("snapshot_probe", "snapshot_replay")
+    timed = program in ("snapshot_replay", "secondary_replay", "secondary_live", "margin_replay", "margin_live")
     if program.endswith("_replay"):
-        base = 0x200000 if program == "margin_replay" else 0x1000
-        raw = b"".join(struct.pack("<142h", *row, 0) for row in rows)
+        base = {"margin_replay": 0x200000, "snapshot_replay": 0x3600}.get(program, 0x1000)
+        table = rows
+        if program == "snapshot_replay":
+            table = rows[:14]
+            if len(table) != 14 or any(row != table[-1] for row in rows[14:]):
+                raise ValueError("snapshot replay must repeat grid 14 after the fixed table")
+        raw = b"".join(struct.pack("<142h", *row, 0) for row in table)
         if not timed:
             rows = rows + (rows[-1],) * (1025 - len(rows))
     else:
@@ -60,11 +66,22 @@ def verify(out, name, rows, *, program="distant"):
     if len(code) > base:
         raise ValueError("simulator code overlaps fixed inputs")
     inputs = b"".join(struct.pack(">I", word) for (word,) in struct.iter_unpack("<I", raw))
-    (out / "sim.bin").write_bytes(code.ljust(base, b"\0") + inputs)
-    capture_shifts = program in ("rise", "secondary", "secondary_live", "margin", "margin_live")
-    records = boundary_sim.record(out, 17, len(rows), name, shifts=True, history=capture_shifts, slots=timed)
+    image = code.ljust(base, b"\0") + inputs
+    if snapshot:
+        if len(code) > 0x2000:
+            raise ValueError("snapshot program overlaps the peak grid")
+        # Stale contents at reset, including a sentinel between metadata and grids.
+        image = image[:0x2800] + b"\xa5" * 576 + image[0x2a40:]
+    (out / "sim.bin").write_bytes(image)
+    capture_shifts = program in ("snapshot_probe", "rise", "secondary", "secondary_live", "margin", "margin_live")
+    records = boundary_sim.record(out, 17, len(rows), name, shifts=True, history=capture_shifts,
+                                  slots=timed or snapshot, snapshots=snapshot)
+    if snapshot:
+        verify_snapshots(out, name, rows)
+        if timed and (out / "snapshot_table").read_bytes() != inputs:
+            raise ValueError(f"{name}: fixed snapshot inputs overwritten")
     history = (out / "history").read_bytes() if capture_shifts else None
-    if program in ("margin", "margin_replay", "margin_live"):
+    if snapshot or program in ("margin", "margin_replay", "margin_live"):
         from lab.margin_probe import predictions
 
         expected = list(predictions(rows))
@@ -79,20 +96,57 @@ def verify(out, name, rows, *, program="distant"):
                              f"{frame.report, frame.status, frame.pulse}")
         if history is not None and struct.unpack_from(">141I", history, (scan - 17) * 564) != frame.shifts:
             raise ValueError(f"{name} scan {scan}: correction mismatch")
-    if timed:
-        from lab.secondary_probe import snapshot
+    if timed or snapshot:
+        from lab.secondary_probe import snapshot as slot_words
 
         # Only the last eight reports survive in the verification ring.
         slots = (out / "slots").read_bytes()
         for scan, frame in enumerate(expected[-8:], 17 + max(0, len(expected) - 8)):
             offset = (scan & 7) * 320
+            if snapshot:
+                row = rows[scan - 17]
+                if struct.unpack_from(">140h", slots, offset + 12) != tuple(row[c ^ 1] for c in range(140)):
+                    raise ValueError(f"{name} scan {scan}: raw ring grid mismatch")
             if (struct.unpack_from(">I", slots, offset)[0] != scan
-                    or struct.unpack_from(">4I", slots, offset + 304) != snapshot(scan, frame)):
+                    or (timed and struct.unpack_from(">4I", slots, offset + 304) != slot_words(scan, frame))):
                 raise ValueError(f"{name} scan {scan}: verification slot mismatch")
     if (out / "shifts").read_bytes() != struct.pack(">141I", *expected[-1].shifts):
         raise ValueError(f"{name}: final correction mismatch")
     print(name, len(rows), "scans matched")
     return expected
+
+
+def verify_snapshots(out, name, rows):
+    from lab.snapshot_probe import states
+
+    data = (out / "snapshots").read_bytes()
+    for i, (phase, offset, count, grids) in enumerate(states(rows)):
+        header = struct.unpack_from(">iIII", data, i * 576)
+        if header != (phase, offset, count, 0xa5a5a5a5):
+            raise ValueError(f"{name} scan {i+17}: snapshot {header} vs {phase, offset, count}")
+        for slot, grid in enumerate(grids):
+            start = i * 576 + 16 + slot * 280
+            expected = b"\xa5" * 280 if grid is None else struct.pack(
+                ">140h", *(grid[c ^ 1] for c in range(140)))
+            if data[start:start + 280] != expected:
+                raise ValueError(f"{name} scan {i+17}: snapshot {slot} grid mismatch")
+
+
+def snapshots():
+    from lab.snapshot_probe import cases, recordings
+    from lab.margin_probe import timing_cases
+
+    with TemporaryDirectory() as tmp:
+        check = partial(check_live, tmp, "snapshot_probe")
+        fixed = [len(check(name, rows)) for name, rows in cases()]
+        print(len(fixed), "snapshot cases,", sum(fixed), "scans")
+        # The table ends at grid 14. Continue with that grid long enough
+        # to overwrite both snapshot slots several times on quiet inputs.
+        banks = [len(check_live(tmp, "snapshot_replay", name, rows + (rows[-1],) * 24))
+                 for name, rows in timing_cases()]
+        print(len(banks), "fixed banks,", sum(banks), "scans")
+        trials = [len(check(name, rows)) for name, rows in recordings()]
+        print(len(trials), "recordings,", sum(trials), "scans")
 
 
 def full_grids():
@@ -268,6 +322,7 @@ if __name__ == "__main__":
     modes.add_argument("--sweep", action="store_true", help="move one pre-lift pulse across all 141 channels")
     modes.add_argument("--rise-sweep", action="store_true", help="check peak rises at all 140 screen cells")
     modes.add_argument("--full-grids", action="store_true", help="run guarded recovery on complete recordings")
+    modes.add_argument("--snapshots", action="store_true", help="verify quiet snapshots and original reports")
     modes.add_argument("--margin-timing", action="store_true", help="check the paused lift timing probe")
     modes.add_argument("--margin", action="store_true", help="check paused lift margins and weak neighbors")
     modes.add_argument("--secondary", action="store_true", help="check separate support on recovered peaks")
@@ -280,7 +335,9 @@ if __name__ == "__main__":
     modes.add_argument("--secondary-live", nargs="*", type=Path, metavar="LOG",
                        help="check the live probe on control grids and optional full-grid logs")
     args = parser.parse_args()
-    if args.gentle_holds:
+    if args.snapshots:
+        snapshots()
+    elif args.gentle_holds:
         gentle_holds()
     elif args.gentle_rate:
         gentle_rate()

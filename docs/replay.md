@@ -297,6 +297,9 @@ Run `python3 -m lab.reference_cost` to
 [compare saved references and timing sensitivity](experiments/startup.md#161-compare-the-cost-of-saved-references).
 Add `--controls` to check every sampling offset against the recorded starts.
 
+Run `python3 -m tools.distant_sim --snapshots` to
+[check saved quiet grids and unchanged reports in QEMU](experiments/startup.md#162-check-quiet-snapshots-in-sparc).
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
