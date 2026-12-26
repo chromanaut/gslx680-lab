@@ -4184,3 +4184,39 @@ python3 -m unittest tests.test_reference_cost
    tap windows. Print differences over the complete recordings.
 
 See the [results](../../FINDINGS.md#161-can-two-quiet-readings-replace-the-median).
+
+## 162. Check quiet snapshots in SPARC
+
+Run the [model tests](../../tests/test_snapshot_probe.py) and
+[simulation](../../tools/distant_sim.py) offline. The second
+command needs LLVM and `qemu-system-sparc`.
+
+```sh
+python3 -m unittest tests.test_snapshot_probe
+python3 -m tools.distant_sim --snapshots
+```
+
+1. Assemble [the observer](../../firmware/snapshot_probe.s)
+   alongside the existing margin program. Use the first sampling
+   offset from [161](#161-compare-the-cost-of-saved-references).
+   After a pause and a committed correction, copy the screen
+   differences from six scans earlier on quiet scans 7, 10, 13
+   and every third quiet scan thereafter. Alternate destinations.
+2. At a shifted approach in 116–179, freeze the older slot only
+   if both exist. Phases 10–12 give the initial source age.
+   A negative state stores that age while frozen. Keep it through
+   age 32. Check resets on raw contact, Home, a new quiet run and
+   a correction change. Leave the original touch decision in place.
+3. Seed the 576-byte block with `0xa5`. Save it after every
+   post-calibration scan in QEMU. Check the state words, reserved
+   sentinel and both packed grids, including unused and stale
+   cells. Compare the last eight raw grids against the input.
+4. Run synthetic cases and all 83 recorded starts. Check reports,
+   status, pulse decisions and shifts against the margin model.
+   Run the [fixed probe](../../firmware/snapshot_replay.s) with
+   the eight banks from [155](#155-time-the-paused-lift-search).
+   Use the new table address on the simulated controller. Repeat
+   the last grid for 24 more scans to exercise slot reuse. Verify
+   input readback, the final shifts and tracked verification slots.
+
+See the [results](../../FINDINGS.md#162-can-the-controller-save-the-right-quiet-grids).

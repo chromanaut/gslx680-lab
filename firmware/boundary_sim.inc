@@ -19,6 +19,19 @@ save_shift:
     st %o3, [%o0 + %o2]
 .endif
 .endif
+.ifdef SNAPSHOTS
+    ! QEMU only. Save phase, selector, shift count and both full grids.
+    sethi %hi(0x400000), %o0
+    umul %l1, 576, %o1
+    add %o0, %o1, %o0
+    sethi %hi(0x2800), %o1
+    mov 576, %o2
+save_snapshot:
+    subcc %o2, 4, %o2
+    ld [%o1 + %o2], %o3
+    bne save_snapshot
+    st %o3, [%o0 + %o2]
+.endif
     sethi %hi(0x100000), %o0
     sll %l1, 5, %o1
     add %o0, %o1, %o0

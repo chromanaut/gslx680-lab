@@ -39,7 +39,8 @@ class Earlier:
         anchor, self.older = self.older, None
         return anchor
 
-    def __call__(self, row, shifts, anchor):
+    def collect(self, row, shifts):
+        """Advance the quiet history and return a peak eligible for a fallback."""
         raw = row[:140]
         contact = max(row) >= THRESHOLD  # includes Home
         if shifts != self.shifts or contact:
@@ -47,24 +48,30 @@ class Earlier:
             self.clear_quiet()
             self.shifts = shifts
             if contact:
-                return anchor
+                return None
         peak = max(range(140), key=lambda c: raw[c] + shifts[c])
         level = raw[peak] + shifts[peak]
         if level < slow_approach.LIMIT:
             self.older = None
             self.remember(raw)
-            return anchor
+            return None
 
         # The first sample in [116, 180) must be on a shifted cell.
         if len(self.quiet) == self.quiet.maxlen and shifts[peak] and level < THRESHOLD:
             self.older = self.reference()
         self.clear_quiet()
         if self.older is None:
-            return anchor
+            return None
         self.age += 1
         if self.age > self.limit:
             self.older = None
         elif level >= THRESHOLD:
+            return peak
+        return None
+
+    def __call__(self, row, shifts, anchor):
+        peak = self.collect(row, shifts)
+        if peak is not None:
             # Preserve a passing Wait decision. A successful retry consumes
             # the fallback, leaving continuation and release to the usual rule.
             if slow_approach.supported(row, shifts, anchor, peak):

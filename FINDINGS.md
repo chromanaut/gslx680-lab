@@ -7022,3 +7022,55 @@ no reports or pulses. No detected burst split or released late.
 Both constructed false holds still produced 12 of 12 reports.
 The timing sweep reuses one A4 approach. These results justify
 a prototype on the controller. The release firmware is unchanged.
+
+## 162. Can the controller save the right quiet grids?
+
+**Yes in QEMU.** The [SPARC probe](firmware/snapshot_probe.s)
+matched the [Python schedule](lab/snapshot_probe.py) on 86,235
+scans. That includes 856 scans in 26 synthetic cases, 304 across
+eight fixed input banks and 85,075 in 83 recorded A4 and Lite
+starts. Both 140-cell snapshots, their selector, the collection
+phase or frozen age and the shift count agreed on every scan.
+
+This probe observes the [three-scan schedule](#161-can-two-quiet-readings-replace-the-median)
+alongside the existing lift correction. It leaves admission,
+tracking and release to the margin program. All reports, recovery
+status and interrupt decisions still matched that program's model.
+The saved grids have no effect on touch reports yet.
+
+### Which readings did the probe keep?
+
+| Recording | Approach scan | Selected source | Age at approach | Age at first confirmed point in Python |
+|---|---:|---:|---:|---:|
+| [A4 gentle return](examples/margin-lifts-a4.log.gz) | 561 | 550 | 11 | 25 at 575 |
+| [Lite gentle return 4](examples/gentle-center-a4lite.log.gz) | 604 | 593 | 11 | 13 at 606 |
+
+On the marked A4 the probe kept scan 550 through scan 582
+and expired it on 583. Only Python uses the saved reading to
+admit and confirm a touch. The fixed checks covered all three
+possible starting ages,
+raw screen and Home contacts, a return below 116, a change in
+corrections and an overflow that leaves the original shifts intact.
+
+### Where does it fit?
+
+The probe adds 308 bytes to the 4,040-byte margin program.
+The fixed-input version is 4,404 bytes, past the previous table
+at `0x1000`. Only the new [fixed probe](firmware/snapshot_replay.s)
+moves its fourteen input grids to `0x3600`. The table survived
+each simulation unchanged.
+
+| Controller addresses, inclusive | Use |
+|---|---|
+| `0x0000–0x117f` | Largest new program, padded to 35 pages |
+| `0x2000–0x22ff`, `0x2400–0x262f` | Peak grid and queue |
+| `0x2800–0x280f` | Three state words and one reserved word |
+| `0x2810–0x2927`, `0x2928–0x2a3f` | Two 280-byte snapshots |
+| `0x2c00–0x2d17` | Existing active reference |
+| `0x3000–0x3283`, `0x3400–0x3437` | Shifts, tracking state and correction groups |
+| `0x3600–0x45ff` | Fixed table with page padding, below calibration data at `0x4680` |
+| `0x5400–0x5dff` | Eight existing 320-byte verification slots |
+
+The [simulation](docs/experiments/startup.md#162-check-quiet-snapshots-in-sparc)
+checks the address layout and contents. Physical scan timing and
+RAM behavior still need a reader test. The release is unchanged.
