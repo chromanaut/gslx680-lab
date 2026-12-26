@@ -4264,3 +4264,36 @@ python run.py a4lite captures/snapshot-control-a4lite.log --held-start margin-re
    Compare all shared reports and correction groups with the control.
 
 See the [results](../../FINDINGS.md#163-do-quiet-snapshots-fit-between-scans-on-the-lite).
+
+## 164. Check support from the older grid
+
+Run offline. Only the final command needs LLVM and QEMU.
+
+```sh
+python3 -m lab.snapshot_support
+python3 -m unittest tests.test_snapshot_support
+python3 -m tools.distant_sim --snapshot-support
+```
+
+1. Start with [the snapshot observer](#162-check-quiet-snapshots-in-sparc).
+   Keep the normal rise decision. When the corrected peak reaches
+   180 with a frozen grid, give the current reference priority.
+   On rejection, point the shared rise and median checks at the
+   older slot using the scratch word at `0x3284`.
+2. Record the decision at `0x280c`. Zero skips the test, 1 keeps
+   a current success, 2 rejects both references and 3 means only
+   the older grid passed. Leave the snapshot available through
+   age 32 so every eligible scan can be checked independently.
+3. Compare the decision, both grids, the active reference at
+   `0x2c00` once initialized and its hold flag with the
+   [Python model](../../lab/snapshot_support.py) after every scan.
+   Verify the margin program's reports, shifts and interrupt
+   decisions separately. Test both slots, a half-count median,
+   an unshifted neighbor at 23 and 24, expiry, Home, a pending
+   decision, ordinary contacts and two constructed false holds.
+4. Check all 61 held starts and 22 idle starts. For each recorded
+   return with additional support, compare the first point under
+   Wait and confirmed retry with the untouched calibration. Check
+   the 26 cued tap windows separately.
+
+See the [results](../../FINDINGS.md#164-when-does-an-older-grid-support-a-missed-touch).

@@ -230,3 +230,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [161. Compare the cost of saved references](startup.md#161-compare-the-cost-of-saved-references) | [Can two quiet readings replace the median?](../../FINDINGS.md#161-can-two-quiet-readings-replace-the-median) |
 | [162. Check quiet snapshots in SPARC](startup.md#162-check-quiet-snapshots-in-sparc) | [Can the controller save the right quiet grids?](../../FINDINGS.md#162-can-the-controller-save-the-right-quiet-grids) |
 | [163. Time quiet snapshots on the Lite](startup.md#163-time-quiet-snapshots-on-the-lite) | [Do quiet snapshots fit between scans on the Lite?](../../FINDINGS.md#163-do-quiet-snapshots-fit-between-scans-on-the-lite) |
+| [164. Check support from the older grid](startup.md#164-check-support-from-the-older-grid) | [When does an older grid support a missed touch?](../../FINDINGS.md#164-when-does-an-older-grid-support-a-missed-touch) |

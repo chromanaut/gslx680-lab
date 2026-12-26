@@ -47,7 +47,7 @@ buffers_ready:
 
 def verify(out, name, rows, *, program="distant"):
     # Even channels occupy the low half of each big-endian SPARC word.
-    snapshot = program in ("snapshot_probe", "snapshot_replay")
+    snapshot = program in ("snapshot_probe", "snapshot_replay", "snapshot_support")
     timed = program in ("snapshot_replay", "secondary_replay", "secondary_live", "margin_replay", "margin_live")
     if program.endswith("_replay"):
         base = {"margin_replay": 0x200000, "snapshot_replay": 0x3600}.get(program, 0x1000)
@@ -77,11 +77,20 @@ def verify(out, name, rows, *, program="distant"):
         stop = 16 + len(rows) - 1
         image = image[:0x280c] + struct.pack(">I", stop) + b"\xa5" * (0x2b00 - 0x2810) + image[0x2b00:]
     (out / "sim.bin").write_bytes(image)
-    capture_shifts = program in ("snapshot_probe", "rise", "secondary", "secondary_live", "margin", "margin_live")
+    capture_shifts = program in ("snapshot_probe", "snapshot_support", "rise", "secondary", "secondary_live",
+                                 "margin", "margin_live")
     records = boundary_sim.record(out, 17, len(rows), name, shifts=True, history=capture_shifts,
-                                  slots=timed or snapshot, snapshots=snapshot, fixed_snapshots=snapshot and timed)
+                                  slots=timed or snapshot, snapshots=snapshot, fixed_snapshots=snapshot and timed,
+                                  support=program == "snapshot_support")
     if snapshot:
-        verify_snapshots(out, name, rows, fixed=timed)
+        trace = None
+        if program == "snapshot_support":
+            from lab.snapshot_support import spans
+
+            trace = verify_support(out, name, rows)
+            if any(trace):
+                print(name, *((outcome.name, start, end) for outcome, start, end in spans(trace)))
+        verify_snapshots(out, name, rows, fixed=timed, decisions=trace)
         if timed and (out / "snapshot_table").read_bytes() != inputs:
             raise ValueError(f"{name}: fixed snapshot inputs overwritten")
     history = (out / "history").read_bytes() if capture_shifts else None
@@ -120,7 +129,22 @@ def verify(out, name, rows, *, program="distant"):
     return expected
 
 
-def verify_snapshots(out, name, rows, *, fixed=False):
+def verify_support(out, name, rows):
+    from lab.snapshot_support import observations
+
+    data = (out / "active").read_bytes()
+    trace = []
+    for i, (decision, anchor, held) in enumerate(observations(rows)):
+        trace.append(decision)
+        if struct.unpack_from(">I", data, 284 * i + 280)[0] != held:
+            raise ValueError(f"{name} scan {i+17}: active reference hold mismatch")
+        if anchor is not None and struct.unpack_from(">140h", data, 284 * i) != tuple(
+                anchor[c ^ 1] for c in range(140)):
+            raise ValueError(f"{name} scan {i+17}: active reference grid mismatch")
+    return trace
+
+
+def verify_snapshots(out, name, rows, *, fixed=False, decisions=None):
     from lab.snapshot_probe import states
 
     data = (out / "snapshots").read_bytes()
@@ -135,8 +159,9 @@ def verify_snapshots(out, name, rows, *, fixed=False):
             raise ValueError(f"{name}: snapshot phase trace mismatch")
     for i, (phase, offset, count, grids) in enumerate(states(rows)):
         header = struct.unpack_from(">iIII", data, i * 576)
-        if header != (phase, offset, count, sentinel):
-            raise ValueError(f"{name} scan {i+17}: snapshot {header} vs {phase, offset, count}")
+        expected_header = phase, offset, count, sentinel if decisions is None else decisions[i]
+        if header != expected_header:
+            raise ValueError(f"{name} scan {i+17}: snapshot {header} vs {expected_header}")
         for slot, grid in enumerate(grids):
             start = i * 576 + 16 + slot * 280
             expected = b"\xa5" * 280 if grid is None else struct.pack(
@@ -158,6 +183,17 @@ def snapshots():
         print(len(banks), "fixed banks,", sum(banks), "scans")
         trials = [len(check(name, rows)) for name, rows in recordings()]
         print(len(trials), "recordings,", sum(trials), "scans")
+
+
+def snapshot_support():
+    from lab.snapshot_probe import recordings
+    from lab.snapshot_support import cases
+
+    with TemporaryDirectory() as tmp:
+        check = partial(check_live, tmp, "snapshot_support")
+        for label, trials in (("controls", cases()), ("recordings", recordings())):
+            counts = [len(check(name, rows)) for name, rows in trials]
+            print(len(counts), label, sum(counts), "scans")
 
 
 def full_grids():
@@ -333,6 +369,7 @@ if __name__ == "__main__":
     modes.add_argument("--sweep", action="store_true", help="move one pre-lift pulse across all 141 channels")
     modes.add_argument("--rise-sweep", action="store_true", help="check peak rises at all 140 screen cells")
     modes.add_argument("--full-grids", action="store_true", help="run guarded recovery on complete recordings")
+    modes.add_argument("--snapshot-support", action="store_true", help="check older-grid support in isolation")
     modes.add_argument("--snapshots", action="store_true", help="verify quiet snapshots and original reports")
     modes.add_argument("--margin-timing", action="store_true", help="check the paused lift timing probe")
     modes.add_argument("--margin", action="store_true", help="check paused lift margins and weak neighbors")
@@ -346,7 +383,9 @@ if __name__ == "__main__":
     modes.add_argument("--secondary-live", nargs="*", type=Path, metavar="LOG",
                        help="check the live probe on control grids and optional full-grid logs")
     args = parser.parse_args()
-    if args.snapshots:
+    if args.snapshot_support:
+        snapshot_support()
+    elif args.snapshots:
         snapshots()
     elif args.gentle_holds:
         gentle_holds()

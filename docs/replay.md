@@ -304,6 +304,10 @@ Run `python3 -m lab.held examples/snapshot-replay-a4lite.log.gz` to
 [check the Lite’s saved grids and compare copy waits](experiments/startup.md#163-time-quiet-snapshots-on-the-lite).
 Replay `examples/snapshot-control-a4lite.log.gz` with the same command for the original margin program.
 
+Run `python3 -m lab.snapshot_support` to
+[find returns supported by an older grid](experiments/startup.md#164-check-support-from-the-older-grid).
+Use `python3 -m tools.distant_sim --snapshot-support` to verify the controller decisions in QEMU.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

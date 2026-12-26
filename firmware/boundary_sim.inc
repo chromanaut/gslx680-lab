@@ -19,6 +19,22 @@ save_shift:
     st %o3, [%o0 + %o2]
 .endif
 .endif
+.ifdef SNAPSHOT_SUPPORT
+    ! Verify the active reference and its hold flag after the extra walk.
+    sethi %hi(0x500000), %o0
+    umul %l1, 284, %o1
+    add %o0, %o1, %o0
+    sethi %hi(0x3000), %o1
+    ld [%o1 + 584], %o2
+    st %o2, [%o0 + 280]
+    sethi %hi(0x2c00), %o1
+    mov 280, %o2
+save_active:
+    subcc %o2, 4, %o2
+    ld [%o1 + %o2], %o3
+    bne save_active
+    st %o3, [%o0 + %o2]
+.endif
 .ifdef SNAPSHOTS
     ! QEMU only. Save phase, selector, shift count and both full grids.
     sethi %hi(0x400000), %o0

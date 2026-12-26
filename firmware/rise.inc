@@ -2,6 +2,9 @@
 .ifdef SNAPSHOTS
     snapshot_step
 .endif
+.ifdef SNAPSHOT_SUPPORT
+    support_init
+.endif
 ! Experiment 125. Ordinary points keep their raw weights after a pause.
 ! Only a confirmed extra point can use the resumed shifts. Both the
 ! centroid and second-peak search consult the same selector at 3000+588.
@@ -64,7 +67,11 @@ rise_odd:
     xor %o5, 2, %o5
     add %g6, 12, %o6
     ldsh [%o6 + %o5], %l0
+.ifdef SNAPSHOT_SUPPORT
+    ld [%l2 + SUPPORT_REF], %o6
+.else
     sethi %hi(0x2c00), %o6
+.endif
     ldsh [%o6 + %o5], %o6
     sub %l0, %o6, %l0
     cmp %o4, %i4
@@ -121,6 +128,12 @@ rise_check:
     bl secondary_check
     nop
 .endif
+.ifdef SNAPSHOT_SUPPORT
+    ld [%l2 + SUPPORT_WORD], %o0
+    cmp %o0, 2
+    be support_check
+    nop
+.endif
     call rise_median
     sub %i3, 24, %i3
     cmp %o0, 0
@@ -174,7 +187,11 @@ rise_median:
     sethi %hi(0xfffe0000), %o1   ! largest at or below
     sethi %hi(0x20000), %o2      ! smallest above
     add %g6, 12, %o3
+.ifdef SNAPSHOT_SUPPORT
+    ld [%l2 + SUPPORT_REF], %o4
+.else
     sethi %hi(0x2c00), %o4
+.endif
     mov 280, %o5
 rise_count:
     sub %o5, 2, %o5
@@ -206,5 +223,8 @@ rise_return:
     retl
     nop
 rise_done:
+.ifdef SNAPSHOT_SUPPORT
+    support_finish
+.endif
     add %g6, 12, %o2
 .endm
