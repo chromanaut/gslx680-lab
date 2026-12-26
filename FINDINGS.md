@@ -6888,3 +6888,67 @@ The existing path already admits them without the saved median.
 Keep the firmware unchanged. Next measure how often brief taps
 in recorded gestures actually depend on one recovered scan before
 deciding whether to accept the cost of confirmation.
+
+## 160. Does confirmation lose recorded short taps?
+
+**No additional cued taps were lost.** Immediate and confirmed
+retry each detected 25 of 26 center retaps. At all three median
+placements, the two rules produced identical points, IDs and
+pulses throughout each tap window. Every detected tap had at
+least two reported scans. These recordings cannot tell us how
+often a real tap needs just one scan from the saved median.
+
+| Reader | Taps detected | Reference scans covered | Late starts | Early releases |
+|---|---:|---:|---:|---:|
+| A4 | 5/6 | 16/23 | 4 | 1 |
+| Lite | 20/20 | 113/120 | 2 | 5 |
+
+Relative to the untouched calibration, the late starts lagged
+by one or two scans. Early releases led by one. Neither rule
+split a tap or released late. The [audit](docs/experiments/startup.md#160-audit-short-taps-under-confirmation)
+scored the same gestures at each placement.
+
+### Which short signals reached the detector?
+
+* On [A4 grid-onsets](examples/grid-onsets-a4.log.gz) round 1,
+  only scan 632 crossed 180 under the untouched calibration.
+  Its peak was 198 there, 97 under held-start calibration and
+  122 after correction. Recovery had never paused. Neither rule
+  had a point to confirm.
+* On A4 round 3 the corrected peaks were 205, 198 and 203. Both
+  rules preserved all three points on scans 602–604 and the
+  release pulse on 605, matching [153](#153-does-the-smaller-lift-margin-preserve-active-contacts).
+* On [Lite slow-singles](examples/slow-singles-a4lite.log.gz)
+  round 1, scan 976 followed a hold and three clear scans.
+  Its reference peak was 194 and its corrected peak was 101.
+  No tap was cued there. Counting it as a missed tap would
+  confuse a lift with a separate gesture.
+
+Across all 61 held starts, confirmation preserved some coverage
+of every reference interval that immediate retry detected.
+Separate threshold crossings during a long hold can belong to
+the same gesture.
+
+### What can the recordings miss?
+
+Moving a constructed return relative to the 32-scan expiry
+exposed the cost of waiting. Of 30 timings per length, 21 let
+the saved reference admit the burst. The other nine expired
+before arrival under both policies.
+
+| Burst length | Immediate detections | Confirmed detections | Immediate splits | Confirmed splits |
+|---:|---:|---:|---:|---:|
+| 1 scan | 21/30 | 0/30 | 5 | 0 |
+| 2 scans | 21/30 | 21/30 | 5 | 0 |
+| 3 scans | 21/30 | 21/30 | 5 | 0 |
+
+For each length, immediate retry also produced five early
+presses with no overlap after expiry. Confirmation removed
+them. Confirmed detections began one scan later and released
+on the first clear scan. These are variations on one recorded
+approach. They cannot establish a real-world miss rate.
+
+Carry confirmation forward for the saved reference only. Keep
+ordinary taps immediate. Before implementing a ten-scan median
+on the controller, check whether a cheaper reference with the
+same retry rule preserves these gains. Firmware is unchanged.
