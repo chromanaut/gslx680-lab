@@ -52,6 +52,10 @@ def read_grid_reply(port):
     # Bulk read the fixed hex payload. A byte-at-a-time readline can miss the next slot.
     prefix = port.read(2)
     size = 71 * 9 if prefix == b") " else 0
+    if prefix == b"R ":
+        # Leave the newline for readline even when only 16 phases follow
+        # the 144 observer words. The prefix already consumed one space.
+        size = (144 + 16) * 9 - 1
     if prefix in GRID_PREFIXES:
         size = 282 * 9
     reply = prefix + port.read(size) + port.readline(256)

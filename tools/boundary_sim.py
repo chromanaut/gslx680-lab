@@ -78,7 +78,8 @@ def simulate(out, trial):
     return record(out, start, model.REPORTS, trial, table)
 
 
-def record(out, start, count, trial, table=None, *, shifts=False, history=False, slots=False, snapshots=False):
+def record(out, start, count, trial, table=None, *, shifts=False, history=False, slots=False,
+           snapshots=False, fixed_snapshots=False):
     cmd = ["qemu-system-sparc", "-M", "none", "-cpu", "LEON3", "-m", "32M",
            "-display", "none", "-nic", "none", "-qmp", "stdio",
            "-device", "loader,file=sim.bin,addr=0,cpu-num=0,force-raw=on"]
@@ -95,6 +96,8 @@ def record(out, start, count, trial, table=None, *, shifts=False, history=False,
                 raise RuntimeError(f"simulation stalled on {trial}")
             if snapshots:
                 qmp(proc, "pmemsave", val=0x400000 + start * 576, size=count * 576, filename="snapshots")
+            if fixed_snapshots:
+                qmp(proc, "pmemsave", val=0x2a40, size=count * 4, filename="phases")
                 qmp(proc, "pmemsave", val=0x3600, size=14 * 284, filename="snapshot_table")
             if slots:
                 qmp(proc, "pmemsave", val=0x5400, size=8 * 320, filename="slots")

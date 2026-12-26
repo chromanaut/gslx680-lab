@@ -72,12 +72,16 @@ def verify(out, name, rows, *, program="distant"):
             raise ValueError("snapshot program overlaps the peak grid")
         # Stale contents at reset, including a sentinel between metadata and grids.
         image = image[:0x2800] + b"\xa5" * 576 + image[0x2a40:]
+    if program == "snapshot_replay":
+        # Run one extra scan to finish the last poll count and test the stop.
+        stop = 16 + len(rows) - 1
+        image = image[:0x280c] + struct.pack(">I", stop) + b"\xa5" * (0x2b00 - 0x2810) + image[0x2b00:]
     (out / "sim.bin").write_bytes(image)
     capture_shifts = program in ("snapshot_probe", "rise", "secondary", "secondary_live", "margin", "margin_live")
     records = boundary_sim.record(out, 17, len(rows), name, shifts=True, history=capture_shifts,
-                                  slots=timed or snapshot, snapshots=snapshot)
+                                  slots=timed or snapshot, snapshots=snapshot, fixed_snapshots=snapshot and timed)
     if snapshot:
-        verify_snapshots(out, name, rows)
+        verify_snapshots(out, name, rows, fixed=timed)
         if timed and (out / "snapshot_table").read_bytes() != inputs:
             raise ValueError(f"{name}: fixed snapshot inputs overwritten")
     history = (out / "history").read_bytes() if capture_shifts else None
@@ -116,13 +120,22 @@ def verify(out, name, rows, *, program="distant"):
     return expected
 
 
-def verify_snapshots(out, name, rows):
+def verify_snapshots(out, name, rows, *, fixed=False):
     from lab.snapshot_probe import states
 
     data = (out / "snapshots").read_bytes()
+    sentinel = 0xa5a5a5a5
+    if fixed:
+        if data[-576:] != data[-1152:-576]:
+            raise ValueError(f"{name}: snapshot changed after stop")
+        rows = rows[:-1]
+        sentinel = 16 + len(rows)
+        trace = b"".join(struct.pack(">i", phase) for phase, *_ in states(rows))
+        if (out / "phases").read_bytes() != trace + b"\xa5" * 4:
+            raise ValueError(f"{name}: snapshot phase trace mismatch")
     for i, (phase, offset, count, grids) in enumerate(states(rows)):
         header = struct.unpack_from(">iIII", data, i * 576)
-        if header != (phase, offset, count, 0xa5a5a5a5):
+        if header != (phase, offset, count, sentinel):
             raise ValueError(f"{name} scan {i+17}: snapshot {header} vs {phase, offset, count}")
         for slot, grid in enumerate(grids):
             start = i * 576 + 16 + slot * 280
@@ -133,16 +146,14 @@ def verify_snapshots(out, name, rows):
 
 
 def snapshots():
-    from lab.snapshot_probe import cases, recordings
-    from lab.margin_probe import timing_cases
+    from lab.snapshot_probe import cases, recordings, timing_cases
 
     with TemporaryDirectory() as tmp:
         check = partial(check_live, tmp, "snapshot_probe")
         fixed = [len(check(name, rows)) for name, rows in cases()]
         print(len(fixed), "snapshot cases,", sum(fixed), "scans")
-        # The table ends at grid 14. Continue with that grid long enough
-        # to overwrite both snapshot slots several times on quiet inputs.
-        banks = [len(check_live(tmp, "snapshot_replay", name, rows + (rows[-1],) * 24))
+        # Include one further scan to check that readback stays stable.
+        banks = [len(check_live(tmp, "snapshot_replay", name, rows + (rows[-1],)))
                  for name, rows in timing_cases()]
         print(len(banks), "fixed banks,", sum(banks), "scans")
         trials = [len(check(name, rows)) for name, rows in recordings()]

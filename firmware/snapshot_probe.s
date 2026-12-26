@@ -10,6 +10,14 @@
 ! At check_rise entry %l2 = 3000. Preserve both peaks, Home and %o7.
 .macro snapshot_step
     sethi %hi(0x2800), %o0
+.ifdef SNAPSHOT_TABLE
+    ! The bridge seeds the last measured scan. Leave the observer stable
+    ! for readback while normal reporting and poll counting continue.
+    ld [%o0 + 12], %o1
+    cmp %l1, %o1
+    bgu snap_skip
+    nop
+.endif
     ld [%l2 + 580], %o1
     cmp %o1, 0
     be snap_reset                ! never paused
@@ -98,6 +106,14 @@ snap_reset:
     st %g0, [%o0 + 4]
     st %g0, [%o0 + 8]
 snap_done:
+.ifdef SNAPSHOT_TABLE
+    ! Phase after scans 17..54 at 2a40..2ad7, clear of both grids.
+    ld [%o0], %o1
+    sll %l1, 2, %o2
+    add %o0, 576 - 17 * 4, %o3
+    st %o1, [%o3 + %o2]
+snap_skip:
+.endif
 .endm
 
 .include "margin.s"
