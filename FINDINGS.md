@@ -7107,3 +7107,40 @@ initial USB query. Sharing 16-byte pieces of the fixed inputs
 reduced their storage from 39,296 to 19,072 bytes. The smaller
 bridge completed both runs. The [procedure](docs/experiments/startup.md#163-time-quiet-snapshots-on-the-lite)
 uses RAM only. The released touch program is unchanged.
+
+## 164. When does an older grid support a missed touch?
+
+**Four recorded returns qualified.** The [controller probe](firmware/snapshot_support.s)
+found 73 scans where the usual margin check rejected the corrected peak
+and the older grid supported it. It recorded each decision without
+consuming the grid or publishing a point. None came from the 22 idle
+starts or the 26 cued tap windows.
+
+| Recording | Saved scan | Older grid alone passed | Untouched calibration | Wait | Wait with confirmed retry |
+|---|---:|---|---:|---:|---:|
+| [A4 gentle return](examples/margin-lifts-a4.log.gz) | 550 | 571, 574–582 | 575 | Missed | 575 |
+| [Lite gentle 1](examples/gentle-center-a4lite.log.gz) | 559 | 572–591 | 571 | 572 | 572 |
+| [Lite gentle 4](examples/gentle-center-a4lite.log.gz) | 593 | 605–625 | 603 | 611 | 606 |
+| [Lite slow pair 3](examples/slow-pairs-a4lite.log.gz) | 579 | 590–611 | 589 | 592 | 591 |
+
+The last three columns give the first threshold crossing or report
+after the return cue. The untouched calibration is a comparison point.
+We do not know the physical instant of contact. [Wait](#140-can-a-slow-approach-keep-the-last-clear-reading)
+and [confirmed retry](#161-can-two-quiet-readings-replace-the-median)
+are Python replays. The SPARC probe still reports the margin result.
+
+The A4 signal qualified once on 571 and then fell below threshold.
+Requiring another qualifying scan and allowing a retry lets the
+Python model ignore that brief signal and report on 575. Wait alone
+already starts Lite gentle 1 at 572. Adding the fallback brings the
+other two Lite starts forward by five scans and one scan respectively.
+
+[QEMU](docs/experiments/startup.md#164-check-support-from-the-older-grid)
+matched Python on 86,260 scans across 41 controls and 83 recordings.
+The active reference, pending or active flag, shifts, positions, IDs,
+Home and pulse decisions stayed consistent with the margin program.
+Both constructed false holds still lasted 12 scans through that path.
+
+The 4,476-byte probe fits in 35 pages. The [previous timing test](#163-do-quiet-snapshots-fit-between-scans-on-the-lite)
+covered copying. The additional neighborhood and median checks still
+need timing on a reader. The release is unchanged.
