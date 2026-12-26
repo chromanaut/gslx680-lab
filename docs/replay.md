@@ -293,6 +293,10 @@ Run `python3 -m lab.short_taps --recorded` to
 [check short tap coverage under confirmation](experiments/startup.md#160-audit-short-taps-under-confirmation).
 Omit `--recorded` to vary the timing of constructed returns.
 
+Run `python3 -m lab.reference_cost` to
+[compare saved references and timing sensitivity](experiments/startup.md#161-compare-the-cost-of-saved-references).
+Add `--controls` to check every sampling offset against the recorded starts.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

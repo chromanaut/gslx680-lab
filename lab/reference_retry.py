@@ -16,8 +16,8 @@ RULES = ("Once", "Retry", "Confirm")
 class Retry(reference_window.Window):
     """Allow one more admission from the same window if the first lasts one scan."""
 
-    def __init__(self, skip):
-        super().__init__("median", 10, skip)
+    def __init__(self, skip, *, method="median", width=10):
+        super().__init__(method, width, skip)
         self.admitted = False
         self.used = False
 

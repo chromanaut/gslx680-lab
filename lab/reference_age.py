@@ -25,6 +25,13 @@ class Earlier:
         self.shifts = self.older = None
         self.age = 0
 
+    def clear_quiet(self):
+        self.quiet.clear()
+
+    def remember(self, raw):
+        self.quiet.append(raw)
+        self.age = len(self.quiet) - 1  # oldest row at the last quiet scan
+
     def reference(self):
         return self.quiet[0]
 
@@ -37,7 +44,7 @@ class Earlier:
         contact = max(row) >= THRESHOLD  # includes Home
         if shifts != self.shifts or contact:
             self.older = None
-            self.quiet.clear()
+            self.clear_quiet()
             self.shifts = shifts
             if contact:
                 return anchor
@@ -45,16 +52,13 @@ class Earlier:
         level = raw[peak] + shifts[peak]
         if level < slow_approach.LIMIT:
             self.older = None
-            self.quiet.append(raw)
+            self.remember(raw)
             return anchor
 
         # The first sample in [116, 180) must be on a shifted cell.
-        # Age counts from the saved sample, including the rest of the queue.
-        if self.quiet:
-            if len(self.quiet) == self.quiet.maxlen and shifts[peak] and level < THRESHOLD:
-                self.older = self.reference()
-                self.age = len(self.quiet) - 1
-            self.quiet.clear()
+        if len(self.quiet) == self.quiet.maxlen and shifts[peak] and level < THRESHOLD:
+            self.older = self.reference()
+        self.clear_quiet()
         if self.older is None:
             return anchor
         self.age += 1
