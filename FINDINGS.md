@@ -7187,3 +7187,54 @@ matched the Python Wait model on 86,626 scans across 59 controls
 and 83 recordings. The probe is 4,632 bytes in 37 pages. It adds
 one state word at `0x3288`. Timing on a reader remains unmeasured.
 The release is unchanged.
+
+## 166. Can a retry recover a gentle hold without an extra press?
+
+**Yes on the [marked A4 recording](examples/margin-lifts-a4.log.gz).**
+The [probe](firmware/confirmed_retry.s) kept scan 571 private.
+Support disappeared, then returned on 574. The controller published
+one press on 575, kept it through 910 and pulsed on release at 911.
+Neither provisional scan assigned a finger ID or pulsed the interrupt.
+
+When [Wait](#165-does-waiting-preserve-a-slow-touch-on-the-controller)
+misses a rise supported by the older quiet grid, the probe installs
+that grid as the active reference. The next scan must pass the
+normal check to report a point. One more attempt is available if
+the first rise disappears. The retry keeps the original age limit
+of 32 scans. A passing current reference retires the fallback.
+
+### Which reports changed?
+
+Only three of 61 held starts changed. Each new interval was continuous.
+The table counts scans with at least one screen point, including
+scans below the threshold under the untouched calibration.
+
+| Recording | Wait | Confirmed retry | Scans above the reference threshold covered |
+|---|---:|---:|---:|
+| Marked A4 gentle hold | None | 575–910 | 320 |
+| [Lite gentle 4](examples/gentle-center-a4lite.log.gz) | 611–1008 | 606–1008 | 403 |
+| [Lite slow pair 3](examples/slow-pairs-a4lite.log.gz) | 592–916 | 591–930 | 340 |
+
+The A4 press spanned 14 below-threshold scans within the hold and
+two after the last reference crossing. The recording cannot tell
+us the physical lift time. Both probes detected 25 of 26 cued taps
+with no splits or late tap releases. The [remaining miss](#160-does-confirmation-lose-recorded-short-taps)
+was unchanged. All 22 idle starts stayed quiet. Both
+[constructed false holds](#151-can-we-check-the-startup-baseline-only-on-the-first-report)
+still lasted 12 of 12 scans on the ordinary recovery path.
+
+### How much time remained?
+
+The [Lite run](examples/retry-replay-a4lite.log.gz) used seven fixed
+inputs in RAM. All 252 scans matched Python. The nine provisional
+decisions left at least 17,023 wait polls (median 17,025). The
+smallest wait was 12,510 polls when confirming twelve peaks with
+distinct limits. More polls mean more time left before the next
+scan. These inputs test controller timing. Live gestures with the
+new probe remain untested.
+
+[QEMU](docs/experiments/startup.md#166-check-confirmed-retry-and-time-it-on-the-lite)
+matched Python on 69 controls, 83 recordings and the seven fixed
+inputs, 87,274 scans in total. The probe uses 4,732 bytes in 37
+pages and one additional state word at `0x328c`. The fixed version
+uses 4,824 bytes in 38 pages. The release is unchanged.

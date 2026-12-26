@@ -3,7 +3,9 @@
 ! point so its release cannot start a wait. A pending rise keeps age zero.
 .set APPROACH_WAIT, 1
 .set WAIT_AGE, 648
+.ifndef LIFT_SIGNATURE
 .set LIFT_SIGNATURE, 42
+.endif
 
 ! Before the normal three-neighbor test, retain a looser median bound
 ! in the now unused strongest-neighbor register. An abrupt approach

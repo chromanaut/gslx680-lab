@@ -100,9 +100,9 @@ static bool upload(const uint8_t* image, size_t n) {
 static bool read_pages(unsigned addr, uint8_t* data, size_t left, unsigned chunk);
 
 // Index each 64-byte write separately to share payloads in bridge RAM.
-// Only snapshot replay moves the table beyond the 35-page program.
+// Snapshot and retry replays place the table at page 108, beyond the code.
 static bool fixed_table(unsigned bank, unsigned first, bool verify) {
-  enum { BANKS = 41, STRIDE = 32 * 2 * 2 };
+  enum { BANKS = 48, STRIDE = 32 * 2 * 2 };
   _Static_assert(sizeof fixed_index == BANKS * STRIDE, "unexpected fixed bank count");
   if (bank >= BANKS) return false;
   const uint8_t* index = fixed_index + bank * STRIDE;
@@ -254,6 +254,7 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 #define HELD_MARGIN ((char)0x85)
 #define HELD_MARGIN_LIVE ((char)0x86)
 #define HELD_QUIET ((char)0x87)
+#define HELD_RETRY ((char)0x88)
 #define HELD_GRID 0x0d
 #define HELD_REFERENCE 0x0b
 #define HELD_FOLLOW 0x0c
@@ -264,7 +265,7 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 // HELD_NEIGHBORHOOD uses the second-lowest image with two more rows from the same scan slot.
 static bool held_snapshot(char tag) {
   return tag == HELD_SECONDARY || tag == HELD_LIVE_PAIRS || tag == HELD_MARGIN ||
-         tag == HELD_MARGIN_LIVE || tag == HELD_QUIET;
+         tag == HELD_MARGIN_LIVE || tag == HELD_QUIET || tag == HELD_RETRY;
 }
 static bool held_timed(char tag) {
   return tag == HELD_DISTANT || tag == HELD_INJECTED || tag == HELD_SINGLE || tag == HELD_RISE ||
@@ -288,6 +289,7 @@ static uint32_t held_signature(char tag) {
   if (tag == HELD_MARGIN) return 0x47534c5a;
   if (tag == HELD_MARGIN_LIVE) return 0x47534c5b;
   if (tag == HELD_QUIET) return 0x47534c5d;
+  if (tag == HELD_RETRY) return 0x47534c61;
   if (tag == HELD_EIGHT) return SHORT_SIGNATURE;
   if (held_second(tag)) return SECOND_SIGNATURE;
   if (tag == 'P') return 0x47534c3f;
@@ -326,6 +328,7 @@ static bool held_sums(char tag, unsigned first, uint32_t index, char phase) {
   if (tag == HELD_MARGIN) label = 'y';
   if (tag == HELD_MARGIN_LIVE) label = 'z';
   if (tag == HELD_QUIET) label = 'q';
+  if (tag == HELD_RETRY) label = 'k';
   if (tag == HELD_NEIGHBORHOOD) label = 'n';
   if (tag == HELD_SECOND) label = 'S';
   if (tag == HELD_EIGHT) label = '8';
@@ -383,6 +386,10 @@ static bool held_start(char tag, unsigned first, char phase, unsigned fixture) {
       break;
     case HELD_MARGIN_LIVE:
       if (!upload(margin_live, sizeof margin_live)) return false;
+      break;
+    case HELD_RETRY:
+      if (fixture >= 7 || !upload(retry_replay, sizeof retry_replay) ||
+          !fixed_table(41 + fixture, 108, false)) return false;
       break;
     case HELD_QUIET:
       if (!quiet_start(fixture)) return false;
@@ -1453,6 +1460,9 @@ void app_main(void) {
           } else if (selection >= '!' && selection <= '(') {
             fixture = selection - '!';
             cmd = HELD_MARGIN;
+          } else if (selection >= ')' && selection <= '/') {
+            fixture = selection - ')';
+            cmd = HELD_RETRY;
           } else if (selection >= 'T' && selection <= 'T' + 8) {
             quiet_fixture = fixture = selection - 'T';
             cmd = HELD_QUIET;

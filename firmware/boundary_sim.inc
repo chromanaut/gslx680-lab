@@ -23,7 +23,11 @@ save_shift:
     ! Verify the active reference and its hold flag after the extra walk.
     sethi %hi(0x500000), %o0
 .ifdef APPROACH_WAIT
+.ifdef CONFIRMED_RETRY
+    umul %l1, 292, %o1
+.else
     umul %l1, 288, %o1
+.endif
 .else
     umul %l1, 284, %o1
 .endif
@@ -34,6 +38,10 @@ save_shift:
 .ifdef APPROACH_WAIT
     ld [%o1 + WAIT_AGE], %o2
     st %o2, [%o0 + 284]
+.ifdef CONFIRMED_RETRY
+    ld [%o1 + RETRY_USES], %o2
+    st %o2, [%o0 + 288]
+.endif
 .endif
     sethi %hi(0x2c00), %o1
     mov 280, %o2
