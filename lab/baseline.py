@@ -96,7 +96,7 @@ def starts_from_log(path, *, expected=None):
                 break
             if tag == "q" and line.startswith("R "):
                 continue  # Already checked the observer readback in held.replay.
-            if tag in ("g", "d", "x", "z"):
+            if tag in ("g", "d", "x", "z", "j"):
                 start = held.Start(line.strip(), reference, tag=tag)
                 reference = start.means if reference is None else None
             elif tag in ("t", "u", "v", "w", "y", "q", "k"):

@@ -255,6 +255,7 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 #define HELD_MARGIN_LIVE ((char)0x86)
 #define HELD_QUIET ((char)0x87)
 #define HELD_RETRY ((char)0x88)
+#define HELD_RETRY_LIVE ((char)0x89)
 #define HELD_GRID 0x0d
 #define HELD_REFERENCE 0x0b
 #define HELD_FOLLOW 0x0c
@@ -265,7 +266,7 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 // HELD_NEIGHBORHOOD uses the second-lowest image with two more rows from the same scan slot.
 static bool held_snapshot(char tag) {
   return tag == HELD_SECONDARY || tag == HELD_LIVE_PAIRS || tag == HELD_MARGIN ||
-         tag == HELD_MARGIN_LIVE || tag == HELD_QUIET || tag == HELD_RETRY;
+         tag == HELD_MARGIN_LIVE || tag == HELD_QUIET || tag == HELD_RETRY || tag == HELD_RETRY_LIVE;
 }
 static bool held_timed(char tag) {
   return tag == HELD_DISTANT || tag == HELD_INJECTED || tag == HELD_SINGLE || tag == HELD_RISE ||
@@ -290,6 +291,7 @@ static uint32_t held_signature(char tag) {
   if (tag == HELD_MARGIN_LIVE) return 0x47534c5b;
   if (tag == HELD_QUIET) return 0x47534c5d;
   if (tag == HELD_RETRY) return 0x47534c61;
+  if (tag == HELD_RETRY_LIVE) return 0x47534c62;
   if (tag == HELD_EIGHT) return SHORT_SIGNATURE;
   if (held_second(tag)) return SECOND_SIGNATURE;
   if (tag == 'P') return 0x47534c3f;
@@ -329,6 +331,7 @@ static bool held_sums(char tag, unsigned first, uint32_t index, char phase) {
   if (tag == HELD_MARGIN_LIVE) label = 'z';
   if (tag == HELD_QUIET) label = 'q';
   if (tag == HELD_RETRY) label = 'k';
+  if (tag == HELD_RETRY_LIVE) label = 'j';
   if (tag == HELD_NEIGHBORHOOD) label = 'n';
   if (tag == HELD_SECOND) label = 'S';
   if (tag == HELD_EIGHT) label = '8';
@@ -386,6 +389,9 @@ static bool held_start(char tag, unsigned first, char phase, unsigned fixture) {
       break;
     case HELD_MARGIN_LIVE:
       if (!upload(margin_live, sizeof margin_live)) return false;
+      break;
+    case HELD_RETRY_LIVE:
+      if (!upload(retry_live, sizeof retry_live)) return false;
       break;
     case HELD_RETRY:
       if (fixture >= 7 || !upload(retry_replay, sizeof retry_replay) ||
@@ -1466,6 +1472,8 @@ void app_main(void) {
           } else if (selection >= 'T' && selection <= 'T' + 8) {
             quiet_fixture = fixture = selection - 'T';
             cmd = HELD_QUIET;
+          } else if (selection == 'R') {
+            cmd = HELD_RETRY_LIVE;
           } else if (selection == 'M') {
             cmd = HELD_MARGIN_LIVE;
           } else if (selection == 'S') {

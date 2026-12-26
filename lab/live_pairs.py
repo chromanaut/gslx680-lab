@@ -29,13 +29,16 @@ GENTLE_ROUNDS = ("gently", "normally", "normally", "gently")
 LIFT_ROUNDS = {
     "secondary-lifts": ("gentle", "normal", "clear"),
     "margin-lifts": ("gentle", "normal", "clear"),
+    "retry-lifts": ("gentle", "tap", "bottom", "center"),
     "secondary-lift-pairs": ("bottom", "center", "gentle"),
 }
 
 
 def lift_actions(trial):
     schedule = {64: "Tap bottom", 224: "Lift all"}
-    if trial == "clear":
+    if trial == "tap":
+        schedule[RETURN] = "Tap center"
+    elif trial == "clear":
         schedule[RETURN] = "Stay clear"
     else:
         schedule[RETURN] = "Hold normally" if trial == "normal" else "Hold gently"
@@ -69,7 +72,10 @@ def actions(fingers, bottom):
 def verify(frames, *, tag="x"):
     """Check both positions, cancellation and pulse on every captured scan."""
     rows = [frame.samples for frame in frames]
-    if tag == "z":
+    if tag == "j":
+        from lab.confirmed_retry import predictions as confirmed_predictions
+        expected = list(confirmed_predictions(rows))
+    elif tag == "z":
         from lab.margin_probe import predictions as margin_predictions
         expected = list(margin_predictions(rows))
     else:
@@ -105,10 +111,12 @@ def reference(read, cue, fingers, *, tag="x"):
 
 def trials(read, cue, mode):
     tag = held.MODES[mode]
-    if tag == "z":
-        # Import the model before the first reference starts filling the ring.
+    # Import the model before the first reference starts filling the ring.
+    if tag == "j":
+        import lab.confirmed_retry
+    elif tag == "z":
         import lab.margin_probe
-    idle = mode in ("secondary-idle", "margin-idle")
+    idle = mode in ("secondary-idle", "margin-idle", "retry-idle")
     if idle:
         rounds = [(0, 0, {})] * 2
     elif mode in ("secondary-gentle", "secondary-control"):

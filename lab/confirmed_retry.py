@@ -14,6 +14,11 @@ class Confirmed(approach_wait.Wait):
         self.snapshots = reference_cost.Snapshots(3, 0, 6)
         self.uses = 0
 
+    @property
+    def trace_word(self):
+        """Experiment 167. High half of the live verification slot's Home word."""
+        return 0x100 | self.uses << 4 | self.decision
+
     def report(self, scan, samples):
         self.decision = Decision.SKIP
         shifts = self.shift

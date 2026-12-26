@@ -4367,3 +4367,45 @@ python run.py a4lite captures/retry-replay-a4lite.log --held-start retry-replay
 ```
 
 See the [results](../../FINDINGS.md#166-can-a-retry-recover-a-gentle-hold-without-an-extra-press).
+
+## 167. Check confirmed retry on live input
+
+Replay the [idle check](../../examples/retry-idle-a4lite.log.gz)
+and [gesture run](../../examples/retry-lifts-a4lite.log.gz).
+The final command needs LLVM and QEMU.
+
+```sh
+python3 -m lab.held examples/retry-idle-a4lite.log.gz
+python3 -m lab.held examples/retry-lifts-a4lite.log.gz
+python3 -m lab.retry_live
+python3 -m unittest tests.test_retry_live
+python3 -m tools.distant_sim --retry-live examples/retry-idle-a4lite.log.gz examples/retry-lifts-a4lite.log.gz
+```
+
+For a fresh run, follow the [reader setup](../reader.md). Keep
+the Lite flat with the screen and bezel clear for both idle trials.
+Each run loads the bridge into RAM and reboots the reader afterward.
+
+```sh
+./build.sh
+python run.py a4lite captures/retry-idle-a4lite.log --held-start retry-idle
+python run.py a4lite captures/retry-lifts-a4lite.log --held-start retry-lifts
+python -m lab.retry_live captures/retry-lifts-a4lite.log
+```
+
+1. Wait for **Hold center**. Keep that finger down through startup.
+   At **Tap bottom**, tap once with the other hand about 1 cm above
+   the bottom edge of the visible display. Leave the bezel clear.
+2. Lift both hands at **Lift all**. Follow the next cue at the
+   original center spot. The first round uses a gentle hold and
+   slow lift. The second asks for one quick tap.
+3. In rounds three and four, hold center gently. At **Add bottom**,
+   hold the bottom spot too. Slowly lift the named finger, keeping
+   the other down until **Lift all**. Keep clear between rounds.
+4. Check each [live decision](../../firmware/retry_live.s), point,
+   ID and pulse against Python. [Compare with Wait](../../lab/retry_live.py)
+   on the same samples and score both against the untouched
+   calibration. Count uses of the older grid separately from changes
+   in the visible reports.
+
+See the [results](../../FINDINGS.md#167-does-confirmed-retry-match-live-input-on-the-lite).

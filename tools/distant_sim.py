@@ -47,11 +47,13 @@ buffers_ready:
 
 def verify(out, name, rows, *, program="distant"):
     # Even channels occupy the low half of each big-endian SPARC word.
-    retry = program in ("confirmed_retry", "retry_replay")
+    retry = program in ("confirmed_retry", "retry_replay", "retry_live")
     wait = retry or program == "approach_wait"
     active_stride = 292 if retry else {"snapshot_support": 284, "approach_wait": 288}.get(program, 0)
     snapshot = bool(active_stride) or program in ("snapshot_probe", "snapshot_replay")
-    timed = program in ("retry_replay", "snapshot_replay", "secondary_replay", "secondary_live", "margin_replay", "margin_live")
+    timed = program in ("retry_replay", "retry_live", "snapshot_replay", "secondary_replay",
+                        "secondary_live", "margin_replay", "margin_live")
+    fixed_snapshots = snapshot and program.endswith("_replay")
     if program.endswith("_replay"):
         base = {"margin_replay": 0x200000, "snapshot_replay": 0x3600}.get(program, 0x1000)
         table = rows
@@ -87,21 +89,21 @@ def verify(out, name, rows, *, program="distant"):
         stop = 16 + len(rows) - 1
         image = image[:0x280c] + struct.pack(">I", stop) + b"\xa5" * (0x2b00 - 0x2810) + image[0x2b00:]
     (out / "sim.bin").write_bytes(image)
-    capture_shifts = (snapshot and not timed) or program in (
+    capture_shifts = (snapshot and not fixed_snapshots) or program in (
         "rise", "secondary", "secondary_live", "margin", "margin_live")
     records = boundary_sim.record(out, 17, len(rows), name, shifts=True, history=capture_shifts,
-                                  slots=timed or snapshot, snapshots=snapshot, fixed_snapshots=snapshot and timed,
+                                  slots=timed or snapshot, snapshots=snapshot, fixed_snapshots=fixed_snapshots,
                                   active_stride=active_stride)
     if snapshot:
         trace = None
         if active_stride:
             from lab.snapshot_support import spans
 
-            trace = verify_support(out, name, rows, wait=wait, retry=retry)
+            trace = verify_support(out, name, rows, wait=wait, retry=retry, live=program == "retry_live")
             if any(trace):
                 print(name, *((outcome.name, start, end) for outcome, start, end in spans(trace)))
         verify_snapshots(out, name, rows, fixed=program == "snapshot_replay", decisions=trace)
-        if timed and (out / "snapshot_table").read_bytes() != inputs:
+        if fixed_snapshots and (out / "snapshot_table").read_bytes() != inputs:
             raise ValueError(f"{name}: fixed snapshot inputs overwritten")
     history = (out / "history").read_bytes() if capture_shifts else None
     if retry:
@@ -147,7 +149,7 @@ def verify(out, name, rows, *, program="distant"):
     return expected
 
 
-def verify_support(out, name, rows, *, wait=False, retry=False):
+def verify_support(out, name, rows, *, wait=False, retry=False, live=False):
     from lab.approach_wait import Wait
     from lab.snapshot_support import observations
 
@@ -158,9 +160,14 @@ def verify_support(out, name, rows, *, wait=False, retry=False):
     else:
         model, stride = (Wait(), 288) if wait else (None, 284)
     data = (out / "active").read_bytes()
+    slots = (out / "slots").read_bytes() if live else None
     trace = []
     for i, (decision, anchor, held) in enumerate(observations(rows, model=model)):
         trace.append(decision)
+        if live and i >= len(rows) - 8:
+            word = struct.unpack_from(">Hh", slots, ((i + 17) & 7) * 320 + 292)
+            if word != (model.trace_word, rows[i][140]):
+                raise ValueError(f"{name} scan {i+17}: retry decision or Home sample mismatch")
         if retry and struct.unpack_from(">I", data, stride * i + 288)[0] != model.uses:
             raise ValueError(f"{name} scan {i+17}: retry counter mismatch")
         if wait:
@@ -347,6 +354,18 @@ def gentle_holds():
             print(score(peaks, reports[RETURN:]))
 
 
+def retry_live(logs):
+    from lab.confirmed_retry import cases
+
+    with TemporaryDirectory() as tmp:
+        check = partial(check_live, tmp, "retry_live")
+        fixed = [len(check(name, rows)) for name, rows in cases()]
+        print(len(fixed), "controls,", sum(fixed), "scans")
+        for path in logs:
+            for i, (_, frames) in enumerate(baseline.starts_from_log(path), 1):
+                check(f"{path.name}/{i}", [f.samples for f in frames])
+
+
 def timing(logs=None, *, margin=False):
     if margin:
         from lab.margin_probe import timing_cases
@@ -421,6 +440,8 @@ if __name__ == "__main__":
     modes.add_argument("--gentle-holds", action="store_true", help="check sustained center holds")
     modes.add_argument("--gentle-rate", action="store_true", help="check full-rate gentle tap transfers")
     modes.add_argument("--gentle-center", action="store_true", help="check the sparse gentle hold transfers")
+    modes.add_argument("--retry-live", nargs="*", type=Path, metavar="LOG",
+                       help="check live retry decisions on controls and optional recordings")
     modes.add_argument("--margin-live", nargs="*", type=Path, metavar="LOG",
                        help="check live paused corrections on control grids and optional recordings")
     modes.add_argument("--secondary-live", nargs="*", type=Path, metavar="LOG",
@@ -442,6 +463,8 @@ if __name__ == "__main__":
         timing()
     elif args.margin_timing:
         timing(margin=True)
+    elif args.retry_live is not None:
+        retry_live(args.retry_live)
     elif args.margin_live is not None:
         timing(args.margin_live, margin=True)
     elif args.margin:
