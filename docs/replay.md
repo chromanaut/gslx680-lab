@@ -277,6 +277,10 @@ Run `python3 -m lab.held examples/margin-replay-a4lite.log.gz` to
 Run `python3 -m lab.margin_live` to
 [compare interrupted center holds on the marked A4 and Lite](experiments/startup.md#156-check-live-returns-on-the-marked-a4).
 
+Run `python3 -m lab.reference_age` to
+[check how an older clear reading affects the missed A4 hold](experiments/startup.md#157-vary-the-age-of-the-clear-reference).
+Add `--controls` to compare idle and held starts on both readers.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
