@@ -4033,3 +4033,39 @@ python3 -m unittest tests.test_reference_age
    silence at the end.
 
 See the [results](../../FINDINGS.md#157-how-long-must-the-clear-reference-survive).
+
+## 158. Combine quiet readings before a return
+
+Run the [offline replay](../../lab/reference_window.py) using
+the checked-in A4 and Lite recordings.
+
+```sh
+python3 -m lab.reference_window
+python3 -m lab.reference_window --controls
+python3 -m unittest tests.test_reference_window
+```
+
+1. Repeat [157](#157-vary-the-age-of-the-clear-reference) with
+   the same correction, fallback conditions and rise checks.
+   When a gradual approach begins, skip 0–11 of the most recent
+   quiet scans and take the preceding 1, 2, 4, 6, 8, 10 or 12
+   scans. Require a full window. Count the 32-scan admission
+   limit from the oldest reading used.
+2. Compute a mean or median separately at each screen electrode,
+   rounding down even for negative values. At widths one and
+   two both methods agree. This gives 144 settings. Test each
+   on the marked A4 gentle return and both constructed false
+   holds from [151](#151-check-the-baseline-when-a-finger-appears).
+3. Use the untouched calibration and return cue only for scoring.
+   Count reports before, inside and after the reference span,
+   separating hits from internal gaps. For ten-scan medians
+   skipping 2–6 readings, inspect the corrected peak and rises
+   at acquisition and first loss against the accepted reference.
+   Repeat that trace on Lite gentle-center round 4.
+4. With `--controls`, compare these five placements, the ten-scan
+   mean skipping four and the single reading skipping nine with
+   Wait. Check all 22 idle and 61 held starts from both devices.
+   Compare full reports and pulses, including contact IDs and
+   coordinates. Verify silence at the end of each recording.
+
+See the [results](../../FINDINGS.md#158-does-combining-quiet-readings-make-recovery-less-sensitive-to-timing).

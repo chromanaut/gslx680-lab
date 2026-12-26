@@ -281,6 +281,10 @@ Run `python3 -m lab.reference_age` to
 [check how an older clear reading affects the missed A4 hold](experiments/startup.md#157-vary-the-age-of-the-clear-reference).
 Add `--controls` to compare idle and held starts on both readers.
 
+Run `python3 -m lab.reference_window` to
+[compare means and medians of quiet readings](experiments/startup.md#158-combine-quiet-readings-before-a-return).
+Add `--controls` to check seven settings against Wait on both readers.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

@@ -25,6 +25,9 @@ class Earlier:
         self.shifts = self.older = None
         self.age = 0
 
+    def reference(self):
+        return self.quiet[0]
+
     def __call__(self, row, shifts, anchor):
         raw = row[:140]
         contact = max(row) >= THRESHOLD  # includes Home
@@ -45,7 +48,7 @@ class Earlier:
         # Age counts from the saved sample, including the rest of the queue.
         if self.quiet:
             if len(self.quiet) == self.quiet.maxlen and shifts[peak] and level < THRESHOLD:
-                self.older = self.quiet[0]
+                self.older = self.reference()
                 self.age = len(self.quiet) - 1
             self.quiet.clear()
         if self.older is None:
