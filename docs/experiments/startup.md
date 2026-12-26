@@ -4069,3 +4069,40 @@ python3 -m unittest tests.test_reference_window
    coordinates. Verify silence at the end of each recording.
 
 See the [results](../../FINDINGS.md#158-does-combining-quiet-readings-make-recovery-less-sensitive-to-timing).
+
+## 159. Retry a quiet reference after a brief contact
+
+Run the [offline comparison](../../lab/reference_retry.py) on the
+[marked A4](../../examples/margin-lifts-a4.log.gz) and
+[Lite](../../examples/gentle-center-a4lite.log.gz) recordings.
+
+```sh
+python3 -m lab.reference_retry
+python3 -m lab.reference_retry --controls
+python3 -m unittest tests.test_reference_retry
+```
+
+1. Repeat [158](#158-combine-quiet-readings-before-a-return) with
+   ten-scan medians skipping 2, 4 or 6 recent quiet readings.
+   Keep the 18-count correction and the existing rise thresholds.
+   **Once** consumes the saved median on first admission.
+2. **Retry** keeps that median available if the very next scan
+   loses support. A continuing contact consumes it. Permit at most
+   one more admission, still within 32 scans of the oldest sample.
+   Preserve the usual reset on raw contact, Home, changed shifts
+   or a corrected peak below 116.
+3. **Confirm** also retries, withholding the first point of each
+   admission from the saved median before ID assignment. The
+   detector still runs on every scan. Publish a continuing point
+   at its current position. Ordinary touches remain immediate.
+4. Score contact intervals, coverage and release pulses. At skip
+   four, retain one to three A4 scans starting at 575 and append
+   quiet readings 547–550. Repeat with electrode 67 set to 300
+   during the tap to exercise the ordinary path. Check both
+   [constructed false holds](#151-check-the-baseline-when-a-finger-appears).
+5. Use `--controls` to compare full reports and pulses against
+   Once on all idle and held starts. The tests repeat scan 572
+   to move the retry across expiry, check the admission limit
+   and insert raw screen and Home contacts during the dip.
+
+See the [results](../../FINDINGS.md#159-can-we-retry-a-brief-contact-without-reporting-two-presses).
