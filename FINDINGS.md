@@ -7358,3 +7358,61 @@ the second, weaker scan in 70 windows. Both original
 [false holds](#151-can-we-check-the-startup-baseline-only-on-the-first-report)
 still lasted 12 of 12 scans under every rule. The firmware and
 release are unchanged.
+
+## 169. Can a single scan distinguish a tap from a rebound?
+
+**A partial rebound can look like the missed Lite tap.** Both
+[original false holds](#151-can-we-check-the-startup-baseline-only-on-the-first-report)
+ended with the peak and its three neighbors back at their startup readings.
+That suggested rejecting signals near zero. But when we simulated a
+half return, 210 of 576 trials produced a false press with all four
+readings still below −64. A check for zero would let those through.
+
+### Which misses could the neighbor test recover?
+
+In the [recorded Lite run](#167-does-confirmed-retry-match-live-input-on-the-lite),
+nine of the gentle hold's 21 missing scans fell below the corrected
+threshold. The other twelve failed the joint rise test. During the
+seven-scan tap, scan 552 fell six counts short on the second neighbor.
+Only 553 and 554 passed both tests. Once the reference changed, the
+peak still measured 386 at 555 but its rise was just one count.
+
+The table pairs each peak with its three neighbors ranked by rise.
+Raw values are relative to startup. Rises are relative to the current
+reference, after removing the panel-wide median change. The last
+column includes **all** neighbors without a correction, even when
+they rank outside the first three.
+
+| Scan | Corrected peak | Raw readings | Rises | Best uncorrected rise |
+|---|---:|---|---|---:|
+| Tap 553 | 369 | −140, −137, −63, −82 | 183, 97, 66, 48 | 20 |
+| Tap 554 | 381 | −128, −133, −64, −80 | 198, 104, 68, 53 | 20 |
+| Early release 574 | 445 | −360, −77, −87, −221 | 426, 164, 67, 41 | 19 |
+| Simulated return, Lite window 10, scan 27 | 369 | −108, −119, −97, −92 | 182, 97, 89, 74 | 20 |
+
+### How close did the constructed signals come?
+
+We [replayed 5,376 trials](docs/experiments/startup.md#169-compare-missed-touches-with-partial-rebounds)
+over the same 192 idle windows. For each missed scan we counted
+synthetic scans with the same preceding contact state and all ten
+values within 64 counts. The comparison uses the existing noise
+scale to describe similarity. It does not establish a safe cutoff.
+
+| Scan | Already reported | Rejected in the relaxed range | Other rejected |
+|---|---:|---:|---:|
+| 553 | 54 | 24 | 139 |
+| 554 | 57 | 24 | 143 |
+| 574 | 0 | 0 | 0 |
+
+The [20 / 16 rule](#168-should-the-neighbor-test-change-after-first-contact)
+reported all 24 borderline matches for each tap scan when we replayed
+their complete histories. A scan can match both rows. These are
+constructed examples, so the counts say nothing about how often
+a reader would produce them.
+
+For the early release the closest return differed by 78 counts.
+One false continuation matched all four rises within 15 but missed
+a raw reading by 83. A single recorded release is too little evidence
+to choose a limit. Keep the existing checks and compare consecutive
+scans next. This experiment excludes mixed raw and corrected pairs
+and changes no firmware.

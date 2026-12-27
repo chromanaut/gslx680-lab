@@ -4444,3 +4444,44 @@ python3 -m unittest tests.test_neighbor_gates
    constructed failures separate from untouched idle results.
 
 See the [results](../../FINDINGS.md#168-should-the-neighbor-test-change-after-first-contact).
+
+## 169. Compare missed touches with partial rebounds
+
+Run the [offline replay](../../lab/rebound_shape.py) without a reader.
+The first command prints the recorded losses and two flat controls.
+The sweep adds the recorded backgrounds.
+
+```sh
+python3 -m lab.rebound_shape
+python3 -m lab.rebound_shape --sweep
+python3 -m unittest tests.test_rebound_shape
+```
+
+1. Replay the [Lite held starts](#167-check-confirmed-retry-on-live-input)
+   with confirmed retry. Select the missing reference contacts in
+   the gentle hold, the tap and the first early release at 574.
+   Skip Home and ordinary touch reports. Save the reference before
+   the current decision can replace it.
+2. Record the corrected peak level, the raw readings and rises at
+   the peak and its three fastest rising neighbors, and the best
+   rise on any uncorrected neighbor. For comparison require a peak
+   of at least 180 and rises of at least 64, 64, 64 and 32.
+3. Repeat the two flat false holds with neighbor drops of 144 and
+   220. Then use the [four corrected cells](#168-separate-the-neighbor-tests-for-new-and-continuing-touches)
+   on 96 idle windows per reader. Try depths of 320/280/260/240,
+   520/340/260/240 and 820/320/260/240. Check the corrections before
+   measuring the 12 return scans.
+4. For each depth, return fully, halfway, three quarters, peak
+   first, peak last, unevenly or in two steps. Add 24 then 20 on
+   cell 52. Repeat the two-step return with 0 then 24 instead.
+   Add four full-return controls at the original depth with no pulse,
+   20, 24 or two scans of 24. Count each trial once per outcome,
+   including any false report with all four raw values below −64.
+5. Compare scans with matching previous screen activity. Report
+   the largest absolute difference across the ten measurements.
+   Count matches within 64 separately for reported scans, rejected
+   scans in the 20 to <24 onset or 16 to <24 continuation range,
+   and other rejections. Replay each borderline match from the start
+   with the relaxed rule to verify whether it actually reports.
+
+See the [results](../../FINDINGS.md#169-can-a-single-scan-distinguish-a-tap-from-a-rebound).

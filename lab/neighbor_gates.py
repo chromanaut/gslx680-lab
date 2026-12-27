@@ -85,12 +85,15 @@ def recent():
                   f"{c['extra']} extra points")
 
 
-def disturbance(rows, pulse):
+DROP_CELLS = (62, 67, 72, 77)
+
+
+def disturbance(rows, pulse, *, depths=(320, 280, 260, 240)):
     """Vary one unshifted neighbor while all four larger drops receive corrections."""
     data = [list(row) for row in rows]
     data[0][140] += 300
     for row in data[1:9]:
-        for channel, depth in ((62, 320), (67, 280), (72, 260), (77, 240)):
+        for channel, depth in zip(DROP_CELLS, depths, strict=True):
             row[channel] -= depth
     for row, level in zip(data[9:], pulse):
         row[52] += level
@@ -99,7 +102,7 @@ def disturbance(rows, pulse):
 
 def false_contacts(rows, rule, *, four=False):
     out = replay(rows, rule)
-    if four and {c for c, offset in enumerate(out[8].shifts) if offset} != {62, 67, 72, 77}:
+    if four and {c for c, offset in enumerate(out[8].shifts) if offset} != set(DROP_CELLS):
         raise ValueError("expected four corrected cells before the disturbance")
     if any(home != (i == 0) or cancel or (i < 9 and points)
            for i, (points, home, cancel) in enumerate(f.report for f in out)):
