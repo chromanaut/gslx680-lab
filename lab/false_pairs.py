@@ -104,12 +104,13 @@ def challenges():
             yield variant, list(data[:i]) + body + [data[-1]] * 2, i, i + len(body)
 
 
-def stress(*, cases=challenges, model=compare):
+def stress(*, cases=challenges, model=compare, tail=4, score_early=False):
     totals = {}
     for variant, data, start, end in cases():
         for rule, outputs in model(data):
             counts = totals.setdefault((variant, rule), Counter())
-            if any(o.pulse for o in outputs[mixed_traces.PREFIX:start]):
+            early = any(o.pulse for o in outputs[mixed_traces.PREFIX:start])
+            if early and not score_early:
                 raise ValueError("contact before the visible finger")
             if (not all(o.report[0] for o in outputs[start:end])
                     or outputs[end].report[0] or not outputs[end].pulse
@@ -118,8 +119,11 @@ def stress(*, cases=challenges, model=compare):
             pairs = [len(o.report[0]) == 2 for o in outputs[start:end]]
             counts["cases"] += 1
             counts["false"] += any(pairs)
+            if score_early:
+                counts["early"] += early
+                counts["false_after_early"] += early and any(pairs)
             counts["scans"] += sum(pairs)
-            counts["lingering"] += any(pairs[4:])
+            counts["lingering"] += any(pairs[tail:])
             ids = [max(o.report[0], key=lambda p: p[1][1])[0] for o in outputs[start:end]]
             counts["switches"] += len(set(ids)) > 1
     return totals

@@ -349,6 +349,10 @@ Run `python3 -m lab.mixed_reference` to
 [compare reference grids for the second point](experiments/startup.md#174-hold-a-separate-reference-for-the-second-point).
 Use `--noise` and `--stress` separately for the same controls as Wide.
 
+Run `python3 -m lab.mixed_arrival` to
+[compare neighbor support across a join](experiments/startup.md#175-compare-neighbor-support-before-and-during-a-join).
+Use `--noise` for recorded controls or `--stress` to vary disturbance timing.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
