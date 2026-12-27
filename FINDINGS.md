@@ -8107,3 +8107,51 @@ readers before release. This comparison assumes every report
 arrives. A busy reader can miss intermediate scans, and the UI
 can discard a gesture. The counts do not predict page turns.
 The release program is unchanged.
+
+## 181. Does the packed reader candidate match replay?
+
+**Yes.** The existing [confirmed retry entry point](firmware/confirmed_retry.s)
+already reads live input and publishes the reader's 24-byte report.
+It needs neither a fixed input table nor the recorder's extra
+stores. The [isolated build](tools/reader_candidate.py) reproduced
+the same instructions from 22 source files.
+
+| Program | Code bytes | Pages | Packed bytes | B0 signature |
+|---|---:|---:|---:|---|
+| v0.2.1 combined | 2,712 | 22 | 2,838 | `47534c47` |
+| Confirmed retry candidate | 4,732 | 37 | 4,773 | `47534c60` |
+| [Fixed timing probe](firmware/retry_replay.s) | 4,824 | 38 | 4,902 | `47534c61` |
+| [Live recorder](firmware/retry_live.s) | 4,788 | 38 | 4,902 | `47534c62` |
+
+The candidate's packed SHA-256 is
+`d31ca8dff0c7886786df56df9c8ba045b9dc3e58abc03de8359f4329f2b3628a`.
+An offline check with Biblionaut's packer gave identical bytes
+with the page count set to 37 in memory. A reader trial also needs
+the candidate's entry point, checksum, signature and 16-scan
+calibration limit. The published target remains unchanged.
+
+### What did the exact image do?
+
+[QEMU](docs/experiments/startup.md#181-run-the-packed-reader-candidate-in-qemu)
+ran the unpacked instructions without source substitutions.
+All 165 starts selected window zero from window three. Both
+banks stored the second-lowest of eight samples per electrode.
+The first report arrived on scan 17.
+
+| Inputs | Starts | Post-calibration scans matched |
+|---|---:|---:|
+| Report and interrupt sequence | 1 | 16 |
+| Fixed recovery controls | 69 | 1,947 |
+| A4 and Lite recordings | 95 | 97,375 |
+| Total | 165 | 99,338 |
+
+The protocol sequence checked Home alone and with both points,
+ID 2 surviving a lift, ambiguous assignments with and without
+Home, and a single interrupt on release. Signature, heartbeat,
+reports and interrupt decisions matched throughout.
+
+This establishes agreement with the [selected model](#180-which-recovery-rule-should-the-reader-try),
+including its missed and split contacts. QEMU supplies scan
+changes on demand. The next check is to load these same pages
+in RAM on both readers and measure startup, scan timing and
+interrupt delivery on real hardware.

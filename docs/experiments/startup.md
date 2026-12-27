@@ -4902,3 +4902,48 @@ presses and their lift or cancellation indices matched. This
 check excluded movement filtering, bus timing and UI actions.
 
 See the [results](../../FINDINGS.md#180-which-recovery-rule-should-the-reader-try).
+
+## 181. Run the packed reader candidate in QEMU
+
+Use Python 3.10 or newer, `llvm-mc`, `llvm-objcopy` and `llvm-nm`
+on PATH. The last two commands also need `qemu-system-sparc`.
+Run from the repository root without a reader, ESP-IDF or OEM files.
+
+```sh
+python3 -m unittest tests.test_reader_candidate
+python3 -m tools.reader_candidate
+python3 -m tools.reader_sim
+python3 -m tools.reader_sim --all
+```
+
+The [builder](../../tools/reader_candidate.py) writes
+`build/candidate/confirmed_retry.bin`. This is the touch controller
+program in numbered I²C pages. Keep it out of ESP flash. The
+[release builder](../../tools/release.py) still uses `combined.s`.
+
+1. Assemble [confirmed retry](../../firmware/confirmed_retry.s)
+   in the checkout and again with only the candidate sources.
+   Check page order, word byte order, padding, the window-zero
+   entry and the absence of timing and fixed-input options.
+2. The [simulator](../../tools/reader_sim.py) unpacks those exact
+   pages. QEMU uses a sparse 4 GiB guest address space to reach
+   the high device registers. It starts a LEON3 CPU without a
+   board or network interface. The test uses execution breakpoints
+   over private pipes and leaves the instructions intact.
+3. Seed [register window 3](../../REVERSE_ENGINEERING.md#startup-register-window)
+   and stale recovery state. Check window zero at the scan loop.
+   Advance the index through two warm-up changes and 16 calibration
+   scans. Vary the minimum and second-lowest positions by electrode.
+   Check all 141 stored values per bank and require no early
+   signature, heartbeat or interrupt.
+4. Starting at scan 17, add signed inputs to each simulated bank's
+   baseline. Check B0 and B4, decode the complete 24-byte report,
+   and compare the GPIO assertion and return to low with the
+   [Python model](../../lab/confirmed_retry.py) after each scan.
+5. The quick run covers one protocol sequence and seven retry
+   fixtures. The full run covers the protocol, all fixed controls
+   and the [95 recorded starts](#180-compare-reader-gestures-after-held-starts).
+   Replay the recorded differences after synthetic calibration.
+   This does not reproduce the original analog calibration samples.
+
+See the [results](../../FINDINGS.md#181-does-the-packed-reader-candidate-match-replay).

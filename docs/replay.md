@@ -375,6 +375,10 @@ Run `python3 -m lab.reader_comparison` to
 [compare reader gestures after held starts](experiments/startup.md#180-compare-reader-gestures-after-held-starts).
 Use `--detail` for individual gestures or `--stress` for constructed rebounds.
 
+Run `python3 -m tools.reader_sim` to
+[check the packed reader candidate in QEMU](experiments/startup.md#181-run-the-packed-reader-candidate-in-qemu).
+Use `--all` for the full controls and both readers' recordings.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

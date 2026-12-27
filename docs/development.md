@@ -46,7 +46,7 @@ such as `python3 -m unittest -v tests.test_starts`.
 ## Continuous integration
 
 [CI](../.github/workflows/ci.yml) runs on pull requests to `main` and pushes to `main`.
-To repeat the checks from the repository root, put LLVM's `llvm-mc` and `llvm-objcopy` on PATH and run these commands.
+To repeat the checks from the repository root, put LLVM's `llvm-mc`, `llvm-objcopy` and `llvm-nm` on PATH and run these commands.
 
 ```sh
 python3 -m tools.parallel_tests
@@ -58,6 +58,9 @@ The checks replay the example recordings and verify the packed SPARC programs in
 They need no hardware, ESP-IDF or OEM backup.
 Run them before pushing to catch tracked `.bin`, `.elf`, `.o` and `images.h` files or the known uncompressed V1.1.7 table under another name.
 CI runs after publication, so keep backups outside the repository.
+
+CI also rebuilds the [reader candidate](experiments/startup.md#181-run-the-packed-reader-candidate-in-qemu)
+in isolation and checks the packed checksum. The full QEMU comparison runs separately.
 
 ## Release the A4 touch program
 
