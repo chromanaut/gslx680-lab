@@ -25,12 +25,12 @@ class Reading(NamedTuple):
     bridged: bool
 
 
-def supported(row, shifts, anchor, peak):
+def supported(row, shifts, anchor, peak, *, leader_limit=24):
     """Apply the same rise checks to a continuing peak just below threshold."""
     delta = rises(range(140), row[:140], anchor)
     neighbors = NEIGHBORS[peak]
     near = sorted((delta[c] for c in neighbors), reverse=True)
-    return checks(delta[peak], near)[1] and any(not shifts[c] and delta[c] >= 24 for c in neighbors)
+    return checks(delta[peak], near)[1] and any(not shifts[c] and delta[c] >= leader_limit for c in neighbors)
 
 
 def approaching(row, shifts, anchor, age):

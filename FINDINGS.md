@@ -7299,3 +7299,62 @@ duplicated the diagnostic value into the Home sample over I2C.
 The 4,788-byte [probe](docs/experiments/startup.md#167-check-confirmed-retry-on-live-input)
 writes both halves together. Only the corrected captures are included.
 Both runs used RAM and rebooted the Lite. The release is unchanged.
+
+## 168. Should the neighbor test change after first contact?
+
+**Keep 24 counts for both stages.** Requiring only 20 to start
+a contact recovered the [missed Lite tap](#167-does-confirmed-retry-match-live-input-on-the-lite)
+but admitted more false presses in the disturbance test. Requiring
+16 to continue a contact prolonged some of those false presses.
+Neither change fixed the interrupted holds.
+
+### How much did the real gestures improve?
+
+The [offline replay](lab/neighbor_gates.py) varied only the rise
+required on a neighbor without a startup correction. A continuation
+requires a visible corrected point on the preceding scan, with the
+strongest cell in the same spot or one cell away. A provisional
+decision alone cannot qualify the next scan for the lower limit.
+
+| Start / continue | Cued taps detected | Lite tap reports (552–558) | Center reports before the second finger (563–730) |
+|---|---:|---|---|
+| 24 / 24 | 25/27 | None | 565–573 |
+| 20 / 24 | 26/27 | 553 | 564–573 |
+| 24 / 16 | 25/27 | None | 565–575 |
+| 20 / 16 | 26/27 | 553–555 | 564–575 |
+
+Across 65 held starts and 24 idle starts, the combined change
+added nine active scans and changed ten interrupt decisions in
+four Lite starts. No rule produced an idle contact, split a cued
+tap, released a tap late or left an interrupt active at the end.
+The [marked A4 hold](#166-can-a-retry-recover-a-gentle-hold-without-an-extra-press)
+still extended two scans past its last reference crossing.
+
+The gentle Lite hold still split into six contacts. In the two
+lift orders the controller still reported both fingers on 42/182
+and 0/180 reference scans. On 139 and 180 missed pair scans
+respectively, the raw grid had one peak and the corrected grid
+had two. The raw point takes precedence before this neighbor
+test runs. No rule changed either pair count or switched IDs
+between regions in these rounds.
+
+### What happened with simulated disturbances?
+
+We [added drops and brief rises](docs/experiments/startup.md#168-separate-the-neighbor-tests-for-new-and-continuing-touches)
+to the same 192 idle windows for each rule. These counts measure
+sensitivity to constructed signals. They cannot estimate how
+often those signals occur on a reader.
+
+| Rise at one uncorrected neighbor | 24 / 24 | 20 / 24 | 24 / 16 | 20 / 16 |
+|---|---:|---:|---:|---:|
+| None, windows with a press | 0 | 0 | 0 | 0 |
+| 20 for one scan, windows with a press | 45 | 97 | 45 | 97 |
+| 24 then 20, windows with a press | 105 | 169 | 105 | 169 |
+| 24 then 20, existing presses extended vs 24 / 24 | — | 0 | 70 | 70 |
+
+With all four drops corrected, no press outlasted the injected
+rise. The lower continuation limit kept a false point through
+the second, weaker scan in 70 windows. Both original
+[false holds](#151-can-we-check-the-startup-baseline-only-on-the-first-report)
+still lasted 12 of 12 scans under every rule. The firmware and
+release are unchanged.

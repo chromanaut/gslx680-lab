@@ -9,6 +9,8 @@ from lab.snapshot_support import Decision, Observation
 class Confirmed(approach_wait.Wait):
     """Model the probe's separate attempt counter and installed reference."""
 
+    leader_limit = 24
+
     def __init__(self):
         super().__init__()
         self.snapshots = reference_cost.Snapshots(3, 0, 6)
@@ -27,10 +29,11 @@ class Confirmed(approach_wait.Wait):
         if older is None:
             self.uses = 0
         elif peak is not None and self.uses < 2:
-            if slow_approach.supported(samples, shifts, self.reference.anchor, peak):
+            if slow_approach.supported(samples, shifts, self.reference.anchor, peak,
+                                       leader_limit=self.leader_limit):
                 self.decision = Decision.CURRENT
                 self.uses = 2
-            elif slow_approach.supported(samples, shifts, older, peak):
+            elif slow_approach.supported(samples, shifts, older, peak, leader_limit=self.leader_limit):
                 self.decision = Decision.OLDER
                 self.reference.anchor = older
                 self.uses += 1

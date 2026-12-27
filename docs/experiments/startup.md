@@ -4409,3 +4409,38 @@ python -m lab.retry_live captures/retry-lifts-a4lite.log
    in the visible reports.
 
 See the [results](../../FINDINGS.md#167-does-confirmed-retry-match-live-input-on-the-lite).
+
+## 168. Separate the neighbor tests for new and continuing touches
+
+Run the [offline comparison](../../lab/neighbor_gates.py) without a reader.
+
+```sh
+python3 -m lab.neighbor_gates
+python3 -m lab.neighbor_gates --controls both
+python3 -m lab.neighbor_gates --disturbances
+python3 -m unittest tests.test_neighbor_gates
+```
+
+1. Start from [confirmed retry](#166-check-confirmed-retry-and-time-it-on-the-lite).
+   Compare 24 and 20 counts at onset, crossed with 24 and 16 on
+   continuation. Apply the limit to the strongest corrected peak
+   against both the current and older grids. Leave the eight-scan
+   approach rule and secondary peak checks unchanged.
+2. Verify the 24 / 24 control against the original replay on both
+   readers. Check the [four Lite returns](#167-check-confirmed-retry-on-live-input),
+   then all 89 starts. Count split taps, new or lost reports,
+   changes to IDs at unchanged positions, release pulses, and
+   activity after the last reference crossing. Score the two
+   lift orders separately, including missed pairs with only one
+   raw peak.
+3. Take 96 nonoverlapping 21-scan idle windows per reader. Inject
+   Home on the first scan. Subtract 320, 280, 260 and 240 from
+   cells 62, 67, 72 and 77 for eight scans. Verify that all four
+   received corrections. At the end of the drop, add a zero-,
+   one- or two-scan pulse on cell 52. Compare each window with
+   its control for new presses and a later final point.
+4. Repeat the [earlier disturbance controls](#151-check-the-baseline-when-a-finger-appears)
+   at both drop depths on flat and recorded inputs. Keep
+   constructed failures separate from untouched idle results.
+
+See the [results](../../FINDINGS.md#168-should-the-neighbor-test-change-after-first-contact).
