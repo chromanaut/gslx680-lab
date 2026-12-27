@@ -4947,3 +4947,56 @@ program in numbered I²C pages. Keep it out of ESP flash. The
    This does not reproduce the original analog calibration samples.
 
 See the [results](../../FINDINGS.md#181-does-the-packed-reader-candidate-match-replay).
+
+## 182. Run the reader candidate on the Lite
+
+Follow the [reader setup](../reader.md) and rebuild the RAM bridge
+with `./build.sh`. Keep the screen and bezel clear for each startup.
+Run the second command only after the first passes. Each command
+records about 28 seconds and reboots the reader.
+
+```sh
+python run.py a4lite captures/candidate-idle-a4lite.log --candidate idle
+python run.py a4lite captures/candidate-touch-a4lite.log --candidate touch
+```
+
+Follow the printed prompts. Hold the center with your left hand.
+Add a finger on the right, lift only that finger, then lift the
+center finger. Finally hold and release the Home spot halfway
+across and halfway down the unmarked bezel below the display.
+
+1. Before loading the bridge, [check](../../lab/candidate_live.py)
+   the [candidate digest](../../tools/reader_candidate.py) and
+   require exactly one copy of those bytes in the ESP32 image.
+   Use the regular program without fixed inputs or tracing.
+2. Time the GPIO3 reset, preparation and upload at 100 kHz.
+   Listen on GPIO9 during calibration. Require matching consecutive
+   B0/B4 reads at scan 17 and again after the final slot is complete.
+3. Check 1,512 consecutive 24-byte reports against their slots,
+   including finger assignments, Home and the scan wait counter.
+   Require no correction before the recovery window closes at 1,041.
+   Reject any idle activity, cancellation, missing or extra pulse.
+   Check one pulse per active scan and one on the first clear scan.
+4. [Replay the logs](../replay.md#reader-candidate-on-the-lite)
+   to check the contact order, cue intervals and timings.
+
+See the [Lite results](../../FINDINGS.md#182-does-the-reader-candidate-work-on-the-a4-lite).
+
+## 183. Repeat the reader check on the marked A4
+
+Use the [same bridge and procedure](#182-run-the-reader-candidate-on-the-lite).
+Keep the marked A4 clear for the entire idle run and until the
+first prompt in the gesture run. Use the marked Home button for
+the final hold.
+
+```sh
+python run.py a4 captures/candidate-idle-a4.log --candidate idle
+python run.py a4 captures/candidate-touch-a4.log --candidate touch
+```
+
+[Replay both readers](../replay.md#reader-candidate-on-the-marked-a4)
+and compare the first heartbeat, upload time, median report
+interval and pulses on the first clear scan after each release.
+The number of active scans depends on how long each hold lasted.
+
+See the [marked A4 results](../../FINDINGS.md#183-does-the-marked-a4-match-the-lite).

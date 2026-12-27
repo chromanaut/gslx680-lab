@@ -239,6 +239,7 @@ static bool memory(unsigned addr, uint8_t* data, size_t left) {
 }
 
 #define SHORT_SIGNATURE 0x47534c4a
+#define CANDIDATE_SIGNATURE 0x47534c60
 #define SECOND_SIGNATURE 0x47534c50
 #define BOUNDARY_SIGNATURE 0x47534c4c
 #define BOUNDARY_SHORT_SIGNATURE 0x47534c4d
@@ -1201,11 +1202,21 @@ static void send_combined_row(const combined_row_t* r) {
   send_line(line);
 }
 
+static bool candidate_heartbeat(void) {
+  uint32_t state[2];
+  if (!read_reg(0xb0, state, sizeof state) || state[0] != CANDIDATE_SIGNATURE ||
+      !confirm_heartbeat(state)) return false;
+  char line[64];
+  snprintf(line, sizeof line, "H %" PRId64 " %08lx %lu", esp_timer_get_time(), state[0], state[1]);
+  send_line(line);
+  return true;
+}
+
 // Fixed timing runs buffer the entire run. Live gestures use two alternating
 // slots and send the completed one while the controller waits for the next scan.
 // On scan N+1 the previous slot includes the wait after the entire IRQ pulse.
 static bool combined_capture(combined_row_t* rows, uint32_t signature, unsigned count, bool stream) {
-  unsigned baseline = (signature == SHORT_SIGNATURE || signature == SECOND_SIGNATURE ||
+  unsigned baseline = (signature == CANDIDATE_SIGNATURE || signature == SHORT_SIGNATURE || signature == SECOND_SIGNATURE ||
                        signature == BOUNDARY_SHORT_SIGNATURE ||
                        signature == BOUNDARY_PAIRED_SIGNATURE || signature == BOUNDARY_SECOND_SIGNATURE) ? 16 : 64;
   int64_t deadline = esp_timer_get_time() + 3500000;
@@ -1217,6 +1228,7 @@ static bool combined_capture(combined_row_t* rows, uint32_t signature, unsigned 
     }
     if (!read_reg(0xb0, &marker, 4)) return false;
   } while (marker != signature);
+  if (signature == CANDIDATE_SIGNATURE && !candidate_heartbeat()) return false;
 
   for (unsigned i = 0; i <= count; ++i) {
     deadline = esp_timer_get_time() + 100000;
@@ -1256,6 +1268,7 @@ static bool combined_capture(combined_row_t* rows, uint32_t signature, unsigned 
       if (stream) send_combined_row(r);
     }
   }
+  if (signature == CANDIDATE_SIGNATURE) return candidate_heartbeat();
   return read_reg(0xb0, &marker, 4) && marker == signature;
 }
 
@@ -1264,7 +1277,7 @@ enum { SECOND_LONG = 0x0e, SECOND_FULL, SECOND_SHORT };
 enum { START_CENTER = 0x11, START_FULL, START_SHORT, START_HELD, START_WATCH };
 
 enum { BOUNDARY_CMD = 0x07, BOUNDARY_ROWS = 24, BOUNDARY_WORDS = 16 + BOUNDARY_ROWS };
-enum calibration { CAL_FULL, CAL_SHORT, CAL_PAIRED, CAL_SECOND };
+enum calibration { CAL_FULL, CAL_SHORT, CAL_PAIRED, CAL_SECOND, CAL_CANDIDATE };
 
 // Index 0 is a quiet control. Indices 1..12 select two signal levels
 // and six onsets relative to the first report. Repeat at report 17.
@@ -1317,6 +1330,10 @@ static bool multi_start(char cmd, enum calibration mode, unsigned index) {
         !set(0xf0, 24, 0) || !write_reg(0, (uint8_t*)input, 64) ||
         !write_reg(64, (uint8_t*)input + 64, 64) ||
         !set(0xf0, 25, 0) || !write_reg(0, (uint8_t*)input + 128, sizeof input - 128)) return false;
+  } else if (mode == CAL_CANDIDATE) {
+    _Static_assert(sizeof confirmed_retry == 37 * 129, "unexpected candidate page count");
+    signature = CANDIDATE_SIGNATURE;
+    if (!upload(confirmed_retry, sizeof confirmed_retry)) return false;
   } else if (mode == CAL_SECOND) {
     signature = SECOND_SIGNATURE;
     if (!upload(combined_second, sizeof combined_second)) return false;
@@ -1333,7 +1350,7 @@ static bool multi_start(char cmd, enum calibration mode, unsigned index) {
   snprintf(line, sizeof line, "T %" PRId64 " %" PRId64 " %" PRId64, reset, prepared, uploaded);
   send_line(line);
   combined_row_t pair[2];
-  unsigned count = cmd == BOUNDARY_CMD ? BOUNDARY_ROWS :
+  unsigned count = mode == CAL_CANDIDATE ? 1512 : cmd == BOUNDARY_CMD ? BOUNDARY_ROWS :
                    cmd == START_FULL ? 1025 : cmd == START_SHORT ? 96 :
                    cmd == START_CENTER ? 1512 : 864;
   if (!combined_capture(pair, signature, count, true)) return false;
@@ -1554,6 +1571,11 @@ void app_main(void) {
         }
         break;
       }
+      case 0:  // Uninstrumented reader candidate, same capture for idle and gestures.
+        tag = 0;
+        scanning = false;
+        ok = multi_start(cmd, CAL_CANDIDATE, 0);
+        break;
       case EIGHT_LONG:
       case EIGHT_FULL:
       case EIGHT_SHORT:

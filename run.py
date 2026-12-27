@@ -8,7 +8,7 @@ import sys
 import time
 
 from lab import (
-    boot, boundary, budget, combined, delivery, drift, dual, first_taps, gestures, held,
+    boot, boundary, budget, candidate_live, combined, delivery, drift, dual, first_taps, gestures, held,
     ids, irq, multi, reader, rollover, starts, wake,
 )
 from lab.compact import parse_poll, summarize
@@ -149,6 +149,23 @@ def capture_starts(port, log, mode, seconds, *, variant=""):
             if int(beat.split()[1]) >= end:
                 break
     print("DONE", file=log, flush=True)
+
+
+def capture_candidate(port, log, mode):
+    print(mode, file=log, flush=True)
+    record_start(log, command(port, "\0"), "T")
+    cues = candidate_live.CUES if mode == "touch" else {}
+
+    def capture(tag):
+        record_start(log, port.readline().decode("ascii").strip(), tag)
+
+    capture("H")
+    for i in range(candidate_live.COUNT):
+        capture("C")
+        if i in cues:
+            print(f"Action: {cues[i]}", flush=True)
+    capture("H")
+    capture("END")
 
 
 def capture_first_taps(port, log, mode):
@@ -841,6 +858,7 @@ def run():
                       help="test first and edge taps after clear starts")
     mode.add_argument("--delivery", choices=delivery.COMMANDS, help="read multi-touch reports on GPIO9")
     mode.add_argument("--gestures", choices=gestures.COUNTS, help="record consecutive live multi-touch scans")
+    mode.add_argument("--candidate", choices=("idle", "touch"), help="check the live reader candidate")
     mode.add_argument("--combined", choices=("idle", "replay"), help="time consecutive complete scans and IRQs")
     mode.add_argument("--multi", action="store_true", help="verify 24-byte multi-touch reports across updates")
     mode.add_argument("--ids", action="store_true", help="verify controller IDs on recorded and synthetic points")
@@ -877,8 +895,8 @@ def run():
                   or args.eviction or args.independent)
     drift_seconds = (args.drift, args.bezel, args.short_bezel)
     durations = (args.touch, args.coordinates, args.peaks, args.dual, args.dual_replay, args.compact, *drift_seconds)
-    streaming = (args.boundary or args.first_taps or args.delivery or args.gestures or args.combined or args.multi
-                 or args.ids or args.rollover or args.wake is not None or any(n is not None for n in durations))
+    streaming = (args.candidate or args.boundary or args.first_taps or args.delivery or args.gestures or args.combined
+                 or args.multi or args.ids or args.rollover or args.wake is not None or any(n is not None for n in durations))
     startup = args.second_start or args.short_start or args.multi_start
     timed = startup == "idle" or args.irq is not None or args.reader is not None
     if args.seconds is not None and not timed and (diagnostic or args.handoff or streaming or startup):
@@ -893,6 +911,8 @@ def run():
     import serial
     from esptool.reset import HardReset
 
+    if args.candidate:
+        candidate_live.check_build(BUILD)
     device = locate(args.device, args.devices)
     if args.log and args.log.exists():
         parser.error(f"{args.log} already exists")
@@ -929,6 +949,10 @@ def run():
                 with args.log.open("x") as log:
                     capture_gestures(port, log, args.gestures)
                 print(gestures.summary(gestures.load(args.log)))
+            elif args.candidate:
+                with args.log.open("x") as log:
+                    capture_candidate(port, log, args.candidate)
+                print(candidate_live.replay(args.log))
             elif args.combined:
                 with args.log.open("x") as log:
                     capture_combined(port, log, args.combined)
