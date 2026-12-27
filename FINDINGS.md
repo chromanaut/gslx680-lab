@@ -8232,3 +8232,46 @@ and preserved the six deliberate rightward Back gestures. This
 explains how swipes can activate an already visible menu. The Lite
 recordings do not establish why a swipe on the marked A4 sometimes
 opened the menu and selected a row in one motion.
+
+## 185. Why do downward swipes split on the marked A4?
+
+**The strongest electrode fell below 180 even as the finger signal
+continued across neighboring cells.** With the display still,
+[12 downward strokes](docs/experiments/tracking.md#185-record-downward-swipes-across-the-full-grid)
+produced 163 screen reports. Five strokes split into multiple contacts
+(three of six center, two of three right, none of three left).
+All ten gaps, spanning 23 scans, were already present at detection.
+The tracked positions and pulse decisions matched replay on every
+scan. There were no corrections, cancellations, second IDs or Home
+reports. The probe records the grid on the controller, so a missed
+host read cannot explain these gaps.
+
+Peaks inside gaps ranged from 104 to 176, with an adjacent electrode
+at 87–174. On stroke 1, scan 321, two neighbors reached 176 and 174.
+Neither passed the single-electrode threshold. Gap peaks spanned
+eight rows (2–9, counting from zero). The two idle windows peaked
+at 32 over 2,050 scans. These results show that a panel refresh is
+unnecessary for a split. They do not measure its effect on the signal.
+
+The [original 180](REVERSE_ENGINEERING.md#estimating-one-contact)
+came from the replay viewer. We compared fixed cutoffs with a lower
+cutoff only while the previous scan was active. These are offline
+projections of screen presence on the same strokes.
+
+| Start / continue | Split strokes | Gaps | Clear scans inside strokes | Later final reports | Max extra scans | Restarts after original end |
+|---|---:|---:|---:|---:|---:|---:|
+| 180 / 180 | 5 | 10 | 23 | 0 | 0 | 0 |
+| 160 / 160 | 8 | 10 | 20 | 6 | 6 | 3 |
+| 180 / 160 | 5 | 7 | 17 | 4 | 2 | 0 |
+| 140 / 140 | 4 | 8 | 8 | 7 | 8 | 5 |
+| 180 / 140 | 1 | 1 | 7 | 6 | 3 | 0 |
+| 180 / 120 | 1 | 1 | 7 | 7 | 9 | 0 |
+| 180 / 100 | 0 | 0 | 0 | 8 | 11 | 0 |
+| 100 / 100 | 0 | 0 | 0 | 8 | 11 | 0 |
+
+At 180 / 100, eight strokes lasted longer in replay. On stroke 5
+the peak kept moving down the panel beyond the last original point.
+Without independent lift timing, extra reports may capture real motion
+or delay release. Test stationary lifts and quick retaps before
+changing the firmware. A lower continuation cutoff alone also cannot
+recover a missed initial landing.

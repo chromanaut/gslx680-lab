@@ -383,6 +383,16 @@ Use `--all` for the full controls and both readers' recordings.
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
 
+### Full-grid swipes on the marked A4
+
+Check the [quiet runs and 12 downward swipes](experiments/tracking.md#185-record-downward-swipes-across-the-full-grid).
+Compare fixed cutoffs with a lower cutoff during an active stroke.
+
+```sh
+python3 -m lab.held examples/swipe-grid-idle-a4.log.gz
+python3 -m lab.swipe_grid examples/swipe-grid-a4.log.gz
+```
+
 ### Swipe continuity on the Lite
 
 Check the [swipe and flick trials](experiments/tracking.md#184-measure-swipe-continuity-on-the-lite)
