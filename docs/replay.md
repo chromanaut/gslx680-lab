@@ -321,6 +321,10 @@ Run `python3 -m lab.retry_live` to
 [compare live Lite returns against Wait](experiments/startup.md#167-check-confirmed-retry-on-live-input).
 Use `python3 -m lab.held examples/retry-idle-a4lite.log.gz` for the untouched trials.
 
+Run `python3 -m lab.neighbor_gates` to
+[compare the neighbor test at onset and during a hold](experiments/startup.md#168-separate-the-neighbor-tests-for-new-and-continuing-touches).
+Add `--controls both` for all recorded starts or `--disturbances` for simulated drops and rises.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

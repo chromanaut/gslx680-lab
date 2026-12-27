@@ -19,7 +19,7 @@ from lab.tracking import track
 RULES = ("All", "One", "Three", "Each", "Separate", "Strict")
 
 
-def choices(raw, shifts, anchor, levels, *, accept=None):
+def choices(raw, shifts, anchor, levels, *, accept=None, leader_limit=24):
     """The winning peak already passed. Filter the rest before assigning IDs."""
     leader, *others = local_peaks(levels)
     primary = centroid(levels, leader)
@@ -29,7 +29,7 @@ def choices(raw, shifts, anchor, levels, *, accept=None):
     # original admission rule again before scoring weaker peaks.
     neighbors = NEIGHBORS[leader]
     if (not checks(delta[leader], sorted((delta[c] for c in neighbors), reverse=True))[1]
-            or not any(not shifts[c] and delta[c] >= 24 for c in neighbors)):
+            or not any(not shifts[c] and delta[c] >= leader_limit for c in neighbors)):
         raise ValueError("strongest peak no longer passes the rise check")
     for peak in others:
         if accept is not None and not accept(peak, delta):
