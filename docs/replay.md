@@ -325,6 +325,10 @@ Run `python3 -m lab.neighbor_gates` to
 [compare the neighbor test at onset and during a hold](experiments/startup.md#168-separate-the-neighbor-tests-for-new-and-continuing-touches).
 Add `--controls both` for all recorded starts or `--disturbances` for simulated drops and rises.
 
+Run `python3 -m lab.rebound_shape` to
+[compare missed Lite touches with simulated returns](experiments/startup.md#169-compare-missed-touches-with-partial-rebounds).
+Add `--sweep` to test partial and staggered returns over recorded idle windows.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
