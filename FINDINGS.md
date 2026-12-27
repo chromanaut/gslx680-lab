@@ -7857,3 +7857,67 @@ touch's five measurements. That input also passes. Those five
 numbers alone cannot separate the two cases. The example was
 constructed to match them and gives no estimate of how often
 this happens on a reader.
+
+## 177. Does the panel report a new touch after a lift?
+
+**No new touch began while the reference was clear.** Across
+89 recorded starts, the only 16 reports below the reference
+threshold all continued one gentle hold on the marked A4.
+[Confirmed retry](#166-can-a-retry-recover-a-gentle-hold-without-an-extra-press)
+also stayed quiet when we replayed idle readings against each of
+the 65 held starts' corrections. Keep the thresholds and repeat
+the fragmented Lite hold on hardware.
+
+### How close did quiet readings come?
+
+We counted a scan as settled when no screen or Home contact
+appeared within 32 scans on either side under the untouched
+calibration. The [replay](docs/experiments/startup.md#177-measure-quiet-readings-after-a-lift)
+separates uninterrupted calibration from starts interrupted
+by a raw touch. Only interrupted starts need the independent
+neighbor check. The peak threshold is 180.
+
+| Settled scans after correction | Scans | Highest corrected peak | Largest independent rise | Smallest gap to a report |
+|---|---:|---:|---:|---:|
+| A4 uninterrupted | 2,377 | 30 | — | 150 |
+| A4 interrupted | 3,473 | 37 | 24 | 143 |
+| Lite uninterrupted | 4,405 | 46 | — | 134 |
+| Lite interrupted | 16,315 | 56 | 25 | 124 |
+
+An independent neighbor could reach the required 24 counts
+without a high enough peak. Each column gives a separate extreme.
+None of the 24 idle starts applied a correction.
+
+### Why did some readings cross 180?
+
+In [A4 round 1](examples/margin-lifts-a4.log.gz), 14 reports
+coincided with brief dips below 180 during the hold. The last
+reference crossing was scan 908. Reports continued on 909 and
+910, then stopped. On 917–919 the corrected peak reached 203,
+188 and 190. The strongest uncorrected neighbor rose by only
+7, 3 and 4 counts. No new point appeared. A cutoff of eight
+scans would have included those three readings in the settled
+sample. The threshold crossing cannot establish the instant
+the finger physically lifted.
+
+The [Lite gentle hold](#167-does-confirmed-retry-match-live-input-on-the-lite)
+had the opposite problem. Of 398 reference contact scans, 377
+reached the reader in six separate runs. On nine misses the peak
+was too low. The other 12 reached 180 but lacked sufficient
+support. The closest miss fell two counts short.
+
+### How representative were the constructed failures?
+
+We replayed 256 consecutive idle readings from each same-device
+recording after each real lift correction. The 44 A4 and 1,080
+Lite combinations produced no reports or provisional touches.
+The highest corrected peaks were 59 and 91 respectively, even
+including the transition between recordings.
+
+By comparison, [2,957 of 9,408 deliberately constructed rebounds](#176-can-a-flat-peak-identify-a-false-first-touch)
+produced a false press. The synthetic inputs force a return after
+a large drop. The recordings reuse short stretches of measured
+noise and cannot establish a long-term failure rate. A fresh
+Lite test should check whether an uninterrupted gentle hold
+repeatedly breaks into several contacts and whether a new point
+appears after lift.

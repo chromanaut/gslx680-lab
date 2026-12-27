@@ -4739,3 +4739,51 @@ python3 -m unittest tests.test_plateau
    measured values of a gentle Lite onset.
 
 See the [results](../../FINDINGS.md#176-can-a-flat-peak-identify-a-false-first-touch).
+
+## 177. Measure quiet readings after a lift
+
+Run the [offline audit](../../lab/quiet_margin.py) on the original
+recordings, transferred idle readings and constructed rebounds.
+
+```sh
+python3 -m lab.quiet_margin
+python3 -m lab.quiet_margin --transfers
+python3 -m lab.quiet_margin --synthetic
+python3 -m unittest tests.test_quiet_margin
+```
+
+1. Replay [89 starts](#172-compare-recovery-on-identical-recordings)
+   with confirmed retry. Save the correction and current reference
+   before each scan. Label screen or Home activity at 180 using the
+   untouched bank only for scoring. Separate clear scans within
+   eight scans of contact, those 9–32 scans away and the remainder.
+   Within the first group distinguish the final lift from other
+   transitions. Count new contacts against the previous report
+   across group boundaries.
+2. Compute the immediate reporting gap in sensor counts. In
+   uninterrupted recovery use the shortfall below 180 on the
+   corrected peak. After interruption, compare the raw shortfall
+   with the largest unmet requirement on the corrected path.
+   The latter requires a peak of 180, drift-adjusted rises of
+   64 at the peak and two neighbors, 32 at a third and 24 at
+   an uncorrected neighbor. Use the smaller gap. An older grid
+   can only arm a later report. Verify that zero gap agrees with
+   each screen report. This measures failed checks on that scan,
+   without predicting how a changed input would affect the peak
+   location or future state.
+3. Score [Lite round 1](../../examples/retry-lifts-a4lite.log.gz)
+   separately from the return cue onward. Split reference contact
+   scans into reported and missed groups.
+4. After the final opportunity to add a correction, wait for
+   eight consecutive clear scans with no output. Copy this state
+   for each idle start on the same device. Restore the idle
+   recording's untouched levels, align the first bank by skipping
+   zero or one scan, then subtract the held start's offsets for
+   each bank. Replay 256 consecutive scans. Verify the corrections
+   stay fixed and repeat the summary excluding the first eight
+   transferred samples.
+5. Repeat the [9,408 rebound trials](#171-wait-one-scan-for-full-neighbor-support)
+   with confirmed retry alone. Score false onsets after the
+   simulated drop separately from rejected samples.
+
+See the [results](../../FINDINGS.md#177-does-the-panel-report-a-new-touch-after-a-lift).
