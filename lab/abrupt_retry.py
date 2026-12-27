@@ -52,12 +52,17 @@ def replay(rows, model):
     return list(margin_probe.predictions(rows, model=model))
 
 
-def recordings(device):
-    yield from neighbor_gates.captures(device)
+def paired_captures(device):
+    yield from neighbor_gates.paired_captures(device)
     if device == "a4lite":
         for kind, name in (("idle", "retry-holds-idle"), ("held", "retry-holds")):
-            for n, (_, frames) in enumerate(list(starts(name + "-a4lite"))[1::2], 1):
-                yield kind, name, n, frames
+            for n, (start, frames) in enumerate(list(starts(name + "-a4lite"))[1::2], 1):
+                yield kind, name, n, frames, start
+
+
+def recordings(device):
+    for kind, name, n, frames, _ in paired_captures(device):
+        yield kind, name, n, frames
 
 
 def audit():

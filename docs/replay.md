@@ -383,6 +383,17 @@ Use `--all` for the full controls and both readers' recordings.
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
 
+### Swipe continuation and release
+
+Compare [three continuation rules](experiments/tracking.md#186-replay-swipe-continuation-against-lifts-and-retaps)
+on recorded swipes, retaps and starts. The summary counts changed
+starts (`changed`) separately from added active scans (`added`).
+
+```sh
+python3 -m lab.swipe_continuation
+python3 -m unittest tests.test_swipe_continuation
+```
+
 ### Full-grid swipes on the marked A4
 
 Check the [quiet runs and 12 downward swipes](experiments/tracking.md#185-record-downward-swipes-across-the-full-grid).

@@ -146,3 +146,33 @@ after the original last report. Do not infer actual lift time from
 the last threshold crossing.
 
 See the [results](../../FINDINGS.md#185-why-do-downward-swipes-split-on-the-marked-a4).
+
+## 186. Replay swipe continuation against lifts and retaps
+
+[Replay the recordings](../replay.md#swipe-continuation-and-release)
+with Confirmed recovery and ID assignment unchanged. Only fill a
+clear report following a single ID 1. Block continuation after Home,
+cancellation, a pair or ID 2 until clear. Recompute the interrupt on
+every active scan and the first clear scan. Added points feed only
+the continuation rule, never the recovery model or ID assignment.
+
+- **Peak** accepts the strongest screen electrode at 100–179 and
+  uses its ordinary centroid. A new contact still needs 180.
+- **Near** also requires one of the eight neighbors to reach 64
+  and a step of at most one electrode pitch (64 units).
+- **Motion** adds at least 32 units from the landing and at least
+  16 units in the current or preceding step. Measure each distance
+  by the larger absolute axis change. After a recovered report,
+  wait for clear before using uncorrected samples again.
+
+For the 12 marked A4 swipes, check the original active scans
+against the recording. Count gaps separately from later endpoints.
+Compare reports and interrupts on 26 idle and 69 held starts across
+both readers. Replay the same 69 trials again relative to the paired
+untouched calibration. These are controls on the same samples.
+
+For the older `second-retaps` logs, count scans from the first peak
+below 100 during the original clear interval to the next touch.
+Only 20 channels are available, so this checks the cutoff alone.
+
+See the [results](../../FINDINGS.md#186-can-motion-keep-swipes-continuous-without-joining-taps).
