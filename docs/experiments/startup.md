@@ -4586,3 +4586,42 @@ python3 -m unittest tests.test_recovery_audit
    reported totals.
 
 See the [results](../../FINDINGS.md#172-what-does-confirmed-retry-improve-after-a-held-start).
+
+## 173. Check a corrected point beside a raw point
+
+Run the [offline comparison](../../lab/mixed_wide.py) without a reader.
+
+```sh
+python3 -m lab.mixed_wide
+python3 -m lab.mixed_wide --noise
+python3 -m lab.mixed_wide --stress
+python3 -m unittest tests.test_mixed_wide
+```
+
+1. Start from [confirmed retry](#166-check-confirmed-retry-and-time-it-on-the-lite)
+   with its own reference and correction history. After an interrupted
+   start, preserve the raw coordinate when exactly one point is
+   visible. Check for a unique, independently supported corrected
+   peak outside its neighborhood.
+2. Apply [Wide](#145-compare-spatial-support-for-a-second-finger)
+   to new second points. Require a nearby candidate on the preceding
+   scan and two supporting directions more than 90 degrees apart.
+   Keep the existing continuity check for a previously reported
+   position. Assign both IDs together and reject an ambiguous join.
+3. Repeat the [89-start audit](#172-compare-recovery-on-identical-recordings).
+   Within each uninterrupted reference pair, separate a missed
+   join from delay to first detection, internal gaps and early lift.
+   Check for reports after the lift. Verify existing coordinates,
+   contact activity, Home, cancellation and interrupt decisions on
+   every scan.
+4. Diagnose remaining mixed misses after replay. Compare eligibility
+   against the active reference and the last reading before the return
+   cue. Locate the active reference by matching all 140 screen
+   readings and score its source with the untouched calibration.
+   Never feed the cue or reference labels into tracking.
+5. Replay the [recorded controls](#146-replay-recorded-noise-beside-a-bottom-hold)
+   with and without a bottom finger. Run all nine disturbance
+   profiles from Experiment 145. Count false pairs, lingering
+   contacts and ID changes separately.
+
+See the [results](../../FINDINGS.md#173-can-wide-recover-the-missing-second-finger).

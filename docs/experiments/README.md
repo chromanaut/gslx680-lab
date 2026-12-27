@@ -239,3 +239,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [170. Repeat the weak neighbor check](startup.md#170-repeat-the-weak-neighbor-check) | [Can two weak scans confirm a tap?](../../FINDINGS.md#170-can-two-weak-scans-confirm-a-tap) |
 | [171. Wait one scan for full neighbor support](startup.md#171-wait-one-scan-for-full-neighbor-support) | [Does waiting for a full rise recover the tap safely?](../../FINDINGS.md#171-does-waiting-for-a-full-rise-recover-the-tap-safely) |
 | [172. Compare recovery on identical recordings](startup.md#172-compare-recovery-on-identical-recordings) | [What does confirmed retry improve after a held start?](../../FINDINGS.md#172-what-does-confirmed-retry-improve-after-a-held-start) |
+| [173. Check a corrected point beside a raw point](startup.md#173-check-a-corrected-point-beside-a-raw-point) | [Can Wide recover the missing second finger?](../../FINDINGS.md#173-can-wide-recover-the-missing-second-finger) |

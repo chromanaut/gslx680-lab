@@ -7603,3 +7603,70 @@ Across the two replays, 281 points at identical coordinates carried
 different IDs in those two rounds. Within each replay, no ID moved to another
 reference finger and no continuously matched finger changed ID
 on adjacent return scans. The release firmware is unchanged.
+
+## 173. Can Wide recover the missing second finger?
+
+**Wide recovered 427 of the 936 mixed misses.** It also reported
+a second finger in 392 constructed trials with just one intended
+touch. Keep it in replay. The [comparison](docs/experiments/startup.md#173-check-a-corrected-point-beside-a-raw-point)
+adds the [Wide check](#145-can-spatial-support-recover-a-weakening-second-finger)
+to confirmed retry when there is one raw point and a possible
+second peak after correction.
+
+### What improved on the Lite?
+
+All 427 gains came from [rounds 4–6](examples/secondary-pairs-a4lite.log.gz).
+Wide filled 421 missing scans between paired reports. Five more scans came from an earlier join and
+one from a later lift. Neither rule kept a second point past its
+reference lift.
+
+| Across 12 Lite paired returns | Confirmed retry | With Wide |
+|---|---:|---:|
+| Both points reported out of 3,395 scans | 2,456 | 2,883 |
+| Joins missed completely | 2 | 2 |
+| Scans in those missed joins | 370 | 370 |
+| Delayed joins | 3 | 3 |
+| Total delay on detected joins, in scans | 13 | 8 |
+| Missing scans between paired reports | 554 | 133 |
+| Scans lost to early lifts | 2 | 1 |
+
+Across [89 recorded starts](#172-what-does-confirmed-retry-improve-after-a-held-start),
+Wide preserved every existing coordinate, ID and interrupt. It added
+no pair outside a reference pair. Tap coverage stayed at 25/27 and
+the 24 idle starts stayed quiet. The gentle Lite hold still split
+into six contacts. The marked A4 hold still ran two scans late.
+
+### Why did 509 mixed misses remain?
+
+On 508 scans the controller's reference grid already contained
+a touch. We matched each grid to a unique scan and checked it
+against the separate untouched calibration. Measuring the rise
+against the clear grid just before the cue instead made the second
+peak eligible for confirmation on all 508 scans.
+
+| Lite return | Misses with a touch in the reference |
+|---|---:|
+| [Slow pairs, round 2](examples/slow-pairs-a4lite.log.gz) | 189 |
+| [Retry lifts, bottom lifts first](examples/retry-lifts-a4lite.log.gz) | 139 |
+| [Retry lifts, center lifts first](examples/retry-lifts-a4lite.log.gz) | 180 |
+
+The controller cannot use the cue. This check only identifies
+candidates and does not test whether they would survive confirmation
+and tracking. One other mixed miss already had an eligible candidate.
+Three further missed pair scans fell outside the mixed case.
+
+### Can one finger produce a false pair?
+
+The [recorded noise controls](#146-does-recorded-noise-pass-the-second-finger-check)
+produced no extra points or late lifts across 208 replays. With a
+simulated bottom hold, Wide raised upper-finger coverage from
+890 to 932 of 972 scans on the A4 and from 1,581 to 1,895 of 1,944
+on the Lite. The bottom finger kept its ID.
+
+The [constructed disturbances](#145-can-spatial-support-recover-a-weakening-second-finger)
+gave a different result. Wide reported a false pair in 196/240 Band
+and 196/240 Local trials. Neither pattern left a second point after
+the disturbance. The other 1,680 trials produced none. Confirmed
+retry alone produced none across all 2,160 trials. These counts do
+not estimate how often the patterns occur during reading. The
+release firmware is unchanged.

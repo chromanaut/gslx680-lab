@@ -341,6 +341,10 @@ Run `python3 -m lab.recovery_audit` to
 [compare five-scan recovery with confirmed retry](experiments/startup.md#172-compare-recovery-on-identical-recordings).
 Use `--device a4` or `--device a4lite` to select one reader and `--detail` for individual starts.
 
+Run `python3 -m lab.mixed_wide` to
+[check for a second finger beside one raw point](experiments/startup.md#173-check-a-corrected-point-beside-a-raw-point).
+Use `--noise` for recorded controls or `--stress` for simulated disturbances.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
