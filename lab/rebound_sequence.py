@@ -37,10 +37,15 @@ class Repeat(confirmed_retry.Confirmed):
             return False
         weak = {(peak, c) for c in near if delta[c] >= 20}
         if self.reference.pending:
-            self.repeated = bool(weak & self.previous)
+            common = weak & self.previous
+            if common:
+                self.repeated = self.accept_repeat(anchor, common)
         else:
             self.weak = weak
         return self.repeated
+
+    def accept_repeat(self, anchor, common):
+        return True
 
     def recover(self, raw, shifts, anchor, levels):
         # Only the confirmed leader gets the exception. Secondary peaks still need 24.
@@ -70,35 +75,41 @@ def presses(outputs, *, four=True):
     return {i for i, o in enumerate(outputs[9:]) if o.report[0]}
 
 
-def sweep(windows):
+def sweep(windows, *, candidate=replay, cases=trials):
     totals = {}
     for _, _, window in windows:
-        for timing, _, rows in trials(window):
-            before = presses(list(margin_probe.predictions(rows, model=confirmed_retry.Confirmed())))
-            after = presses(replay(rows))
+        for timing, _, rows in cases(window):
+            original = list(margin_probe.predictions(rows, model=confirmed_retry.Confirmed()))
+            result = candidate(rows)
+            before, after = presses(original), presses(result)
+            for outputs in (original, result):
+                if outputs[-1].pulse:
+                    raise ValueError("missing quiet tail after injected return")
             c = totals.setdefault(timing, Counter())
             c.update(trials=1, before=bool(before), after=bool(after),
                      new=bool(after and not before), extra=len(after - before),
-                     lost=len(before - after), extended=bool(before and after and max(after) > max(before)))
+                     lost=len(before - after), extended=bool(before and after and max(after) > max(before)),
+                     pulse_diff=sum(a.pulse != b.pulse for a, b in zip(original, result, strict=True)),
+                     changed_points=sum(original[i + 9].report != result[i + 9].report for i in before & after))
     return totals
 
 
-def disturbances():
+def disturbances(*, candidate=replay, cases=trials):
     flat = [(0,) * 141] * 21
     for depth in (144, 220):
         rows = onset_baseline.burst(flat, 1, neighbor=depth)
         print("Original", depth, [len(presses(out, four=False))
-                                 for out in (list(confirmed_retry.predictions(rows)), replay(rows))])
-    for timing, counts in sweep(rebound_shape.idle()).items():
+                                 for out in (list(confirmed_retry.predictions(rows)), candidate(rows))])
+    for timing, counts in sweep(rebound_shape.idle(), candidate=candidate, cases=cases).items():
         print(timing, dict(counts))
 
 
-def controls(device):
+def controls(device, *, candidate=replay):
     totals = Counter()
     for kind, name, n, frames in neighbor_gates.captures(device):
         rows = [f.samples for f in frames]
         before = list(confirmed_retry.predictions(rows))
-        after = replay(rows)
+        after = candidate(rows)
         window = neighbor_gates.tap(frames, name, n) if kind == "held" else None
         for label, outputs in (("before", before), ("after", after)):
             counts = neighbor_gates.measure(frames, outputs, window)

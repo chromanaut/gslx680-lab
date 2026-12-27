@@ -7476,3 +7476,58 @@ A new press means a trial where the control reported no contact
 during the return. The two original false holds still lasted all
 12 scans. These injections test failure cases and cannot estimate
 a reader's false touch rate. No controller or release change.
+
+## 171. Does waiting for a full rise recover the tap safely?
+
+**Keep confirmed retry.** An extra scan recovered a single point
+from the missed Lite tap. It also produced 15 new false presses
+on the [same 7,680 trials](#170-can-two-weak-scans-confirm-a-tap)
+where accepting two weak rises had added 489. A delayed rise on
+the uncorrected neighbor exposed more false presses.
+
+### What changed on the readers' recordings?
+
+We kept the earlier reference for one more scan when the same
+peak and uncorrected neighbor qualified twice at 20. Neither
+weak scan produced a report. The next scan still needed full
+spatial support and a rise of at least 24 on that same neighbor.
+
+| Lite scan | Corrected peak | Rise on cell 82 against the retained reference | Result |
+|---|---:|---:|---|
+| 553 | 369 | 20 | Wait |
+| 554 | 381 | 20 | Save the reference once |
+| 555 | 386 | 27 | Report ID 1 at (298, 433) |
+| 556 | 367 | 15 | Release pulse |
+
+The untouched reference showed contact on 552–558. The new
+report began three scans late and ended three scans early.
+Across 65 held and 24 idle starts, only the point on 555 and
+interrupts on 555–556 changed. Tap coverage rose from 25/27
+to 26/27. Idle stayed quiet. Existing IDs, pairs, the other
+round's early release at 574 and the two late scans on the
+marked A4 were unchanged.
+
+### What can still trigger a false press?
+
+The [simulated returns](docs/experiments/startup.md#171-wait-one-scan-for-full-neighbor-support)
+use 192 recorded idle windows. The last three rows each add a
+different pulse on cell 52 after two weak rises.
+
+| Input | Trials | New false presses | Added active scans | Changed interrupt decisions |
+|---|---:|---:|---:|---:|
+| Experiment 170 controls | 7,680 | 15 | 15 | 30 |
+| 24 for the extra scan | 576 | 64 | 64 | 128 |
+| 24 for three scans | 576 | 64 | 157 | 221 |
+| 20 for the extra scan, then 24 | 576 | 15 | 28 | 43 |
+
+The last row looks like the deadline slipped. In all 15 cases
+the recorded background brought the measured rise to 24 on scan
+29, while the injected rise was still 20. The later pulse on 30
+could keep a contact alive. On a flat background the same late
+pulse produced no point.
+
+All 9,408 trials ended quiet. No existing point was lost or
+changed. Both separate flat false holds still lasted all 12 scans.
+These artificial returns test failure cases. They do not measure
+the frequency of accidental touches during reading. No firmware
+or release change.
