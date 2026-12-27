@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from lab import budget, view
 from lab.coordinates import GRID
 from lab.paths import EXAMPLES, TEMPLATES
-from tools import images
+from tools import images, reader_candidate
 
 
 def check_files():
@@ -258,6 +258,7 @@ def check_programs(out):
     check_program(out, "counter", (out / "counter.bin").read_bytes(), 1)
     check_program(out, "setup", (out / "setup.bin").read_bytes(), 2)
     check_independent(out)
+    reader_candidate.verify(out, (out / f"{reader_candidate.PROGRAM}.bin").read_bytes())
     if "#define HAVE_SCAN 0" not in (out / "images.h").read_text().splitlines():
         raise SystemExit("The independent build must disable OEM acquisition")
     # Assemble the diagnostics separately so CI never needs an OEM program.
