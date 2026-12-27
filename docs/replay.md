@@ -333,6 +333,10 @@ Run `python3 -m lab.rebound_sequence` to
 [follow the same electrodes through a tap and a rebound](experiments/startup.md#170-repeat-the-weak-neighbor-check).
 Add `--controls` for recorded starts or `--disturbances` for simulated returns.
 
+Run `python3 -m lab.weak_grace` to
+[check one extra scan after two weak rises](experiments/startup.md#171-wait-one-scan-for-full-neighbor-support).
+Add `--controls` for recorded starts or `--disturbances` for simulated returns and delayed pulses.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

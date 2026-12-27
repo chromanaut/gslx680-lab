@@ -4520,3 +4520,35 @@ python3 -m unittest tests.test_rebound_sequence
    active scans separately.
 
 See the [results](../../FINDINGS.md#170-can-two-weak-scans-confirm-a-tap).
+
+## 171. Wait one scan for full neighbor support
+
+Run the [offline comparison](../../lab/weak_grace.py) without a reader.
+
+```sh
+python3 -m lab.weak_grace
+python3 -m lab.weak_grace --controls
+python3 -m lab.weak_grace --disturbances
+python3 -m unittest tests.test_weak_grace
+```
+
+1. Use [the repeated weak rise](#170-repeat-the-weak-neighbor-check)
+   to save the reference privately. Give the same peak and
+   uncorrected neighbor one more scan to reach the normal 24-count
+   limit with full joint support. Discard the saved reference on
+   that scan whether it qualifies or fails. Give ordinary touches,
+   Home, the current reference and existing snapshot retries priority.
+2. Compare the Lite tap with flat two-step returns. Check saved
+   and used flags, the four fixed electrodes, the uncorrected
+   neighbor, reports and pulses. On the eligible scan the printed
+   rises use the saved reference, even when the check fails.
+3. Replay the 89 recorded starts against confirmed retry. Compare
+   tap timing, points, IDs, pairs, interrupt decisions and releases.
+4. Repeat both flat false holds and the Experiment 170 sweep. At
+   each depth add three two-step returns. Starting at scan 26, add
+   0, 20 and 20 counts on cell 52. Follow with 24 for one scan,
+   24 for three scans, or 20 then 24. Check whether a late pulse
+   can start a contact. Use the test for A4 window 22 to inspect
+   the measured rise just before that pulse.
+
+See the [results](../../FINDINGS.md#171-does-waiting-for-a-full-rise-recover-the-tap-safely).
