@@ -7670,3 +7670,68 @@ the disturbance. The other 1,680 trials produced none. Confirmed
 retry alone produced none across all 2,160 trials. These counts do
 not estimate how often the patterns occur during reading. The
 release firmware is unchanged.
+
+## 174. Can a separate reference recover both missed joins?
+
+**Yes, but one join took 55 scans and kept dropping out.**
+The [offline replay](docs/experiments/startup.md#174-hold-a-separate-reference-for-the-second-point)
+recovered 248 of the [508 misses](#173-can-wide-recover-the-missing-second-finger)
+where the reference already contained a touch. False pairs also
+increased under deliberate disturbances. Keep this out of firmware.
+
+### When should the reference change?
+
+We kept Wide's checks for a second finger and varied which reading
+they used to measure a rise. Margin kept an earlier grid while a
+corrected peak reached at least 116. Cluster also required nearby
+electrodes to rise. Both reset on a reported lift. Quiet used
+Margin's threshold even on that first blank report. This mattered
+when the center finger was still down despite a gap in reports.
+
+| Rule | Targets with a touch in the reference / 508 | Recovered / 508 | Both reported / 3,395 | Joins detected / 12 |
+|---|---:|---:|---:|---:|
+| Wide | 508 | 0 | 2,883 | 10 |
+| Margin | 319 | 157 | 3,040 | 11 |
+| Cluster | 508 | 0 | 2,883 | 10 |
+| Quiet | 0 | 248 | 3,131 | 12 |
+
+### What did Quiet still miss?
+
+The earlier grid was below the touch threshold on every target.
+Of the 260 targets Quiet still missed, 135 lacked an independently
+supported peak and 125 had one but never reached the report on
+that scan. A reading below threshold can still include part of
+a finger's approach.
+
+| Lite return | Recovered | Insufficient support | Eligible but unreported |
+|---|---:|---:|---:|
+| [Slow pairs, round 2](examples/slow-pairs-a4lite.log.gz) | 157 | 25 | 7 |
+| [Retry lifts, bottom lifts first](examples/retry-lifts-a4lite.log.gz) | 28 | 90 | 21 |
+| [Retry lifts, center lifts first](examples/retry-lifts-a4lite.log.gz) | 63 | 20 | 97 |
+
+The slow pair appeared one scan late and ended 32 scans early.
+With the bottom finger lifted first, Quiet filled 28 gaps. With
+the center lifted first, it took 55 scans to join, missed 48 scans
+between paired reports and ended 14 scans early. That left just
+63 of 180 scans with both fingers visible.
+
+Across all 89 starts the only report changes were added second
+points within reference pairs on the Lite. Existing positions,
+IDs, Home, cancellation and interrupts stayed intact. None of
+the rules kept a pair past its lift. Tap detection stayed at
+25/27 and all 24 idle starts stayed quiet.
+
+### How often did a single touch look like two?
+
+The [208 recorded controls](#146-does-recorded-noise-pass-the-second-finger-check)
+showed no false points, late lifts or bottom ID switches. With
+a simulated bottom finger, all four rules detected the upper
+finger on 932/972 A4 and 1,895/1,944 Lite scans.
+
+In the [constructed trials](#145-can-spatial-support-recover-a-weakening-second-finger)
+each separate reference raised false pairs from 196 to 208 of
+240 Band trials and from 196 to 208 of 240 Local trials. The
+other 1,680 trials stayed clean. The earlier grid can make a
+disturbance look like a fresh rise, too. These trials measure
+susceptibility to those patterns. Their frequency during reading
+remains unknown.

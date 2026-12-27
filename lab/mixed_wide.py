@@ -28,8 +28,9 @@ class Wide:
             return pair_shape.confirm("Wide", self.current, self.prior, previous)
 
 
-def replay(rows):
-    check = Wide()
+def replay(rows, *, check=None):
+    if check is None:
+        check = Wide()
     return list(rise_tracking.predictions(
         rows, model=confirmed_retry.Confirmed(), recovered_points=partial(peak_support.select, "Separate"),
         mixed_reference=check.advance, mixed_point=check.point, track_pair=True))
@@ -46,18 +47,18 @@ def variants(rows):
     yield from zip(("Retry", "Wide"), compare(rows), strict=True)
 
 
-def noise():
+def noise(model=variants):
     totals = defaultdict(Counter)
     for case in recorded_noise.cases():
-        for rule, outputs in variants(case.rows):
+        for rule, outputs in model(case.rows):
             counts = recorded_noise.score(case, outputs)
             totals[case.device, case.bottom, rule].update(counts)
     for key, counts in totals.items():
         print(*key, dict(counts))
 
 
-def stress():
-    for key, counts in false_pairs.stress(cases=pair_shape.challenges, model=variants).items():
+def stress(model=variants):
+    for key, counts in false_pairs.stress(cases=pair_shape.challenges, model=model).items():
         print(*key, dict(counts))
 
 
@@ -85,7 +86,7 @@ def timing(reference, reported):
     return counts
 
 
-def diagnose(frames, outputs, reference):
+def diagnose(frames, outputs, reference, *, targets=None):
     """Inspect remaining mixed misses without feeding the cue or reference into tracking."""
     counts = Counter()
     model = confirmed_retry.Confirmed()
@@ -109,10 +110,22 @@ def diagnose(frames, outputs, reference):
             # Match all 140 readings to a unique earlier scan. Score its
             # contact state with the independent, untouched calibration.
             source, = origins[model.reference.anchor]
+            if targets is not None:
+                targets.add(i)
             counts["cue_only"] += 1
             counts["active_anchor"] += source.down
         else:
             counts["neither"] += 1
+    return counts
+
+
+def measure(kind, name, frames, start, outputs, tap, reference):
+    counts = recovery_audit.measure(name, start, frames, outputs, tap)
+    if kind == "idle" and counts["pulses"]:
+        raise ValueError("activity in an idle start")
+    paired = [len(o.report[0]) == 2 for o in outputs[live_pairs.RETURN:]]
+    counts.update(timing(reference, paired))
+    counts.update(starts=1, scans=len(frames))
     return counts
 
 
@@ -123,13 +136,7 @@ def score(kind, name, n, frames, start):
     reference = [len(local_peaks(reference_values(start, f))) == 2 for f in frames[live_pairs.RETURN:]]
     metrics = []
     for outputs in (before, after):
-        counts = recovery_audit.measure(name, start, frames, outputs, tap)
-        if kind == "idle" and counts["pulses"]:
-            raise ValueError("activity in an idle start")
-        paired = [len(o.report[0]) == 2 for o in outputs[live_pairs.RETURN:]]
-        counts.update(timing(reference, paired))
-        counts.update(starts=1, scans=len(rows))
-        metrics.append(counts)
+        metrics.append(measure(kind, name, frames, start, outputs, tap, reference))
     if metrics[1]["mixed"]:
         if frames[live_pairs.RETURN - 1].down:
             raise ValueError("expected a clear screen immediately before the cue")
