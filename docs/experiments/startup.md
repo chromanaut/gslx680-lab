@@ -4864,3 +4864,41 @@ python3 -m unittest tests.test_abrupt_retry
    Count newly affected trials separately from additional reports.
 
 See the [results](../../FINDINGS.md#179-can-the-saved-quiet-grid-recover-an-abrupt-hold).
+
+## 180. Compare reader gestures after held starts
+
+Run the [reader comparison](../../lab/reader_comparison.py) offline.
+
+```sh
+python3 -m lab.reader_comparison --detail
+python3 -m lab.reader_comparison --stress
+python3 -m unittest tests.test_reader_comparison
+```
+
+1. Replay the [same 95 starts](#179-test-abrupt-returns-against-the-saved-grid)
+   with Five, Confirmed and Abrupt. Check every interrupt through
+   release. Use the original cue boundaries, including separate
+   tap and hold windows for the first two secondary-pairs trials.
+2. Follow one screen ID from press to lift. Cancel on a second
+   point, cancellation flag or ID change and wait for clear. A
+   surviving finger cannot start a fresh gesture until then.
+   This models the screen path of Biblionaut's `Gslx680::Read`
+   with every report delivered. Exclude the startup interruption
+   itself from the return counts.
+3. Count a hit when a reader contact overlaps a scan above the
+   untouched threshold. Count extra presses within a cue window
+   even when the reference briefly falls below threshold. Check
+   for continued contact and new presses after the last crossing
+   separately. For the center and bottom cues, flag adjacent
+   reports that cross y = 640 with the same ID.
+4. Repeat the 20-scan drops from Experiment 179. Score each
+   12-scan return without adding a release at the end. Report
+   an unfinished contact separately from a press followed by a lift.
+
+For an independent check, we passed the same reports through
+Biblionaut's C++ driver at commit `0931127f` using a simulated
+I²C port. Across 285 streams and 292,125 scans, all 581 screen
+presses and their lift or cancellation indices matched. This
+check excluded movement filtering, bus timing and UI actions.
+
+See the [results](../../FINDINGS.md#180-which-recovery-rule-should-the-reader-try).
