@@ -149,14 +149,19 @@ def false_holds(depth):
         yield sum(bool(out.report[0]) for out in replay(rows, depth)[9:])
 
 
-def captures(device):
-    for kind, name, n, frames, _ in recordings(device):
+def paired_captures(device):
+    for kind, name, n, frames, start in recordings(device):
         if kind != "reference":
-            yield kind, name, n, frames
+            yield kind, name, n, frames, start
     if device == "a4":
         for kind, name in (("idle", "margin-idle"), ("held", "margin-lifts")):
-            for n, (_, frames) in enumerate(list(starts(name + "-a4"))[1::2], 1):
-                yield kind, name, n, frames
+            for n, (start, frames) in enumerate(list(starts(name + "-a4"))[1::2], 1):
+                yield kind, name, n, frames, start
+
+
+def captures(device):
+    for kind, name, n, frames, _ in paired_captures(device):
+        yield kind, name, n, frames
 
 
 def audit(frames, outputs):

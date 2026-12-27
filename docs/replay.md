@@ -337,6 +337,10 @@ Run `python3 -m lab.weak_grace` to
 [check one extra scan after two weak rises](experiments/startup.md#171-wait-one-scan-for-full-neighbor-support).
 Add `--controls` for recorded starts or `--disturbances` for simulated returns and delayed pulses.
 
+Run `python3 -m lab.recovery_audit` to
+[compare five-scan recovery with confirmed retry](experiments/startup.md#172-compare-recovery-on-identical-recordings).
+Use `--device a4` or `--device a4lite` to select one reader and `--detail` for individual starts.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

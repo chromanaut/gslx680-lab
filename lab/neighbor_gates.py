@@ -50,12 +50,17 @@ def replay(rows, rule):
     return outputs
 
 
-def captures(device):
-    yield from reference_age.captures(device)
+def paired_captures(device):
+    yield from reference_age.paired_captures(device)
     if device == "a4lite":
         for kind, name in (("idle", "retry-idle"), ("held", "retry-lifts")):
-            for n, (_, frames) in enumerate(list(starts(name + "-a4lite"))[1::2], 1):
-                yield kind, name, n, frames
+            for n, (start, frames) in enumerate(list(starts(name + "-a4lite"))[1::2], 1):
+                yield kind, name, n, frames, start
+
+
+def captures(device):
+    for kind, name, n, frames, _ in paired_captures(device):
+        yield kind, name, n, frames
 
 
 def tap(frames, name, n):
