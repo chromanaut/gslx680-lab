@@ -8209,3 +8209,26 @@ the Lite. Median report intervals differed by at most 0.02 ms.
 These four short runs establish normal startup and delivery on
 both readers. They leave everyday reading, sleep and resume with
 this candidate for an app trial.
+
+## 184. Do swipes split on the A4 Lite?
+
+Each of the [24 strokes](docs/experiments/tracking.md#184-measure-swipe-continuity-on-the-lite)
+on the 37-page reader candidate kept ID 1 continuously until lift.
+The 12 full swipes lasted 12–52 scans each (332 total). The 12 short
+flicks lasted 6–17 scans each (113 total). GPIO9 pulsed on those
+445 scans and the first clear scan after each stroke. There were
+no second fingers, cancellations or baseline corrections. All
+1,512 untouched scans were quiet.
+
+The last point of the light downward swipe, scan 347 at (289, 864),
+also reported Home. That single overlapping report at the bottom
+edge did not start a new contact.
+
+In a separate desktop replay through Biblionaut's input path, a
+single-page menu acted on finger down. With the test menu layout,
+six leftward strokes selected a row and five downward strokes hit
+Back. Waiting for lift and cancelling drags prevented all 11 actions
+and preserved the six deliberate rightward Back gestures. This
+explains how swipes can activate an already visible menu. The Lite
+recordings do not establish why a swipe on the marked A4 sometimes
+opened the menu and selected a row in one motion.
