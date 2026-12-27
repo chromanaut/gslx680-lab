@@ -245,3 +245,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [176. Check the shape of a first touch](startup.md#176-check-the-shape-of-a-first-touch) | [Can a flat peak identify a false first touch?](../../FINDINGS.md#176-can-a-flat-peak-identify-a-false-first-touch) |
 | [177. Measure quiet readings after a lift](startup.md#177-measure-quiet-readings-after-a-lift) | [Does the panel report a new touch after a lift?](../../FINDINGS.md#177-does-the-panel-report-a-new-touch-after-a-lift) |
 | [178. Repeat gentle and normal holds on the Lite](startup.md#178-repeat-gentle-and-normal-holds-on-the-lite) | [Does a gentle hold split again on the Lite?](../../FINDINGS.md#178-does-a-gentle-hold-split-again-on-the-lite) |
+| [179. Test abrupt returns against the saved grid](startup.md#179-test-abrupt-returns-against-the-saved-grid) | [Can the saved quiet grid recover an abrupt hold?](../../FINDINGS.md#179-can-the-saved-quiet-grid-recover-an-abrupt-hold) |

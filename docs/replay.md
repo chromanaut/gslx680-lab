@@ -367,6 +367,10 @@ Run `python3 -m lab.retry_holds` to
 [compare gentle and normal holds](experiments/startup.md#178-repeat-gentle-and-normal-holds-on-the-lite)
 against the original split contact on the Lite.
 
+Run `python3 -m lab.abrupt_retry` to
+[test abrupt returns against the saved grid](experiments/startup.md#179-test-abrupt-returns-against-the-saved-grid).
+Use `--audit` for all 95 starts or `--stress` for short and long drops.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
