@@ -329,6 +329,10 @@ Run `python3 -m lab.rebound_shape` to
 [compare missed Lite touches with simulated returns](experiments/startup.md#169-compare-missed-touches-with-partial-rebounds).
 Add `--sweep` to test partial and staggered returns over recorded idle windows.
 
+Run `python3 -m lab.rebound_sequence` to
+[follow the same electrodes through a tap and a rebound](experiments/startup.md#170-repeat-the-weak-neighbor-check).
+Add `--controls` for recorded starts or `--disturbances` for simulated returns.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

@@ -7416,3 +7416,63 @@ a raw reading by 83. A single recorded release is too little evidence
 to choose a limit. Keep the existing checks and compare consecutive
 scans next. This experiment excludes mixed raw and corrected pairs
 and changes no firmware.
+
+## 170. Can two weak scans confirm a tap?
+
+**Keep the 24-count requirement.** Accepting two weak readings on
+the same electrodes recovered the missed Lite tap. It also created
+489 new false presses across 7,680 constructed trials. A single
+partial return can satisfy the test twice because both scans use
+the same reference.
+
+### What happened on the Lite?
+
+In the [recorded tap](#169-can-a-single-scan-distinguish-a-tap-from-a-rebound),
+cell 72 led throughout. Its uncorrected neighbor 82 rose by 20 on
+both 553 and 554. The experimental rule (Repeat) accepted 554,
+kept the point on 555 and sent a release pulse on 556. That put the
+first report two scans after the reference crossing and ended the
+contact three scans early.
+
+| Scan | Corrected peak | Neighbor rise with confirmed retry | Neighbor rise with Repeat | Repeat output |
+|---|---:|---:|---:|---|
+| 552 | 185 | 17 | 17 | None |
+| 553 | 369 | 20 | 20 | None |
+| 554 | 381 | 20 | 20 | ID 1 |
+| 555 | 386 | 7 | 27 | ID 1 |
+
+Confirmed retry replaced the reference after rejecting 554.
+Repeat retained it, so the same input at 555 cleared the ordinary
+24-count test. That suggests a separate experiment. Keep the
+reference for one extra scan without publishing a weak point,
+then require full support.
+
+Across 65 held starts and 24 idle starts, the only differences in
+reports or interrupts were those three scans, 554–556. Tap coverage
+went from 25/27 to 26/27. All idle starts remained quiet. No other
+tap, existing ID or pair changed. The early release at 574 in the
+other round and the two late scans on the marked A4 remain.
+
+### Why did false presses get through?
+
+On a flat background the simulated peak stayed at 372 on scans
+27 and 28. Its neighbor on cell 52 stayed at 20. Both scans passed
+against the same retained grid even though **none of the cells
+moved between them**. Repeat reported a false press on 28.
+
+The [offline sweep](docs/experiments/startup.md#170-repeat-the-weak-neighbor-check)
+reused 192 recorded idle windows. The last four rows vary how long
+the uncorrected neighbor rises by 20 during a two-step return.
+
+| Constructed signal | Trials | Press with confirmed retry | Press with Repeat | New presses | Added active scans |
+|---|---:|---:|---:|---:|---:|
+| Experiment 169 controls | 5,376 | 1,879 | 2,202 | 323 | 323 |
+| One scan | 576 | 131 | 131 | 0 | 0 |
+| Two scans | 576 | 176 | 259 | 83 | 83 |
+| Six scans | 576 | 176 | 259 | 83 | 98 |
+| Two scans starting one scan later | 576 | 67 | 67 | 0 | 0 |
+
+A new press means a trial where the control reported no contact
+during the return. The two original false holds still lasted all
+12 scans. These injections test failure cases and cannot estimate
+a reader's false touch rate. No controller or release change.
