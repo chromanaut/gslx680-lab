@@ -7802,3 +7802,58 @@ occurred eight times. All 48 went on to produce a false pair
 with Before, leaving 336 false pairs without a premature report.
 Confirmed retry alone produced no pairs. These constructed cases
 cannot tell us how often either error occurs while reading.
+
+## 176. Can a flat peak identify a false first touch?
+
+**It identifies the six early inputs, but uneven disturbances
+still pass.** The [offline test](docs/experiments/startup.md#176-check-the-shape-of-a-first-touch)
+required the corrected peak to stand at least 64 counts above its
+third-highest neighbor before publishing a recovered contact.
+We call this difference the spread. Keep the firmware unchanged.
+
+### How different were the first readings?
+
+In [Experiment 175](#175-does-earlier-neighbor-support-distinguish-a-hidden-finger-from-noise)
+the 48 early contacts came from six distinct inputs. In every
+one, the four highest local readings were equal. All six had a
+24-count rise on a neighbor without a correction.
+
+| Input | Corrected peak and three strongest neighbors | Spread | Largest uncorrected neighbor rise |
+|---|---|---:|---:|
+| Early inputs, two of each height | All 197, all 226 or all 366 | 0 | 24 |
+| [Gentle Lite touch, scan 572](examples/gentle-center-a4lite.log.gz) | 183, 173, 162, 94 | 89 | 77 |
+| [Earlier false hold](#151-can-we-check-the-startup-baseline-only-on-the-first-report), depth 144 | 262, 126, 24, 24 | 238 | 120 |
+| Earlier false hold, depth 220 | 262, 202, 24, 24 | 238 | 120 |
+
+The gentle touch had the smallest spread among 27 recovered
+onsets in 89 recorded starts. Four were on the A4 and 23 on the
+Lite. The untouched calibration showed contact on all 27 scans.
+These include restarts within a fragmented hold.
+
+No point, ID, release or interrupt changed in those starts or
+the 208 recorded controls. The detector still saw 25/27 taps,
+split one gentle Lite hold into six contacts and released two
+scans late on the marked A4.
+
+### Where does the distinction fail?
+
+- Across the 4,080 timing trials from 175, Spread blocked all
+  48 premature reports in each of the two 24-count sets. The
+  two sets reuse the same early inputs. This tests confirmed
+  retry alone, with second-finger recovery disabled.
+- Across 432 variations of the six inputs, confirmed retry
+  reported 288 false touches and Spread reported 108. A rise
+  of 23 never passed. At 24 or 25 every spread from 64 upward
+  passed, including with a panel-wide shift of ±16.
+- In the [9,408 rebound trials](#171-does-waiting-for-a-full-rise-recover-the-tap-safely),
+  trials with a false press fell from 2,957 to 2,859. Spread
+  eliminated 85 on three-quarter returns and 13 when the peak
+  returned last. Both separate false holds on a flat background
+  still lasted all 12 scans.
+
+As a counterexample, the [test](tests/test_plateau.py) sets
+four synthetic cells and one neighbor to reproduce the gentle
+touch's five measurements. That input also passes. Those five
+numbers alone cannot separate the two cases. The example was
+constructed to match them and gives no estimate of how often
+this happens on a reader.

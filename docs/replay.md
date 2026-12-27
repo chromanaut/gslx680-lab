@@ -353,6 +353,11 @@ Run `python3 -m lab.mixed_arrival` to
 [compare neighbor support across a join](experiments/startup.md#175-compare-neighbor-support-before-and-during-a-join).
 Use `--noise` for recorded controls or `--stress` to vary disturbance timing.
 
+Run `python3 -m lab.plateau` to
+[check the shape of a first touch](experiments/startup.md#176-check-the-shape-of-a-first-touch).
+Use `--profiles` to vary the six early inputs or `--disturbances`
+and `--stress` separately for the earlier rebound and timing trials.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
