@@ -4552,3 +4552,37 @@ python3 -m unittest tests.test_weak_grace
    the measured rise just before that pulse.
 
 See the [results](../../FINDINGS.md#171-does-waiting-for-a-full-rise-recover-the-tap-safely).
+
+## 172. Compare recovery on identical recordings
+
+Run the [offline audit](../../lab/recovery_audit.py) without a reader.
+
+```sh
+python3 -m lab.recovery_audit
+python3 -m lab.recovery_audit --device a4lite --detail
+python3 -m unittest tests.test_recovery_audit
+```
+
+1. Replay the 89 full-grid starts from [Experiment 168](#168-separate-the-neighbor-tests-for-new-and-continuing-touches).
+   Use the same signed samples for both models on scans 17–1,041.
+   Start each with its own correction history, IDs and release state.
+   Check the Five model against the combined fixture. Do not
+   reconstruct the extra calibration samples used by v0.2.1.
+2. Classify a held start as interrupted if a raw touch closes
+   Five's search before correction or expiry. Score idle separately.
+   Check every report and interrupt, including the final quiet scan.
+   The detail output shows Five, Retry and their differences in order.
+   Zero counts are omitted.
+3. Use the original tap cues and the separate untouched calibration
+   for reference crossings. Score the later hold separately when a
+   tap precedes it. For single holds count contiguous report runs
+   and reference-active scans missed between the first and last hit.
+   Count late points after the last reference crossing separately.
+4. On paired returns compare reported IDs with the nearest tracked
+   reference peaks on adjacent scans. Count ID differences between
+   models separately at unchanged coordinates. When one raw point
+   survives alone, count peaks again using shifts from the end of
+   the preceding scan. Keep those hypothetical pairs out of the
+   reported totals.
+
+See the [results](../../FINDINGS.md#172-what-does-confirmed-retry-improve-after-a-held-start).

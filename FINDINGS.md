@@ -7531,3 +7531,75 @@ changed. Both separate flat false holds still lasted all 12 scans.
 These artificial returns test failure cases. They do not measure
 the frequency of accidental touches during reading. No firmware
 or release change.
+
+## 172. What does confirmed retry improve after a held start?
+
+**Confirmed retry recovered six missed taps and seven missed
+holds.** All gains came after a touch interrupted the
+initial lift correction. Keep confirmed retry as the starting
+point for the next two-finger test. One gentle hold still broke
+into six contacts.
+
+The [offline comparison](docs/experiments/startup.md#172-compare-recovery-on-identical-recordings)
+gave both models the same 16-scan calibration per start and 91,225 total
+scans. Five uses the five-scan recovery in [combined](firmware/combined.s).
+Retry uses the full [confirmed retry path](#166-can-a-retry-recover-a-gentle-hold-without-an-extra-press),
+including its changes to lift correction and rise checks. This
+isolates the recovery algorithms. The released v0.2.1 program uses
+64 calibration scans and averages 32 readings per bank. The
+recordings here use the second-lowest of eight per bank.
+
+| Reader and held start | Starts | Cued taps | Five detected | Retry detected |
+|---|---:|---:|---:|---:|
+| A4 interrupted | 7 | 3 | 1 | 3 |
+| A4 uninterrupted | 4 | 3 | 2 | 2 |
+| Lite interrupted | 43 | 15 | 10 | 14 |
+| Lite uninterrupted | 11 | 6 | 6 | 6 |
+| Total | 65 | 27 | 19 | 25 |
+
+Neither model split a cued tap or reported one past its reference
+window. Both missed the one-scan A4 tap and the [seven-scan Lite
+tap](#171-does-waiting-for-a-full-rise-recover-the-tap-safely).
+All 15 uninterrupted starts had identical reports and interrupts.
+Four A4 and 20 Lite idle starts stayed silent.
+
+### Did holds stay continuous?
+
+| Single-finger return | Five | Retry |
+|---|---:|---:|
+| A4 reference scans reported | 4/706 | 669/706 |
+| Lite reference scans reported | 2,638/5,447 | 5,372/5,447 |
+| Holds missed completely | 7/16 | 0/16 |
+| Holds split into multiple contacts | 3/16 | 1/16 |
+| Missing reference scans between first and last hits | 234 | 18 |
+
+One [gentle Lite hold](examples/gentle-center-a4lite.log.gz)
+went from 39 contacts to one. But the first [retry hold](examples/retry-lifts-a4lite.log.gz)
+improved from 356 to 377 of 398 scans while splitting from four
+contacts to six. A reader could interpret those extra releases as
+separate actions. On the [marked A4](examples/margin-lifts-a4.log.gz)
+Retry kept the gentle hold active during 14 below-threshold scans
+and two further scans after the final crossing.
+
+Across complete recordings the A4 sent 13 release pulses in the
+Five replay and 15 in Retry. The Lite went from 206 to 141.
+Both models sent a release after every contact and ended quiet.
+
+### Where did the other finger go?
+
+All 12 paired returns were on the Lite. Both models reported two
+points on 1,734 scans with two raw peaks and on 394 more after
+uninterrupted correction. Retry added 328 paired scans, all in
+[rounds 5 and 6](examples/secondary-pairs-a4lite.log.gz), taking
+coverage from 2,128 to 2,456 of 3,395 reference pair scans.
+No previously reported pair was lost.
+
+On **936 of the 939 remaining misses**, one raw peak took priority
+even though applying the available corrections produced two peaks.
+The second peak is a candidate. It still needs a check that a
+single finger cannot create an extra point.
+
+Across the two replays, 281 points at identical coordinates carried
+different IDs in those two rounds. Within each replay, no ID moved to another
+reference finger and no continuously matched finger changed ID
+on adjacent return scans. The release firmware is unchanged.
