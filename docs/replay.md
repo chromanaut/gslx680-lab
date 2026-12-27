@@ -358,6 +358,11 @@ Run `python3 -m lab.plateau` to
 Use `--profiles` to vary the six early inputs or `--disturbances`
 and `--stress` separately for the earlier rebound and timing trials.
 
+Run `python3 -m lab.quiet_margin` to
+[measure quiet readings after a lift](experiments/startup.md#177-measure-quiet-readings-after-a-lift).
+Use `--transfers` for idle recordings with measured corrections
+or `--synthetic` for constructed rebounds.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
