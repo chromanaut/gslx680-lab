@@ -4485,3 +4485,38 @@ python3 -m unittest tests.test_rebound_shape
    with the relaxed rule to verify whether it actually reports.
 
 See the [results](../../FINDINGS.md#169-can-a-single-scan-distinguish-a-tap-from-a-rebound).
+
+## 170. Repeat the weak neighbor check
+
+Run the [offline replay](../../lab/rebound_sequence.py) without a reader.
+
+```sh
+python3 -m lab.rebound_sequence
+python3 -m lab.rebound_sequence --controls
+python3 -m lab.rebound_sequence --disturbances
+python3 -m unittest tests.test_rebound_sequence
+```
+
+1. Start from [confirmed retry](#166-check-confirmed-retry-and-time-it-on-the-lite).
+   On a new corrected contact that passes the joint rise test but
+   lacks a 24-count uncorrected neighbor, remember the leader and
+   every uncorrected neighbor rising by at least 20. Use only the
+   existing one-scan grace period. Allow a report if the same
+   leader and at least one of those neighbors qualify again on
+   the very next scan. Exclude Home and provisional retries. Keep
+   ordinary contacts, continuation and secondary checks unchanged.
+2. Compare the [Lite tap](#169-compare-missed-touches-with-partial-rebounds)
+   on scans 552–555 with a flat two-step return on 26–29. Follow
+   fixed electrodes and use each model's own reference from before
+   each decision. Check the raw levels and median-adjusted rises.
+3. Replay both readers' recorded starts. Compare points, IDs,
+   interrupts, tap timing and final releases. Check the fourth Lite
+   round separately for the release at 574 and the later pair.
+4. Repeat the two original flat false holds and all 5,376 trials
+   from Experiment 169. At each of the three drop depths, add four
+   two-step variants. On cell 52 add 20 for one, two or six scans
+   starting on the second step, then try two scans starting one
+   scan later. Compare trials with any false point and count added
+   active scans separately.
+
+See the [results](../../FINDINGS.md#170-can-two-weak-scans-confirm-a-tap).
