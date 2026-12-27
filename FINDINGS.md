@@ -7735,3 +7735,70 @@ other 1,680 trials stayed clean. The earlier grid can make a
 disturbance look like a fresh rise, too. These trials measure
 susceptibility to those patterns. Their frequency during reading
 remains unknown.
+
+## 175. Does earlier neighbor support distinguish a hidden finger from noise?
+
+**Only with the original timing.** Checking the same neighboring
+electrode before and during the visible touch rejected all 416
+false pairs from [Experiment 174](#174-can-a-separate-reference-recover-both-missed-joins).
+Moving a small rise one scan ahead of the visible touch produced
+384 false pairs in 480 trials. Keep both new rules in replay.
+
+### Which finger arrived first?
+
+In three Lite recordings the center finger was already down when
+a bottom finger landed. Quiet recovered 248 of the 508 target scans.
+Only six of those reports needed a new admission. The other 242
+continued an existing position.
+
+| Quiet outcome | Scans | Neighbor up before | Neighbor up during | Same neighbor both times |
+|---|---:|---:|---:|---:|
+| New admission | 6 | 6 | 6 | 6 |
+| Continuing point | 242 | 242 | 242 | 240 |
+| Eligible but unreported | 125 | 125 | 125 | 125 |
+| Insufficient support | 135 | 135 | 103 | 103 |
+
+[Before](docs/experiments/startup.md#175-compare-neighbor-support-before-and-during-a-join)
+required that overlap for new admissions. Either also allowed
+three consecutive scans with wide support at the same peak.
+Both kept all 248 recovered scans. Across 89 starts, the only
+changes came in [Lite round 4](examples/secondary-pairs-a4lite.log.gz)
+when both reference peaks first appeared on scan 528. Quiet took
+one scan to join, Before took six and Either took three. All
+12 joins survived. The visible positions, IDs, lifts, interrupts
+and 25/27 taps stayed unchanged.
+
+Reversing the order exposed a larger cost. We added an already
+visible bottom finger to the [recorded controls](#146-does-recorded-noise-pass-the-second-finger-check)
+and counted upper contacts detected at least once.
+
+| Rule | Lite paired scans / 3,395 in live recordings | A4 upper holds / 56 with simulated bottom | Lite upper holds / 40 with simulated bottom |
+|---|---:|---:|---:|
+| Quiet | 3,131 | 50 | 40 |
+| Before | 3,126 | 36 | 28 |
+| Either | 3,129 | 46 | 40 |
+
+Across 208 control replays there were no extra points, late
+lifts or bottom ID changes. Single-finger coverage stayed the same.
+
+### What happened when the noise moved?
+
+Each row combines 240 Band and 240 Local trials. Counts are
+trials with a false pair. The other 1,680 original trials stayed
+clean. No false pair persisted after neighbor support ended.
+
+| Neighbor signal one scan before the bottom touch | Duration | Quiet | Before | Either |
+|---|---|---:|---:|---:|
+| Original | Original | 416 | 0 | 72 |
+| 23 counts | Original | 412 | 0 | 72 |
+| 24 counts | Original | 412 | 384 | 384 |
+| Original | Four scans longer | 416 | 0 | 416 |
+| 24 counts | Four scans longer | 412 | 384 | 412 |
+
+At 24 counts, 48 of the 480 trials also reported a single point
+one scan early, even with confirmed retry alone. At 23 counts
+there were none. Six distinct inputs up to that point each
+occurred eight times. All 48 went on to produce a false pair
+with Before, leaving 336 false pairs without a premature report.
+Confirmed retry alone produced no pairs. These constructed cases
+cannot tell us how often either error occurs while reading.

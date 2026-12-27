@@ -28,12 +28,17 @@ def evidence(raw, shifts, anchor):
     if peak is None:
         return None
     levels = [x + y for x, y in zip(raw, shifts, strict=True)]
+    support = neighbors(raw, shifts, levels, peak)
+    return Evidence(centroid(levels, peak), peak, levels[peak], support)
+
+
+def neighbors(raw, shifts, levels, peak):
+    """Unshifted neighbors outside both footprints of the visible point."""
     leader, = local_peaks(raw)
     patch = {leader, *NEIGHBORS[leader]}
     counterpart, = patch.intersection(local_peaks(levels))
     occupied = patch.union(NEIGHBORS[counterpart])
-    support = {c: raw[c] for c in NEIGHBORS[peak] if not shifts[c] and c not in occupied}
-    return Evidence(centroid(levels, peak), peak, levels[peak], support)
+    return {c: raw[c] for c in NEIGHBORS[peak] if not shifts[c] and c not in occupied}
 
 
 def proposals(rows, *, measure=evidence, model=None, recovered=None):

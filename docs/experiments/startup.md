@@ -4662,3 +4662,40 @@ python3 -m unittest tests.test_mixed_reference
    profiles. Check for false pairs and lingering reports.
 
 See the [results](../../FINDINGS.md#174-can-a-separate-reference-recover-both-missed-joins).
+
+## 175. Compare neighbor support before and during a join
+
+Run the [arrival comparison](../../lab/mixed_arrival.py) offline.
+
+```sh
+python3 -m lab.mixed_arrival
+python3 -m lab.mixed_arrival --noise
+python3 -m lab.mixed_arrival --stress
+python3 -m unittest tests.test_mixed_arrival
+```
+
+1. Use [Quiet](#174-hold-a-separate-reference-for-the-second-point).
+   Save the drift-adjusted rises on the last scan without an ordinary
+   screen point. Keep them through the visible contact. Discard old
+   evidence on Home or a correction change.
+2. For new points that pass Wide, Before requires a rise of at
+   least 24 counts on the same unshifted neighbor before and now.
+   Exclude the raw and corrected neighborhoods of the visible
+   finger. Either also accepts three consecutive eligible scans
+   with wide support at the same peak. Leave tracked points alone.
+3. Replay the 89 starts and the 208 recorded controls. Verify
+   existing positions and interrupts. Score joins, gaps, lifts and
+   IDs. After replay, trace the 508 target scans from Experiment
+   173 separately for new, continuing, eligible and unsupported
+   points. Use the untouched calibration only for scoring.
+4. Run all 2,160 original [disturbances](#145-compare-spatial-support-for-a-second-finger).
+   Repeat Band and Local with cell 52 set to 23 or 24 one scan
+   before the bottom finger. Separately repeat the last supported
+   scan four extra times, with and without the 24-count signal.
+   Start checking for lingering pairs after the added scans.
+5. Count early interrupts separately from false pairs. Compare
+   confirmed retry alone to all three rules. To count distinct
+   early inputs, group trials with a premature report by all rows
+   preceding the bottom finger, excluding the bottom touch itself.
+
+See the [results](../../FINDINGS.md#175-does-earlier-neighbor-support-distinguish-a-hidden-finger-from-noise).
