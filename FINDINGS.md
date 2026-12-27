@@ -7977,3 +7977,66 @@ reference crossing. All 7,104 recorded scans, including the
 reference starts, matched replay for reports, IDs, retry
 decisions and interrupts. The [test procedure](docs/experiments/startup.md#178-repeat-gentle-and-normal-holds-on-the-lite)
 uses the unchanged Experiment 167 probe.
+
+## 179. Can the saved quiet grid recover an abrupt hold?
+
+**Yes, but it also admits new false presses.** Letting the
+[confirmed retry](#166-can-a-retry-recover-a-gentle-hold-without-an-extra-press)
+use its existing snapshot after a sudden rise recovered the
+[missed Lite hold](examples/retry-holds-a4lite.log.gz) as one
+continuous contact. Keep this change in replay.
+
+### When could the hold first register?
+
+At scan 559 the corrected peak jumped from 48 to 318, skipping
+the 116–179 range that normally arms the retry. The controller
+had a quiet grid from scan 549. Against that grid the second
+strongest neighboring rise was only 49 counts, short of the
+required 64. It first passed all checks on 571, aged 22 scans.
+Scan 572 confirmed the touch and sent the first report.
+
+Eleven quiet grids within the 32-scan age limit would have
+supported both 559 and 560. The newest was from 541. The
+controller had already overwritten all eleven. The replay
+below uses only the grid the controller retained.
+
+| Lite recording | Current reports | With abrupt retry |
+|---|---:|---:|
+| [First gentle hold](examples/retry-holds-a4lite.log.gz) | 6/358 in five runs | 344/358 in one run, 572–915 |
+| [Missed tap](examples/retry-lifts-a4lite.log.gz) | 0/7 | 6/7, 553–558 |
+| [Center before bottom arrives](examples/slow-pairs-a4lite.log.gz) | 0/150 | 149/150, 601–749 |
+| [Gentle control](examples/gentle-control-a4lite.log.gz) | 405/408 | 407/408 |
+
+When the bottom finger arrived, the candidate still reported
+only one point. ID 1 jumped from (336, 474) on scan 749 to
+(246, 792) on 750 without a release. A reader could interpret
+that as a swipe. The current rule missed center and began ID 1
+at the bottom instead.
+
+The other three holds from Experiment 178 and the original
+split hold from Experiment 167 were unchanged. Across 95 starts
+and 97,375 scans, only these four Lite recordings changed. All
+495 added point reports fell within reference contact. Neither
+reader gained a report on idle input or lost a reported scan.
+
+### Why did the shorter rebound test miss the problem?
+
+The [eight-scan drop](#177-does-the-panel-report-a-new-touch-after-a-lift)
+ended before the controller could save two quiet grids after
+correction. Both rules reported a false press in the same 2,957
+of 9,408 constructed trials. Extending the drop to 20 scans
+gave the retry a usable grid.
+
+| Twenty-scan drop | Trials with a false press |
+|---|---:|
+| Current rule | 3,007/9,212 |
+| Abrupt retry | 3,465/9,212 |
+| Only with abrupt retry | 462 |
+| Only with the current rule | 4 |
+
+For example, on an injected rebound over marked A4 idle data,
+scan 41 passed against the saved grid and 42 confirmed. The
+reader would see a press and a release on 43 with no actual
+finger. These [constructed trials](docs/experiments/startup.md#179-test-abrupt-returns-against-the-saved-grid)
+show how a false press can occur. They cannot estimate its
+frequency during reading. No firmware changed.

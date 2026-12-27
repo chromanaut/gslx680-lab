@@ -4830,3 +4830,37 @@ python -m lab.retry_holds captures/retry-holds-a4lite.log
    same 16-scan calibration as in [Experiment 172](#172-compare-recovery-on-identical-recordings).
 
 See the [results](../../FINDINGS.md#178-does-a-gentle-hold-split-again-on-the-lite).
+
+## 179. Test abrupt returns against the saved grid
+
+Run this [offline comparison](../../lab/abrupt_retry.py) without a reader.
+
+```sh
+python3 -m lab.abrupt_retry
+python3 -m lab.abrupt_retry --audit
+python3 -m lab.abrupt_retry --stress
+python3 -m unittest tests.test_abrupt_retry
+```
+
+1. Compare confirmed retry with one change. If a corrected peak
+   jumps directly from below 116 to at least 180 on a shifted cell,
+   allow the same older snapshot as for a gradual approach.
+   Preserve raw and Home priority, the two-attempt limit, the
+   32-scan source lifetime and confirmation before publication.
+2. Print report intervals and the rises at the peak, second and
+   third strongest neighbors and strongest uncorrected neighbor.
+   Check against 64, 64, 32 and 24 counts respectively. Separately
+   search all quiet scans within the age limit for two consecutive
+   passes at onset. Never feed this diagnostic search into replay.
+3. With `--audit`, replay the [89 earlier starts](#177-measure-quiet-readings-after-a-lift)
+   and the [six new starts](#178-repeat-gentle-and-normal-holds-on-the-lite).
+   Compare coordinates, IDs and interrupts. Check for activity
+   without a reference contact and for missing releases.
+4. With `--stress`, repeat the 49 rebound patterns per idle window.
+   Then move the simulated Home pulse 12 scans earlier and extend
+   the four-electrode drop by 12 scans. Keep the same 12 return
+   samples. The first window of each of four idle recordings lacks
+   an earlier prefix, leaving 188 of 192 windows for the long test.
+   Count newly affected trials separately from additional reports.
+
+See the [results](../../FINDINGS.md#179-can-the-saved-quiet-grid-recover-an-abrupt-hold).
