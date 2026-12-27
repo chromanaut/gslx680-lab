@@ -8040,3 +8040,70 @@ reader would see a press and a release on 43 with no actual
 finger. These [constructed trials](docs/experiments/startup.md#179-test-abrupt-returns-against-the-saved-grid)
 show how a false press can occur. They cannot estimate its
 frequency during reading. No firmware changed.
+
+## 180. Which recovery rule should the reader try?
+
+**Take confirmed retry into a reader trial.** It caught six more
+taps than Five and delivered ten more holds as a single press
+and lift. Allowing [abrupt retry](#179-can-the-saved-quiet-grid-recover-an-abrupt-hold)
+gained one more of each, but also let one finger take over
+another's gesture and admitted more false presses.
+
+These are [offline replays](docs/experiments/startup.md#180-compare-reader-gestures-after-held-starts)
+of 95 starts on the A4 and Lite. All three rules use the same
+16-scan calibration. Five models the recovery in v0.2.1, which
+ships with a different 64-scan calibration.
+
+| Single-finger return | Five | Confirmed | Abrupt |
+|---|---:|---:|---:|
+| Taps with one press and lift, out of 27 | 19 | 25 | 26 |
+| Holds with one press and lift, out of 20 | 6 | 16 | 17 |
+| Holds missed completely | 7 | 0 | 0 |
+| Holds split into several presses | 7 | 4 | 3 |
+| Extra presses during those holds | 56 | 12 | 8 |
+| Reference hold scans reported, out of 7,649 | 3,723 | 7,164 | 7,504 |
+
+No tap split. Confirmed missed a one-scan A4 tap and the
+[seven-scan Lite tap](examples/retry-lifts-a4lite.log.gz).
+All four split holds were on the Lite. The worst loss was the
+[first gentle return](examples/retry-holds-a4lite.log.gz),
+with just six scans in five runs. On one [A4 hold](examples/margin-lifts-a4.log.gz)
+both retry rules continued for two scans past the last reference
+crossing. No rule started a new press after the final crossing.
+All 26 idle starts and all 12 windows cued to stay clear were quiet.
+
+### What happens when the other finger lands?
+
+The reader cancels an active gesture on a reported pair or ID
+change and ignores surviving fingers until clear. A lift ends a
+gesture normally. Counting lifts separately from cancellations
+matters because the reader could act on a lift.
+
+| Two-finger returns on the Lite | Five | Confirmed | Abrupt |
+|---|---:|---:|---:|
+| Side by side, eight trials, lifts / cancellations | 40 / 4 | 0 / 5 | 0 / 5 |
+| Center and bottom, four trials, lifts / cancellations | 22 / 2 | 21 / 2 | 21 / 2 |
+| Same ID moving between center and bottom | 0 | 0 | 1 |
+
+Confirmed saw a pair in all eight side-by-side trials. Three
+started with both fingers visible, so there was no press to
+cancel. In the center and bottom trials, only two of four ever
+reported a pair. One [bottom-first lift](examples/retry-lifts-a4lite.log.gz)
+accounted for 17 of the 21 normal lifts. In the [other recording](examples/slow-pairs-a4lite.log.gz),
+Abrupt moved ID 1 from center to bottom on scan 750. The reader
+kept tracking the same gesture.
+
+### What still needs a device test?
+
+In [9,212 constructed rebounds](#179-can-the-saved-quiet-grid-recover-an-abrupt-hold)
+Five produced no presses. The initial Home pulse closed recovery
+before any correction. Confirmed produced 3,007 false presses and
+Abrupt produced 3,465. Each ended with a lift. These inputs
+deliberately force a drop and return. Their frequency during
+reading is unknown.
+
+Check startup, interrupted holds and actual page turns on both
+readers before release. This comparison assumes every report
+arrives. A busy reader can miss intermediate scans, and the UI
+can discard a gesture. The counts do not predict page turns.
+The release program is unchanged.

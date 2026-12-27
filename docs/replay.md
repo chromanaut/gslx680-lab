@@ -371,6 +371,10 @@ Run `python3 -m lab.abrupt_retry` to
 [test abrupt returns against the saved grid](experiments/startup.md#179-test-abrupt-returns-against-the-saved-grid).
 Use `--audit` for all 95 starts or `--stress` for short and long drops.
 
+Run `python3 -m lab.reader_comparison` to
+[compare reader gestures after held starts](experiments/startup.md#180-compare-reader-gestures-after-held-starts).
+Use `--detail` for individual gestures or `--stress` for constructed rebounds.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
