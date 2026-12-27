@@ -7921,3 +7921,59 @@ noise and cannot establish a long-term failure rate. A fresh
 Lite test should check whether an uninterrupted gentle hold
 repeatedly breaks into several contacts and whether a new point
 appears after lift.
+
+## 178. Does a gentle hold split again on the Lite?
+
+**Yes. One hold barely registered.** In the first of the
+[four new rounds](examples/retry-holds-a4lite.log.gz), the
+untouched calibration saw continuous contact for 358 scans.
+The controller reported six of them in five separate runs.
+A reader could miss the hold or interpret it as several taps.
+
+| Center return | Reference scans | Five hits (runs) | Retry hits (runs) | Internal misses with Retry | Last report offset |
+|---|---:|---:|---:|---:|---:|
+| [167 gentle](examples/retry-lifts-a4lite.log.gz) | 398 | 356 (4) | 377 (6) | 18 | −2 |
+| 1 gentle | 358 | 6 (5) | 6 (5) | 24 | −207 |
+| 2 normal | 394 | 357 (7) | 394 (1) | 0 | 0 |
+| 3 normal | 395 | 390 (2) | 390 (2) | 4 | −1 |
+| 4 gentle | 349 | 328 (4) | 333 (3) | 4 | −17 |
+
+The offset counts scans from the final reference crossing.
+A negative value means reporting stopped early. The crossing
+does not establish when the finger left the glass. As in
+[Experiment 172](#172-what-does-confirmed-retry-improve-after-a-held-start),
+Five uses the same 16-scan calibration as Retry.
+
+### Where did the first hold go?
+
+The corrected peak jumped from 48 to 318 on scan 559, skipping
+the 116–179 range that arms a retry with an older reference.
+The surrounding electrodes did not rise enough to confirm
+the touch against the current reference. All 352 missed scans
+had a corrected peak of at least 289. Reducing the 180-count
+peak threshold would not address that failed support check.
+
+Only the uncorrected signal got through, just reaching 180–182
+on scans 680–681, 684, 690, 704 and 709. That leaves 121 missed
+scans at the start, 24 between reports and 207 at the end.
+The median position moved from (323, 499) at startup to (280, 482)
+on return in sensor units, with 64 units per electrode pitch.
+The pressure cues were subjective and placement varied, so this
+comparison cannot isolate pressure as the cause.
+
+### Did the other holds break up?
+
+Round 2 stayed continuous. In round 3 the corrected signal
+dipped below threshold for four scans during the slow lift,
+then returned for one scan. In round 4 the older reference
+qualified scan 565 and confirmation followed on 566. The main
+run lasted through 895. Gaps of two scans each separated it
+from short reports on 898 and 901–902. The reference itself
+went quiet on 910–915 and crossed again on 916–919.
+
+Neither [idle trial](examples/retry-holds-idle-a4lite.log.gz)
+reported a touch. No round produced a point after the last
+reference crossing. All 7,104 recorded scans, including the
+reference starts, matched replay for reports, IDs, retry
+decisions and interrupts. The [test procedure](docs/experiments/startup.md#178-repeat-gentle-and-normal-holds-on-the-lite)
+uses the unchanged Experiment 167 probe.

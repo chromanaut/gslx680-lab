@@ -4787,3 +4787,46 @@ python3 -m unittest tests.test_quiet_margin
    simulated drop separately from rejected samples.
 
 See the [results](../../FINDINGS.md#177-does-the-panel-report-a-new-touch-after-a-lift).
+
+## 178. Repeat gentle and normal holds on the Lite
+
+Use the same [confirmed retry probe](#167-check-confirmed-retry-on-live-input)
+for all four rounds. The only bottom tap comes during startup.
+
+```sh
+python3 -m lab.held examples/retry-holds-idle-a4lite.log.gz
+python3 -m lab.retry_holds
+python3 -m unittest tests.test_retry_holds
+python3 -m tools.distant_sim --retry-live examples/retry-holds-idle-a4lite.log.gz examples/retry-holds-a4lite.log.gz
+```
+
+For a fresh recording, follow the [reader setup](../reader.md).
+Keep the display and bezel clear for both idle trials. Wait for
+the reader to reboot before starting the gesture run.
+
+```sh
+./build.sh
+python run.py a4lite captures/retry-holds-idle-a4lite.log --held-start retry-idle
+python run.py a4lite captures/retry-holds-a4lite.log --held-start retry-holds
+python -m lab.retry_holds captures/retry-holds-a4lite.log
+```
+
+1. At **Hold center**, hold normally through startup. Keep holding
+   at **Tap bottom** and use the other hand to tap once about
+   1 cm above the bottom of the visible display.
+2. At **Lift all**, take both hands off. At **Hold gently** or
+   **Hold normally**, return one finger to the same center spot.
+   Keep still until **Slow lift center** and leave the reader clear
+   until the next round. The order is gentle, normal, normal, gentle.
+3. [Replay](../../lab/retry_holds.py) every report, ID, retry decision
+   and interrupt. Compare with the first gentle hold in Experiment 167.
+   Score from the return cue through the quiet tail. Count a gap
+   only for reference-active misses between the first and last hits.
+   Separate continuing reports from new contacts after the final
+   reference crossing.
+4. Compare median reference positions and peak levels before the
+   bottom cue and between the return and lift cues, using only scans
+   above the screen threshold. Replay the five-scan rule on the
+   same 16-scan calibration as in [Experiment 172](#172-compare-recovery-on-identical-recordings).
+
+See the [results](../../FINDINGS.md#178-does-a-gentle-hold-split-again-on-the-lite).

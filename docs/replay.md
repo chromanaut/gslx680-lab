@@ -363,6 +363,10 @@ Run `python3 -m lab.quiet_margin` to
 Use `--transfers` for idle recordings with measured corrections
 or `--synthetic` for constructed rebounds.
 
+Run `python3 -m lab.retry_holds` to
+[compare gentle and normal holds](experiments/startup.md#178-repeat-gentle-and-normal-holds-on-the-lite)
+against the original split contact on the Lite.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

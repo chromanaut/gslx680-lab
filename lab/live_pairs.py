@@ -30,6 +30,7 @@ LIFT_ROUNDS = {
     "secondary-lifts": ("gentle", "normal", "clear"),
     "margin-lifts": ("gentle", "normal", "clear"),
     "retry-lifts": ("gentle", "tap", "bottom", "center"),
+    "retry-holds": ("gentle", "normal", "normal", "gentle"),
     "secondary-lift-pairs": ("bottom", "center", "gentle"),
 }
 
