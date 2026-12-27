@@ -83,8 +83,9 @@ def extended(level, longer):
         yield name, rows, start, end
 
 
-def stress():
-    model = partial(variants, include_retry=True)
+def stress(*, model=None):
+    if model is None:
+        model = partial(variants, include_retry=True)
     mixed_wide.stress(model)
     for level, longer in ((23, False), (24, False), (0, True), (24, True)):
         results = false_pairs.stress(cases=partial(extended, level, longer), model=model,

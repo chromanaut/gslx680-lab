@@ -4699,3 +4699,43 @@ python3 -m unittest tests.test_mixed_arrival
    preceding the bottom finger, excluding the bottom touch itself.
 
 See the [results](../../FINDINGS.md#175-does-earlier-neighbor-support-distinguish-a-hidden-finger-from-noise).
+
+## 176. Check the shape of a first touch
+
+Run the [comparison](../../lab/plateau.py) offline.
+
+```sh
+python3 -m lab.plateau
+python3 -m lab.plateau --profiles
+python3 -m lab.plateau --noise
+python3 -m lab.plateau --disturbances
+python3 -m lab.plateau --stress
+python3 -m unittest tests.test_plateau
+```
+
+1. Start from confirmed retry alone. When a corrected screen
+   contact would begin, rank the physical neighbors by corrected
+   level. Use the shifts in effect before that scan. Also measure
+   the largest rise on an unshifted neighbor against the accepted
+   reference, removing the median change across the screen.
+2. Compare ordinary publication with Spread. Withhold the first
+   recovered report while the peak is less than 64 counts above
+   its third-highest neighbor. Retry on each scan until visible.
+   Leave ongoing contacts, raw points, Home and the internal
+   recovery history alone.
+3. Replay the 89 starts and 208 controls. Check reports and
+   interrupts on every scan. Score taps, holds, IDs and releases
+   against the separate reference after replay.
+4. Group [early inputs](#175-compare-neighbor-support-before-and-during-a-join)
+   by all readings before the bottom touch. On the final scan,
+   lower cells 62, 67, 72 and 77 by zero, one third, two thirds
+   and all of the chosen spread, rounding each reduction down.
+   Try spreads of 0, 1, 16, 32, 63, 64, 65 and 96. Set cell 52
+   to 23, 24 or 25 and add −16, 0 or 16 to every screen cell.
+   Compare the two false holds on a flat background separately.
+5. Repeat the [rebound trials](#171-wait-one-scan-for-full-neighbor-support)
+   and all timing cases from 175. Count early reports separately
+   from false pairs. Test a synthetic input matching the five
+   measured values of a gentle Lite onset.
+
+See the [results](../../FINDINGS.md#176-can-a-flat-peak-identify-a-false-first-touch).
