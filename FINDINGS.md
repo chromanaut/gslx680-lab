@@ -8155,3 +8155,57 @@ including its missed and split contacts. QEMU supplies scan
 changes on demand. The next check is to load these same pages
 in RAM on both readers and measure startup, scan timing and
 interrupt delivery on real hardware.
+
+## 182. Does the reader candidate work on the A4 Lite?
+
+Yes, on two clear starts. The [RAM bridge](docs/experiments/startup.md#182-run-the-reader-candidate-on-the-lite)
+contained the exact 37 pages from [Experiment 181](#181-does-the-packed-reader-candidate-match-replay).
+Both runs first returned `47534c60` at scan 17, as expected after
+16 calibration scans. All reports from 17 through 1,528 matched
+the controller slots. The final heartbeat was 1,529 both times.
+
+| Lite run | Upload | Reset to first confirmed heartbeat | Median report interval | GPIO9 pulses |
+|---|---:|---:|---:|---:|
+| Untouched | 458.08 ms | 1,111.73 ms | 18.53 ms | 0 |
+| Gestures | 458.08 ms | 1,111.75 ms | 18.57 ms | 832 |
+
+The 100 kHz lab bridge spent about 315 ms preparing the controller
+and 339 ms from the end of upload to the first confirmed heartbeat.
+These timings include host waits and reads. They do not measure a
+reader app boot or isolate calibration time.
+
+The center finger kept ID 1 through 205 two-finger reports, including
+58 changes in which finger had the stronger signal. Home registered
+alone for 221 scans. GPIO9 pulsed on all 830 active scans and on the
+first clear scans (944 and 1,416), then went quiet. Pulses measured
+1,021–1,031 µs. Neither run had a cancellation or a baseline correction.
+
+This checks normal starts and live delivery on one Lite. It leaves
+held starts, the marked A4 and reading in the app untested in this run.
+
+## 183. Does the marked A4 match the Lite?
+
+Yes. The [marked A4](docs/experiments/startup.md#183-repeat-the-reader-check-on-the-marked-a4)
+ran the same RAM bridge and 37-page candidate as the
+[Lite](#182-does-the-reader-candidate-work-on-the-a4-lite).
+On both clear starts B0 was `47534c60` and B4 first read 17.
+Each run delivered all 1,512 reports through scan 1,528 in order,
+with matching slots and a final confirmed heartbeat of 1,529.
+
+| Marked A4 run | Upload | Reset to first confirmed heartbeat | Median report interval | GPIO9 pulses |
+|---|---:|---:|---:|---:|
+| Untouched | 458.08 ms | 1,107.78 ms | 18.53 ms | 0 |
+| Gestures | 458.08 ms | 1,108.17 ms | 18.55 ms | 785 |
+
+The center finger kept ID 1 while ID 2 joined for 200 reports and
+lifted. Home appeared by itself for 197 reports. GPIO9 pulsed on
+783 active scans and exactly twice more, on the first clear scans
+after the screen and Home releases (938 and 1,414). Pulse widths
+ranged from 1,006 to 1,019 µs. There were no cancellations or
+baseline corrections.
+
+The first confirmed heartbeat arrived about 4 ms earlier than on
+the Lite. Median report intervals differed by at most 0.02 ms.
+These four short runs establish normal startup and delivery on
+both readers. They leave everyday reading, sleep and resume with
+this candidate for an app trial.

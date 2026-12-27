@@ -383,6 +383,24 @@ Use `--all` for the full controls and both readers' recordings.
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
 
+### Reader candidate on the Lite
+
+Check [startup and GPIO9 delivery](experiments/startup.md#182-run-the-reader-candidate-on-the-lite)
+for the unmodified 37-page candidate.
+
+```sh
+python3 -m lab.candidate_live examples/candidate-{idle,touch}-a4lite.log.gz
+```
+
+### Reader candidate on the marked A4
+
+Compare the [marked A4 run](experiments/startup.md#183-repeat-the-reader-check-on-the-marked-a4)
+with the Lite using the same checks for both readers.
+
+```sh
+python3 -m lab.candidate_live examples/candidate-{idle,touch}-a4{,lite}.log.gz
+```
+
 ### Second-lowest calibration on the marked A4
 
 ```sh
