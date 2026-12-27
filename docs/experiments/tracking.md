@@ -111,3 +111,38 @@ Check even single-scan clear gaps, extra IDs, cancellations and
 Home overlaps separately. A Home overlap can occur without a gap.
 
 See the [swipe results](../../FINDINGS.md#184-do-swipes-split-on-the-a4-lite).
+
+## 185. Record downward swipes across the full grid
+
+Use the [reader setup](../reader.md) and build the RAM bridge.
+Place the marked A4 flat and leave the screen and Home clear for
+the first command. Wait for both quiet windows and a reboot.
+
+```sh
+python run.py a4 captures/swipe-grid-idle-a4.log --held-start retry-idle
+python run.py a4 captures/swipe-grid-a4.log --held-start retry-swipes
+python -m lab.swipe_grid captures/swipe-grid-a4.log
+```
+
+Follow four cues per start, three starts total. **Every stroke begins
+just inside the top edge.** Center is directly above Home. Start left
+or right about a fingertip width to that side of center. Swipe straight
+down at normal menu speed to just past halfway and lift. Wait for
+the next cue. The screen stays still.
+
+The instrumented retry program records all 140 screen differences,
+Home, tracked positions and the interrupt decision. Each block has
+a 32-scan clear reference and 1,025 scans after a fresh calibration.
+[Replay](../replay.md#full-grid-swipes-on-the-marked-a4) checks scan
+order, tracked reports and pulses. Use one finger with no Home
+contact or baseline corrections. Count every clear run between the
+first and last screen reports in each cue window, including single
+scans. Compare the peak to the strongest of its eight neighbors.
+
+Project contact with separate start and continuation cutoffs.
+After a clear scan the start cutoff applies again. Compare final
+scan numbers with the original reports and count new runs starting
+after the original last report. Do not infer actual lift time from
+the last threshold crossing.
+
+See the [results](../../FINDINGS.md#185-why-do-downward-swipes-split-on-the-marked-a4).

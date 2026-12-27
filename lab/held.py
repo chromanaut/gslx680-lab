@@ -31,7 +31,7 @@ MODES = {
     "follow-idle": "n", "follow-touch": "n", "follow-retaps": "n", "follow-lifts": "n",
     "single-replay": "u", "rise-replay": "v", "secondary-replay": "w", "margin-replay": "y",
     "snapshot-replay": "q", "retry-replay": "k",
-    "retry-idle": "j", "retry-lifts": "j", "retry-holds": "j",
+    "retry-swipes": "j", "retry-idle": "j", "retry-lifts": "j", "retry-holds": "j",
     "margin-idle": "z", "margin-lifts": "z",
     "secondary-idle": "x", "secondary-pairs": "x", "secondary-close": "x", "secondary-gentle": "x",
     "secondary-control": "x", "secondary-lifts": "x", "secondary-lift-pairs": "x",
@@ -814,6 +814,9 @@ def experiment(mode, read, cue, *, model=False, compare=False):
     op = MODES[mode]
     if op != "(" and model:
         raise ValueError("use the model with an original held-start recording")
+    if mode == "retry-swipes":
+        from lab.swipe_grid import trials
+        return trials(read, cue)
     if op == "k":
         from lab.confirmed_retry import trials
         return trials(read, cue)
