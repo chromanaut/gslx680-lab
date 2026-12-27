@@ -8275,3 +8275,37 @@ Without independent lift timing, extra reports may capture real motion
 or delay release. Test stationary lifts and quick retaps before
 changing the firmware. A lower continuation cutoff alone also cannot
 recover a missed initial landing.
+
+## 186. Can motion keep swipes continuous without joining taps?
+
+[Replay](docs/experiments/tracking.md#186-replay-swipe-continuation-against-lifts-and-retaps)
+kept the start threshold at 180. All three ways of continuing a
+contact down to 100 filled all 23 missing scans in the 12 downward
+swipes from Experiment 185. The difference showed up at release.
+
+| Rule | Strokes ending later | Max extra scans | Held starts changed / 69 | Added scans on held starts | Same starts changed with untouched calibration / 69 |
+|---|---:|---:|---:|---:|---:|
+| Peak | 8 | 11 | 29 | 602 | 22 |
+| Near | 7 | 11 | 23 | 119 | 21 |
+| Motion | 4 | 6 | 0 | 0 | 0 |
+
+Peak accepted a weak signal anywhere. In Lite `grid-onsets` trial 2
+it carried ID 1 from (326, 818) at scan 189 to (352, 487) at 190
+instead of releasing. Near required a neighboring signal and a short
+step. It removed that jump but still changed 23 held starts.
+Motion also required travel from the landing, recent movement and
+an ordinary contact. It preserved every report and interrupt in
+the 69 held starts and their recalibrated replays. All three rules
+left the 26 idle starts unchanged.
+
+In a separate center strip, a cutoff of 100 left at least five
+clear scans in all 20 retaps. Four of 12 quick retaps and one of
+eight delayed retaps lost one clear scan each. The strip cannot
+rule out a signal elsewhere on the panel.
+
+Motion extended swipes 5, 7, 8 and 11 by 6, 1, 6 and 5 scans.
+On swipe 8 the endpoint moved from (329, 336) to (341, 544).
+We lack independent lift times, so those 18 extra scans could
+include real movement or delayed releases. We chose the rule on
+these same downward strokes. Check fresh swipes in all directions
+and taps immediately after a swipe before changing the controller.
