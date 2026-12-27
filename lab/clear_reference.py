@@ -25,8 +25,8 @@ class Hold:
     active: bool = False
     anchor: tuple[int, ...] | None = None
 
-    def __call__(self, row, shifts, result, ordinary):
-        released = self.active and not result.screen
+    def __call__(self, row, shifts, result, ordinary, *, reset_on_release=True):
+        released = reset_on_release and self.active and not result.screen
         self.active = result.screen
         if released or self.anchor is None or not any(shifts):
             self.anchor = ordinary

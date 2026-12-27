@@ -345,6 +345,10 @@ Run `python3 -m lab.mixed_wide` to
 [check for a second finger beside one raw point](experiments/startup.md#173-check-a-corrected-point-beside-a-raw-point).
 Use `--noise` for recorded controls or `--stress` for simulated disturbances.
 
+Run `python3 -m lab.mixed_reference` to
+[compare reference grids for the second point](experiments/startup.md#174-hold-a-separate-reference-for-the-second-point).
+Use `--noise` and `--stress` separately for the same controls as Wide.
+
 ## Terminal reports
 
 These logs contain no heatmap data. Each command prints a summary of one recording.

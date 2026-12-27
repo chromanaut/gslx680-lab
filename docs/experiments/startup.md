@@ -4625,3 +4625,40 @@ python3 -m unittest tests.test_mixed_wide
    contacts and ID changes separately.
 
 See the [results](../../FINDINGS.md#173-can-wide-recover-the-missing-second-finger).
+
+## 174. Hold a separate reference for the second point
+
+Run the [comparison](../../lab/mixed_reference.py) offline.
+
+```sh
+python3 -m lab.mixed_reference
+python3 -m lab.mixed_reference --noise
+python3 -m lab.mixed_reference --stress
+python3 -m unittest tests.test_mixed_reference
+```
+
+1. Repeat [Wide](#173-check-a-corrected-point-beside-a-raw-point)
+   on the same 89 starts. Leave confirmed retry and its single-point
+   reference alone. Use only the current and preceding samples to
+   select a separate grid for measuring a second peak.
+2. While a screen point is reported, keep that grid fixed. On blank
+   scans try [Margin and Cluster](#133-compare-clear-readings-for-a-second-finger).
+   Margin keeps the grid if the highest corrected screen peak is on
+   a shifted cell and reaches 116. Cluster additionally requires rises
+   of 64 at the peak and two neighbors, and 32 at a third neighbor.
+   Otherwise take the ordinary reference. Reset both on a reported
+   lift. For Quiet, apply Margin even on that first blank scan.
+3. Clear the separate grid and prior confirmation evidence on Home,
+   changed corrections or no correction. Verify reset behavior in
+   the unit tests. A scan without a candidate breaks confirmation
+   even if Quiet keeps its grid.
+4. After replay, locate the 508 misses from Experiment 173. Match
+   each selected grid to its source using all 140 screen readings.
+   Use the untouched calibration to score that source, then check
+   whether each missing point qualified for confirmation. Keep the
+   pre-cue grid and reference labels out of the detector.
+5. Compare joins, gaps, lifts, IDs and every existing position and
+   interrupt. Run the recorded controls and all nine disturbance
+   profiles. Check for false pairs and lingering reports.
+
+See the [results](../../FINDINGS.md#174-can-a-separate-reference-recover-both-missed-joins).
