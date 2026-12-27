@@ -9,7 +9,7 @@ import time
 
 from lab import (
     boot, boundary, budget, candidate_live, combined, delivery, drift, dual, first_taps, gestures, held,
-    ids, irq, multi, reader, rollover, starts, wake,
+    ids, irq, multi, reader, rollover, starts, swipes, wake,
 )
 from lab.compact import parse_poll, summarize
 from lab.paths import ROOT
@@ -155,6 +155,8 @@ def capture_candidate(port, log, mode):
     print(mode, file=log, flush=True)
     record_start(log, command(port, "\0"), "T")
     cues = candidate_live.CUES if mode == "touch" else {}
+    if mode not in ("idle", "touch"):
+        cues = swipes.prompts(mode)
 
     def capture(tag):
         record_start(log, port.readline().decode("ascii").strip(), tag)
@@ -858,7 +860,8 @@ def run():
                       help="test first and edge taps after clear starts")
     mode.add_argument("--delivery", choices=delivery.COMMANDS, help="read multi-touch reports on GPIO9")
     mode.add_argument("--gestures", choices=gestures.COUNTS, help="record consecutive live multi-touch scans")
-    mode.add_argument("--candidate", choices=("idle", "touch"), help="check the live reader candidate")
+    mode.add_argument("--candidate", choices=("idle", "touch", *swipes.SERIES),
+                      help="check the live reader candidate")
     mode.add_argument("--combined", choices=("idle", "replay"), help="time consecutive complete scans and IRQs")
     mode.add_argument("--multi", action="store_true", help="verify 24-byte multi-touch reports across updates")
     mode.add_argument("--ids", action="store_true", help="verify controller IDs on recorded and synthetic points")
@@ -951,8 +954,10 @@ def run():
                 print(gestures.summary(gestures.load(args.log)))
             elif args.candidate:
                 with args.log.open("x") as log:
-                    capture_candidate(port, log, args.candidate)
-                print(candidate_live.replay(args.log))
+                    for style in swipes.SERIES.get(args.candidate, (args.candidate,)):
+                        capture_candidate(port, log, style)
+                replay = swipes.replay if args.candidate in swipes.SERIES else candidate_live.replay
+                print(replay(args.log))
             elif args.combined:
                 with args.log.open("x") as log:
                     capture_combined(port, log, args.combined)

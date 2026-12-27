@@ -250,3 +250,4 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [181. Run the packed reader candidate in QEMU](startup.md#181-run-the-packed-reader-candidate-in-qemu) | [Does the packed reader candidate match replay?](../../FINDINGS.md#181-does-the-packed-reader-candidate-match-replay) |
 | [182. Run the reader candidate on the Lite](startup.md#182-run-the-reader-candidate-on-the-lite) | [Does the reader candidate work on the A4 Lite?](../../FINDINGS.md#182-does-the-reader-candidate-work-on-the-a4-lite) |
 | [183. Repeat the reader check on the marked A4](startup.md#183-repeat-the-reader-check-on-the-marked-a4) | [Does the marked A4 match the Lite?](../../FINDINGS.md#183-does-the-marked-a4-match-the-lite) |
+| [184. Measure swipe continuity on the Lite](tracking.md#184-measure-swipe-continuity-on-the-lite) | [Do swipes split on the A4 Lite?](../../FINDINGS.md#184-do-swipes-split-on-the-a4-lite) |

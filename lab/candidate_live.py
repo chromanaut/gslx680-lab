@@ -56,19 +56,27 @@ def check_touch(frames):
                 raise ValueError(f"unexpected finger placement at scan {f.scan}")
 
 
-def verify(lines):
-    mode, timing, first, *rows, final, end = [line.strip() for line in lines]
-    if mode not in ("idle", "touch") or len(rows) != COUNT or end != "END":
+def decode(lines, quiet):
+    timing, first, *rows, final, end = [line.strip() for line in lines]
+    if len(rows) != COUNT or end != "END":
         raise ValueError("invalid or incomplete candidate capture")
     tag, reset, prepared, uploaded = timing.split()
     reset, prepared, uploaded = int(reset), int(prepared), int(uploaded)
     ready = heartbeat(first, BASELINE + 1)
     # The bridge waits for one more report to read the final completed slot.
     finished = heartbeat(final, BASELINE + COUNT + 1)
-    quiet = COUNT if mode == "idle" else min(CUES) + 1
     frames = gestures.decode_frames(rows, quiet, first_scan=BASELINE + 1)
     if tag != "T" or not 0 < reset < prepared < uploaded < ready < frames[0].end < frames[-1].end < finished:
         raise ValueError("invalid candidate timing")
+    return frames, reset, prepared, uploaded, ready
+
+
+def verify(lines):
+    lines = iter(lines)
+    mode = next(lines, "").strip()
+    if mode not in ("idle", "touch"):
+        raise ValueError("invalid candidate mode")
+    frames, reset, prepared, uploaded, ready = decode(lines, COUNT if mode == "idle" else min(CUES) + 1)
     for f in frames:
         if f.cancel or f.recovery != (CLOSED if f.scan >= BASELINE + 1025 else 0):
             raise ValueError(f"unexpected cancel or recovery at scan {f.scan}")

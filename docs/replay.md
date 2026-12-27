@@ -383,6 +383,16 @@ Use `--all` for the full controls and both readers' recordings.
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
 
+### Swipe continuity on the Lite
+
+Check the [swipe and flick trials](experiments/tracking.md#184-measure-swipe-continuity-on-the-lite)
+for clear scans between contacts, extra points and Home overlaps.
+
+```sh
+python3 -m lab.candidate_live examples/candidate-swipe-idle-a4lite.log.gz
+python3 -m lab.swipes examples/candidate-{swipes,flicks}-a4lite.log.gz
+```
+
 ### Reader candidate on the Lite
 
 Check [startup and GPIO9 delivery](experiments/startup.md#182-run-the-reader-candidate-on-the-lite)

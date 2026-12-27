@@ -86,3 +86,28 @@ python run.py a4lite captures/ids-a4lite.log --ids
 Expect **2,144 matches**, including seven cases where both trackers declined to
 assign IDs. [Results](../../FINDINGS.md#48-can-the-controller-keep-finger-ids) explain
 why the tracker can still swap fingers when samples are missing.
+
+## 184. Measure swipe continuity on the Lite
+
+Follow the [reader setup](../reader.md) with the same candidate
+as [Experiment 182](startup.md#182-run-the-reader-candidate-on-the-lite).
+Keep the Lite flat and clear during the idle run and between cues.
+
+```sh
+python run.py a4lite captures/candidate-swipe-idle-a4lite.log --candidate idle
+python run.py a4lite captures/candidate-swipes-a4lite.log --candidate swipes
+python run.py a4lite captures/candidate-flicks-a4lite.log --candidate flicks
+```
+
+Each gesture command starts the controller three times for normal,
+quick and light strokes. Follow the four printed cues each time.
+Start just inside the named edge, aligned with the middle of the
+screen. Swipe across the display or, for a flick, move about 2–3 cm
+and lift while moving. Use one finger and lift before the next cue.
+
+[Replay the logs](../replay.md#swipe-continuity-on-the-lite) and
+look for one continuous screen contact per cue and one release.
+Check even single-scan clear gaps, extra IDs, cancellations and
+Home overlaps separately. A Home overlap can occur without a gap.
+
+See the [swipe results](../../FINDINGS.md#184-do-swipes-split-on-the-a4-lite).
