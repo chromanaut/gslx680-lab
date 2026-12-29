@@ -2,6 +2,7 @@
 
 import argparse
 from collections import Counter
+from dataclasses import dataclass
 from pathlib import Path
 
 from lab import swipe_holdout
@@ -22,10 +23,13 @@ def weight(row):
     return sum(max(0, row[i] - NOISE) for i in (peak, *NEIGHBORS[peak]))
 
 
+WEIGHT_RISE = 2 * NOISE
+
+
 class Weighted(Rule):
     def accept(self, step, previous, current):
         return (super().accept(step, previous, current)
-                and weight(current) - weight(previous) <= 2 * NOISE)
+                and weight(current) - weight(previous) <= WEIGHT_RISE)
 
 
 WEIGHTED = Weighted("weight", check=True, rise=RISE.rise)
@@ -104,9 +108,19 @@ def tails():
             yield n, i - last, prefix, motion[i].report[0][0][1]
 
 
-def challenge(taps, *, translate):
+@dataclass(frozen=True)
+class Return:
+    stroke: int
+    gap: int
+    number: int
+    step: int
+    previous: tuple
+    tap: list
+    outcomes: dict
+
+
+def returns(taps, *, translate):
     """Replace the rest of a stroke after each weak scan. Never sum two baselines."""
-    counts = Counter()
     for stroke, gap, prefix, point in tails():
         start = len(prefix)
         for number, tap in enumerate(taps, 1):
@@ -119,16 +133,24 @@ def challenge(taps, *, translate):
             step = distance(point, before[start].report[0][0][1])
             if translate and step > PITCH // 2:
                 raise ValueError("misaligned return")
-            counts["cases"] += 1
-            counts["near"] += step <= PITCH
+            outcomes = {}
             for rule in (RISE, WEIGHTED):
                 after = rule.replay(rows, before)
                 if after[start].report != before[start].report or not after[start].pulse:
                     raise ValueError("changed tap onset")
-                result = boundary(after, start)
-                counts[rule.name, result] += 1
-                if result == "joined":
-                    counts[rule.name, "source", number] += 1
+                outcomes[rule.name] = boundary(after, start)
+            yield Return(stroke, gap, number, step, prefix[-1], tap, outcomes)
+
+
+def challenge(taps, *, translate):
+    counts = Counter()
+    for case in returns(taps, translate=translate):
+        counts["cases"] += 1
+        counts["near"] += case.step <= PITCH
+        for name, result in case.outcomes.items():
+            counts[name, result] += 1
+            if result == "joined":
+                counts[name, "source", case.number] += 1
     return counts
 
 

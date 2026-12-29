@@ -32,7 +32,11 @@ RETAP = "Retap. Swipe right, lift and tap lightly."
 WEAK_PATHS = (("Middle", "Right"), ("Left", "Middle"), ("Right", "Middle"), ("Middle", "Left"))
 WEAK = tuple(tuple(f"{lane}. Down and tap." for lane in pair) for pair in WEAK_PATHS)
 
+TAP_CUES = (60, 220, 380, 540, 700, 860)
+TAPS = (("Gentle tap.",) * 6, ("Normal tap.",) * 6) * 2
+
 SCHEDULES = {
+    "retry-taps": (TAPS, TAP_CUES),
     "retry-swipes": (PATHS, CUES),
     "retry-holdout": (HOLDOUT, CUES),
     "retry-paced": (PACED, PACED_CUES),

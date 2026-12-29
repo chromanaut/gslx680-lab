@@ -321,3 +321,42 @@ axis. Fill uncovered cells with zero and reject clipping above
 new **swipe** in place of an aligned tap to probe weaker onsets.
 
 See the [results](../../FINDINGS.md#197-can-neighboring-electrodes-distinguish-a-weak-tap).
+
+## 198. Compare tap onsets with swipe returns
+
+Start with the [offline replay](../replay.md#tap-onsets-and-swipe-returns).
+To collect fresh taps, use the [counter build in RAM](../reader.md)
+on the marked A4. Leave the screen and Home clear for both idle
+windows and wait for the reboot.
+
+```sh
+python run.py a4 captures/tap-idle.log --held-start retry-idle
+python -m lab.held captures/tap-idle.log
+python run.py a4 captures/tap-onsets.log --held-start retry-taps
+python -m lab.swipe_tap_onsets captures/tap-onsets.log
+```
+
+Tap the center once per prompt and lift fully. Alternate groups
+of six gentle and six normal taps, twice. Keep each group intact
+because a touch can cross a cue boundary. Check the reports, IDs
+and pulses against the recorded grids. List consecutive signals
+at or above 100 for inspection, including those that never reach
+the ordinary onset of 180. Only use complete reported contacts
+for the new replay inputs.
+
+Compare with the four paced and four delivery retaps on the Lite.
+Separately reconstruct the six gentle taps per device from the
+[marked A4](../../examples/grid-onsets-a4.log.gz) and
+[Lite](../../examples/grid-onsets-a4lite.log.gz) held starts.
+Use each bank's untouched reference to find one contiguous contact
+after the tap cue. Check both lift-only controls per reader.
+
+Repeat the [18 swipe endings](#197-replay-weak-taps-after-downward-swipes)
+at recorded positions and after alignment. Hold the distance, peak
+rise and local weight rise limits fixed at 64, 90 and 128. Compare
+each joined tap with the ten returns inside interrupted swipes.
+Check whether any one continuation equals or exceeds that tap on
+all three measures. If another ordinary point immediately follows,
+measure its weight relative to the same last weak scan.
+
+See the [results](../../FINDINGS.md#198-can-tighter-limits-preserve-both-taps-and-swipes).
