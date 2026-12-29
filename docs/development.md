@@ -46,6 +46,21 @@ such as `python3 -m unittest -v tests.test_starts`.
 ## Continuous integration
 
 [CI](../.github/workflows/ci.yml) runs on pull requests to `main` and pushes to `main`.
+Three GitHub-hosted runners divide the unit tests by module. Each runner
+uses its available CPUs. The required **CI passed** job checks that all
+three succeeded before running the firmware and archive checks once.
+
+To reproduce one group, use `python3 -m tools.parallel_tests --shard 1/3`
+(or `2/3`, `3/3`). Discovery determines which tests run. The runner assigns
+the longest modules first to the group with the least estimated work.
+New modules use the median weight and removed modules are ignored.
+
+[Suite timings](../tools/suite_seconds.json) are median seconds per module
+from successful CI runs 398–404, rounded to tenths with a minimum of 0.1.
+If group durations drift apart, refresh the estimates from the per-module
+`Ran … tests in …s` lines in recent CI logs. The workflow needs no API token
+or previous run to select tests.
+
 To repeat the checks from the repository root, put LLVM's `llvm-mc`, `llvm-objcopy` and `llvm-nm` on PATH and run these commands.
 
 ```sh

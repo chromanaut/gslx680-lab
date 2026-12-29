@@ -15,8 +15,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: CI passed
+  tests:
+    name: Unit tests ${{ matrix.shard }}/${{ strategy.job-total }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -25,7 +29,23 @@ jobs:
           persist-credentials: false
 
       - name: Run unit tests
-        run: python3 -m tools.parallel_tests
+        run: python3 -m tools.parallel_tests --shard ${{ matrix.shard }}/${{ strategy.job-total }}
+
+  check:
+    name: CI passed
+    needs: tests
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Require every test shard to pass
+        env:
+          RESULT: ${{ needs.tests.result }}
+        run: test "$RESULT" = success
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Locate the LLVM tools
         run: |
