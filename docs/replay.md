@@ -396,6 +396,19 @@ python3 -m lab.swipe_delivery
 python3 -m unittest tests.test_swipe_delivery
 ```
 
+### Weak taps after downward swipes
+
+Replay the [marked A4 experiment](experiments/tracking.md#197-replay-weak-taps-after-downward-swipes).
+The first eight lines describe the actual gestures. The remaining
+counts compare earlier controls and constructed returns. Each
+source column counts joins for one recorded input in cue order.
+
+```sh
+python3 -m lab.held examples/swipe-weak-idle-a4.log.gz
+python3 -m lab.swipe_weak
+python3 -m unittest tests.test_swipe_weak
+```
+
 ### Strong returns after weak contact
 
 Compare [time limits and buffered return checks](experiments/tracking.md#188-check-the-return-from-weak-to-strong-contact).

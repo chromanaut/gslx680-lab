@@ -8669,3 +8669,40 @@ The [first run](examples/reader-wake-partial-a4.log.gz) filled the
 retained prefix contains five repeated scans. The repeat used 512
 slots in ordinary RAM and lost none. The original reader app and
 reading position were verified after both runs.
+
+## 197. Can neighboring electrodes distinguish a weak tap?
+
+**All eight [marked A4 swipes and taps](examples/swipe-weak-a4.log.gz)
+were separate.** The controller reported 7–11 clear scans before
+each tap. None returned during a weak tail. The
+[idle check](examples/swipe-weak-idle-a4.log.gz) had no pulses
+in 2,050 scans and a maximum screen peak of 33. A stale scan
+ended the first gesture recording before its first cue. Only the
+complete repeat is scored.
+
+In [offline replay](docs/experiments/tracking.md#197-replay-weak-taps-after-downward-swipes),
+the weakest tap began with a peak of 230. Its neighbors helped
+bring its local weight to 516. Even the heaviest of the 18 old
+swipe tails weighed only 287. A limit of 128 on the increase
+in weight (twice the centroid noise floor) left room for the
+largest increase of 94 across the ten gaps inside earlier swipes.
+
+| Constructed return after a weak scan | Within one pitch | Joined with peak rule | Joined with added weight check |
+|---|---:|---:|---:|
+| Tap at recorded position | 35/144 | 0/144 | 0/144 |
+| Tap shifted to endpoint | 144/144 | 12/144 | 0/144 |
+| Single swipe landing scan shifted to endpoint | 144/144 | 70/144 | 29/144 |
+
+All 12 aligned failures used **the same tap** after different
+weak scans. The last row deliberately cuts off a swipe after
+its first scan. It shows that a small, localized signal can
+still look like continued movement. These counts measure reuse
+of eight inputs across 18 endings, not error rates in use.
+
+Both buffered rules matched Motion after time alignment on
+12 earlier A4 strokes and 27 Lite windows. They preserved the
+23 filled scans and the 18 extra tail scans. The
+[possible Lite bounce](#187-can-a-swipe-swallow-the-next-tap)
+remains ambiguous. The new physical gestures kept their original
+reports and pulses. Test more low-weight taps and verify the
+cost of buffering before changing controller firmware.
