@@ -504,6 +504,10 @@ python3 -m unittest tests.test_release_delay
 python3 -m lab.delivery examples/delivery-single-clear-24-a4lite.log.gz
 python3 -m lab.delivery examples/delivery-delay-up-24-a4lite.log.gz
 python3 -m lab.delivery examples/delivery-delay-down-24-a4lite.log.gz
+for mode in single-clear single-clear-24 delay-up delay-up-24 delay-down-24 delay-down
+do
+  python3 -m lab.delivery "examples/delivery-$mode-a4.log.gz"
+done
 python3 -m unittest tests.test_release_timeout
 python3 -m lab.wake examples/wake-control.log.gz
 python3 -m lab.wake examples/wake-periodic.log.gz

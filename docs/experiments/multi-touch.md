@@ -368,3 +368,28 @@ before the extra delay. Require all 64 pairs per run to match the
 normal control by scan, ID, position and both releases. Check for
 early timeouts with normal interrupts and retries or duplicate scans
 in either sweep. Compare the [Lite results](../../FINDINGS.md#192-does-a-24-ms-timeout-preserve-the-release).
+
+## 193. Compare both release timeouts on the marked A4
+
+Repeat [Experiment 192](#192-compare-a-24-ms-release-timeout)
+on the marked A4. Use one bridge build for both timeout settings.
+Run both normal controls first, then alternate which timeout runs
+first for the ascending and descending sweeps. Keep the display
+and Home clear. Let the reader restart between commands.
+
+```sh
+python run.py a4 captures/delivery-single-clear-a4.log --delivery single-clear
+python run.py a4 captures/delivery-single-clear-24-a4.log --delivery single-clear-24
+python run.py a4 captures/delivery-delay-up-a4.log --delivery delay-up
+python run.py a4 captures/delivery-delay-up-24-a4.log --delivery delay-up-24
+python run.py a4 captures/delivery-delay-down-24-a4.log --delivery delay-down-24
+python run.py a4 captures/delivery-delay-down-a4.log --delivery delay-down
+```
+
+For each normal control require 384 interrupt reads and no timeouts.
+For the sweeps, suppress both release interrupts and impose 0–5 ms
+of additional delay only before the intervening read. Compare
+joins at each delay and check that the shorter wait preserves
+both lifts at the original scan numbers. Replay the
+[results](../../FINDINGS.md#193-does-the-shorter-wait-also-work-on-the-marked-a4)
+with `python3 -m unittest tests.test_release_timeout`.
