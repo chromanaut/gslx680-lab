@@ -396,6 +396,20 @@ python3 -m lab.swipe_delivery
 python3 -m unittest tests.test_swipe_delivery
 ```
 
+### Direction at a weak return
+
+Run the [direction comparison](experiments/tracking.md#199-test-movement-direction-on-weak-returns).
+The replay checks the original control windows, then prints the
+number of rejected one-unit offsets at each swipe return. The
+last four columns in the final table count taps joined to swipes.
+`original` preserves the tap's position and `aligned` moves it by
+whole electrode pitches. Both use constructed timing.
+
+```sh
+python3 -m lab.swipe_direction
+python3 -m unittest tests.test_swipe_direction
+```
+
 ### Tap onsets and swipe returns
 
 Replay the [tap comparison](experiments/tracking.md#198-compare-tap-onsets-with-swipe-returns).

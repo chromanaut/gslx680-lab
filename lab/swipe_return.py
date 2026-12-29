@@ -1,6 +1,7 @@
 """Experiment 188. Compare expiry with a one-scan buffer at the end of a weak stroke."""
 
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass
 from itertools import chain
 
@@ -19,6 +20,7 @@ class Rule:
     limit: int | None = None
     check: bool = False
     rise: int | None = None
+    direction: Callable | None = None
 
     def accept(self, step, previous, current):
         return self.accept_peak(step, max(current[:140]) - max(previous[:140]))
@@ -35,7 +37,7 @@ class Rule:
             rows = chain(rows, [grid()])
             before = chain(before, [before[-1]])
         stream = project(rows, before, "Motion", limit=self.limit,
-                         accept=self.accept if self.check else None)
+                         accept=self.accept if self.check else None, direction=self.direction)
         if self.check and next(stream).pulse:
             raise ValueError("missing initial quiet slot")
         output = list(stream)

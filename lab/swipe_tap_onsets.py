@@ -134,18 +134,23 @@ def compare(taps, controls, *, translate, log=print):
     return counts
 
 
+def sources(path, log=print):
+    fresh = list(fresh_taps(path, log=log))
+    groups = [("Lite retaps", lite_taps()), ("A4 held", gentle_taps("a4")),
+              ("Lite held", gentle_taps("a4lite"))]
+    for cue in dict.fromkeys(block[0] for block in swipe_grid.TAPS):
+        groups.append((cue, [tap for label, tap in fresh if label == cue]))
+    return groups
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("log", type=Path, nargs="?", default=EXAMPLES / "tap-onsets-a4.log.gz")
-    fresh = list(fresh_taps(parser.parse_args().log))
+    groups = sources(parser.parse_args().log)
     controls = list(gaps())
     for n, scan, delta, following in controls:
         print("swipe", n, "scan", scan, delta, "next", following)
-    sources = [("Lite retaps", lite_taps()), ("A4 held", gentle_taps("a4")),
-               ("Lite held", gentle_taps("a4lite"))]
-    for cue in dict.fromkeys(block[0] for block in swipe_grid.TAPS):
-        sources.append((cue, [tap for label, tap in fresh if label == cue]))
-    for name, source in sources:
+    for name, source in groups:
         taps = list(source)
         print(name, "first weights", [weight(t[0]) for t in taps])
         for translate in (False, True):

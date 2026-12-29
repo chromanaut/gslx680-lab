@@ -8767,3 +8767,53 @@ point, as did the one-scan tap in the A4 held-start recording.
 Keep the firmware unchanged. Before adding another scan of delay,
 check whether the path into the weak point helps distinguish
 continued motion from a new touch.
+
+## 199. Can direction separate a tap from a continuing swipe?
+
+**Direction helped when a tap landed behind the moving finger.**
+It still joined taps that landed along the path of the swipe.
+All three [direction checks](docs/experiments/tracking.md#199-test-movement-direction-on-weak-returns)
+kept the ten actual marked A4 returns and matched Motion on all
+39 control windows. The possible Lite bounce remains ambiguous.
+The ten returns all came from downward strokes on one reader.
+
+### Constructed joins
+
+Each entry gives joins at the recorded position / joins after
+shifting the tap to the endpoint. Each position uses all 18
+swipe endings per tap. The same tap appears in many cases.
+
+| Source | Cases per position | Weight | Forward | Cone | Guarded |
+|---|---:|---:|---:|---:|---:|
+| A4 normal | 216 | 4 / 10 | 1 / 5 | 1 / 3 | 1 / 8 |
+| A4 gentle | 162 | 27 / 64 | 7 / 40 | 3 / 21 | 5 / 39 |
+| Lite after swipes | 144 | 4 / 5 | 2 / 1 | 2 / 1 | 3 / 2 |
+| A4 held-start reference | 108 | 23 / 35 | 9 / 17 | 3 / 8 | 8 / 16 |
+| Lite held-start reference | 108 | 8 / 14 | 2 / 6 | 1 / 1 | 3 / 8 |
+
+For the aligned normal and gentle A4 taps, Cone reduced the 74
+joins to 24. Guarded left 47. Neither needs an additional scan
+beyond the existing one-scan buffer in this offline model.
+
+### Small movements can change the verdict
+
+Moving the pending coordinate by just one unit (1/64 of a pitch)
+made Cone reject six of eight variants at stroke 3 scan 768 and
+three at stroke 10 scan 522. Forward rejected two at 768. Guarded
+rejected none of the 80 variants. These are sensitivity checks.
+They do not measure physical jitter or the rate of split swipes.
+
+### A normal tap that still passes
+
+The [fifth normal tap](#198-can-tighter-limits-preserve-both-taps-and-swipes)
+after the first weak point of stroke 8 survived all three checks
+at its recorded position. The incoming step was (0, 61). The
+constructed return moved (3, 7), a turn of about 23°. The real
+return at stroke 10 scan 508 went from (1, 37) to (13, 18),
+about 34°. Any fixed upper angle limit that keeps this swipe
+also keeps the tap. Guarded skips the tap's short second step.
+
+Keep the controller unchanged. The tap slowed sharply while
+remaining close to the projected direction. Check whether a
+change in speed can distinguish it from natural deceleration
+before adding delay or tightening the angle further.

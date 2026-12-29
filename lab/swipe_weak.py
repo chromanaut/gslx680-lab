@@ -55,7 +55,7 @@ def recordings(path, log=print):
     return taps, landings
 
 
-def controls():
+def controls(*, rules=(RISE, WEIGHTED)):
     """Compare aligned reports and pulses against Motion on earlier recordings."""
     for device, mode in (("grid-a4", "retry-swipes"), ("paced-a4lite", "retry-paced"),
                          ("right-a4lite", "retry-right"), ("holdout-a4lite", "retry-holdout"),
@@ -63,7 +63,7 @@ def controls():
         path = EXAMPLES / f"swipe-{device}.log.gz"
         for _, before, motion, frames in swipe_holdout.windows(path, mode):
             rows = [f.samples for f in frames]
-            for rule in (RISE, WEIGHTED):
+            for rule in rules:
                 if rule.replay(rows, before) != motion:
                     raise ValueError(f"{rule.name} changed {device} replay")
             yield device
@@ -119,7 +119,7 @@ class Return:
     outcomes: dict
 
 
-def returns(taps, *, translate):
+def returns(taps, *, translate, rules=(RISE, WEIGHTED)):
     """Replace the rest of a stroke after each weak scan. Never sum two baselines."""
     for stroke, gap, prefix, point in tails():
         start = len(prefix)
@@ -134,7 +134,7 @@ def returns(taps, *, translate):
             if translate and step > PITCH // 2:
                 raise ValueError("misaligned return")
             outcomes = {}
-            for rule in (RISE, WEIGHTED):
+            for rule in rules:
                 after = rule.replay(rows, before)
                 if after[start].report != before[start].report or not after[start].pulse:
                     raise ValueError("changed tap onset")
