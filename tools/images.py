@@ -15,6 +15,7 @@ INDEPENDENT_PAGES = {
     "secondary": 30, "secondary_replay": 31, "secondary_live": 31, "margin": 32, "margin_replay": 32, "margin_live": 32,
     "snapshot_probe": 34, "snapshot_replay": 35, "snapshot_support": 35,
     "approach_wait": 37, "confirmed_retry": 37, "retry_replay": 38, "retry_live": 38,
+    "single_clear": 43, "single_clear_missing": 43,
     "budget": 29, "live_peaks": 11, "rollover": 1, "dual": 12, "dual_replay": 12, "ids": 4, "multi": 6,
     "independent_idle": 3, "independent_basic": 3, "independent_mask": 3, "independent": 3,
     "independent_touch": 3, "independent_coordinates": 8,
@@ -107,7 +108,7 @@ def startup_pages(scan, probe, *, entry=0x4d80):
     return bytes(patch + code)
 
 
-def fixed_blocks():
+def fixed_blocks(*tables):
     """Share identical I2C payloads across fixed-grid banks in the RAM bridge."""
     from lab import confirmed_retry, distant_probe, margin_probe, rise_probe, secondary_probe, snapshot_probe
 
@@ -119,6 +120,12 @@ def fixed_blocks():
         for i, (page, low, high) in enumerate(struct.iter_unpack("<B64s64s", distant_probe.input_pages(cases))):
             if page != 32 + i % 32:
                 raise ValueError("unexpected fixed grid page order")
+            for data in (low, high):
+                indexes.extend(struct.pack("<H", blocks.setdefault(data, len(blocks))))
+    for table in tables:
+        if len(table) != 40 * 129 or table[::129] != bytes(range(24, 64)):
+            raise ValueError("unexpected delivery grid page order")
+        for _, low, high in struct.iter_unpack("<B64s64s", table):
             for data in (low, high):
                 indexes.extend(struct.pack("<H", blocks.setdefault(data, len(blocks))))
     # Many distinct writes differ only in one corner of a sparse grid.
@@ -137,10 +144,17 @@ def build(out, image):
     programs = {name: assemble(out, name) for name in ("counter", "setup", *INDEPENDENT_PAGES)}
     for name, data in programs.items():
         (out / f"{name}.bin").write_bytes(data)
-    programs["fixed_data"], programs["fixed_pieces"], programs["fixed_index"] = fixed_blocks()
-    programs["combined_inputs"] = combined.input_pages()
-    programs["delivery_inputs"] = combined.input_pages(delivery.grids())
-    programs["tap_inputs"] = combined.input_pages(delivery.tap_grids())
+    # Share the delivery tables with the existing grid dictionary too.
+    tables = {"combined_inputs": combined.input_pages(),
+              "delivery_inputs": combined.input_pages(delivery.grids()),
+              "tap_inputs": combined.input_pages(delivery.tap_grids())}
+    programs["fixed_data"], programs["fixed_pieces"], index = fixed_blocks(*tables.values())
+    stride = 40 * 4  # Two 16-bit indexes per page
+    offset = len(index) - len(tables) * stride
+    programs["fixed_index"] = index[:offset]
+    for name in tables:
+        programs[name] = index[offset:offset + stride]
+        offset += stride
     programs["dual_inputs"] = dual.fixture_pages()
     programs["ids_inputs"] = ids.input_pages()
     programs["multi_inputs"] = multi.input_pages()
@@ -164,6 +178,14 @@ def build(out, image):
             startup_pages(programs["scan"], assemble(out, f"line_{tag}", read_address=addr))
             for tag, addr in SWEEP_READS.items()
         )
+    # Keep the two complete images for simulation. Only store changed
+    # pages for the silent variant in the ESP32's limited bridge RAM.
+    normal = programs["single_clear"]
+    silent = programs.pop("single_clear_missing")
+    if len(normal) != len(silent):
+        raise ValueError("single-clear program size mismatch")
+    programs["silent_pages"] = b"".join(silent[i:i+129] for i in range(0, len(normal), 129)
+                                        if normal[i:i+129] != silent[i:i+129])
     with (out / "images.h").open("w") as f:
         print(f"#define HAVE_SCAN {int(bool(image))}", file=f)
         for name, data in programs.items():
@@ -171,6 +193,7 @@ def build(out, image):
             for pos in range(0, len(data), 16):
                 print(",".join(map(str, data[pos:pos + 16])) + ",", file=f)
             print("};", file=f)
+    return programs
 
 
 if __name__ == "__main__":

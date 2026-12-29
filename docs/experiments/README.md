@@ -116,6 +116,7 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [53. Reset with a clear panel or a finger held down](multi-touch.md#53-reset-with-a-clear-panel-or-a-finger-held-down) | [Does multi-touch survive a controller reset?](../../FINDINGS.md#53-does-multi-touch-survive-a-controller-reset) |
 | [77. Compare one-scan and three-scan taps](multi-touch.md#77-compare-one-scan-and-three-scan-taps) | [Does one scan deliver a complete tap?](../../FINDINGS.md#77-does-one-scan-deliver-a-complete-tap) |
 | [78. Check tap delivery on the marked A4](multi-touch.md#78-check-tap-delivery-on-the-marked-a4) | [Does the marked A4 deliver one-scan taps?](../../FINDINGS.md#78-does-the-marked-a4-deliver-one-scan-taps) |
+| [190. Measure delivery across one clear scan](multi-touch.md#190-measure-delivery-across-one-clear-scan) | [Can a timeout catch a single clear scan?](../../FINDINGS.md#190-can-a-timeout-catch-a-single-clear-scan) |
 
 ## Startup timing and calibration
 

@@ -495,6 +495,9 @@ python3 -m lab.delivery examples/delivery-taps-a4.log.gz
 python3 -m lab.delivery examples/delivery-taps-missing-a4.log.gz
 python3 -m lab.delivery examples/delivery-taps-skip-a4.log.gz
 python3 -m unittest tests.test_delivery
+python3 -m lab.delivery examples/delivery-single-clear-a4lite.log.gz
+python3 -m lab.delivery examples/delivery-single-clear-missing-a4lite.log.gz
+python3 -m unittest tests.test_single_clear
 python3 -m lab.wake examples/wake-control.log.gz
 python3 -m lab.wake examples/wake-periodic.log.gz
 python3 -m lab.wake examples/wake-contact.log.gz

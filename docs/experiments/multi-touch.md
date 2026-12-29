@@ -266,3 +266,47 @@ is only an estimate of the time available to read a press.
 
 To repeat on hardware, use the three commands in experiment 77 with
 the marked A4. Compare the [counts and timings](../../FINDINGS.md#78-does-the-marked-a4-deliver-one-scan-taps).
+
+## 190. Measure delivery across one clear scan
+
+[Experiment 189](../../FINDINGS.md#189-can-a-release-get-lost-between-a-swipe-and-a-tap)
+modeled losing the only clear report. Test whether a 30 ms timeout
+can still read it when the release interrupt is suppressed.
+
+Use the [reader candidate](startup.md#181-run-the-packed-reader-candidate-in-qemu)
+with fixed sensor deltas after its 16 calibration scans. Wait eight
+quiet scans. Starting on scan 25, repeat the following eight scans
+64 times at electrode 52, peak 254 and ID 1.
+
+| Scans in pair | 1–3 | 4 | 5 | 6–8 |
+|---|---|---|---|---|
+| Report | Press | Clear | Tap | Clear |
+
+The normal probe pulses on every active scan and the first clear
+after each contact. The second probe suppresses both release pulses.
+In QEMU, compare both probes and the unchanged candidate against the
+same Python predictions. Give the probes quiet sensor buffers so
+the fixed input code must produce the contacts itself.
+
+```sh
+python3 -m tools.reader_sim --single-clear
+python3 -m unittest tests.test_single_clear
+```
+
+For [hardware setup](../reader.md), build with `./build.sh`. Keep
+the panel and bezel clear and let the Lite reboot between runs.
+
+```sh
+python run.py a4lite captures/delivery-single-clear-a4lite.log --delivery single-clear
+python run.py a4lite captures/delivery-single-clear-missing-a4lite.log --delivery single-clear-missing
+```
+
+Require the first heartbeat at scan 17. An earlier bridge build
+waited 800 ms and started at scan 42. Discard that run. Arm the
+listener after 150 ms, during calibration. Stop on the last
+pair's release so a missing intervening clear cannot pull in
+another pair. Check all active scans, positions, IDs, timestamps
+and read sources. Count a skipped intervening clear as a join
+and score late final clears separately.
+
+See the [Lite results](../../FINDINGS.md#190-can-a-timeout-catch-a-single-clear-scan).

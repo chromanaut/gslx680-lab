@@ -3,13 +3,14 @@
 import argparse
 from pathlib import Path
 import select
+import shutil
 import struct
 import subprocess
 from tempfile import TemporaryDirectory
 
-from lab import confirmed_retry, multi
+from lab import confirmed_retry, delivery, multi
 from lab.distant_probe import grid
-from tools import reader_candidate as candidate
+from tools import images, reader_candidate as candidate
 
 
 HOST = 0xff060000
@@ -116,7 +117,7 @@ def calibrate(sim):
             raise ValueError(f"incorrect second-lowest calibration for bank {bank}")
 
 
-def verify(out, symbols, name, rows):
+def verify(out, symbols, name, rows, *, signature=candidate.SIGNATURE, silent=False):
     cmd = ["qemu-system-sparc", "-M", "none", "-cpu", "LEON3", "-m", "4G", "-S",
            "-display", "none", "-nic", "none", "-gdb", "stdio", "-device",
            "loader,file=reader.text,addr=0,cpu-num=0,force-raw=on"]
@@ -127,15 +128,33 @@ def verify(out, symbols, name, rows):
             calibrate(sim)
             pairs = zip(rows, confirmed_retry.predictions(rows), strict=True)
             for scan, (row, expected) in enumerate(pairs, candidate.BASELINE + 1):
-                pulse = sim.advance(scan, [v + d for v, d in zip(baseline(scan), row, strict=True)])
+                # Fixed-input probes must generate their own deltas on a quiet panel.
+                samples = baseline(scan)
+                if "FIXED_INPUT" not in symbols:
+                    samples = [v + d for v, d in zip(samples, row, strict=True)]
+                pulse = sim.advance(scan, samples)
                 host = sim.read(HOST, 56)
-                if (struct.unpack_from(">II", host, 48) != (candidate.SIGNATURE, scan)
+                if (struct.unpack_from(">II", host, 48) != (signature, scan)
                         or multi.decode(struct.unpack_from(">6I", host)) != (scan, expected.report)
-                        or pulse != expected.pulse):
+                        or pulse != (expected.pulse and (not silent or bool(expected.report[0])))):
                     raise ValueError(f"{name} scan {scan}: signature, heartbeat, report or IRQ mismatch")
         finally:
             proc.kill()
     print(name, len(rows), "scans matched")
+
+
+def single_clear(out, symbols):
+    rows = delivery.single_grids()
+    verify(out, symbols, "reader", rows)
+    for name, signature in (("single_clear", 0x47534c63), ("single_clear_missing", 0x47534c64)):
+        images.assemble(out, name)
+        shutil.copyfile(out / f"{name}.text", out / "reader.text")
+        listing = subprocess.check_output(["llvm-nm", "-a", out / f"{name}.o"], text=True)
+        fields = (line.split() for line in listing.splitlines())
+        labels = {parts[2]: int(parts[0], 16) for parts in fields if len(parts) == 3}
+        if "FIXED_INPUT" not in labels:
+            raise ValueError(f"{name} must use fixed inputs")
+        verify(out, labels, name, rows, signature=signature, silent=name.endswith("_missing"))
 
 
 def protocol():
@@ -148,12 +167,16 @@ def protocol():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--all", action="store_true", help="run all fixed controls and 95 full-grid recordings")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--single-clear", action="store_true", help="check the reader and both delivery probes")
+    group.add_argument("--all", action="store_true", help="run all fixed controls and 95 full-grid recordings")
     args = parser.parse_args()
     with TemporaryDirectory() as tmp:
         out = Path(tmp)
         packed, symbols = candidate.build(out)
         (out / "reader.text").write_bytes(candidate.decode(packed))
+        if args.single_clear:
+            return single_clear(out, symbols)
         verify(out, symbols, "protocol", protocol())
         cases = confirmed_retry.cases() if args.all else confirmed_retry.timing_cases()
         counts = [len(protocol())]

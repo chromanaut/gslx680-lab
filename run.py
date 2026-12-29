@@ -65,7 +65,8 @@ def read_grid_reply(port):
 
 
 def command(port, op, *, drift_block=False, grid=False):
-    port.write(op.encode())
+    # Each command character is one wire byte, including delivery codes above 127.
+    port.write(op.encode("latin-1"))
     if grid:
         data = read_grid_reply(port)
     elif drift_block:
