@@ -8357,3 +8357,66 @@ strong report bypasses that check. A distance check on return could
 catch the corner jumps but would still miss the nearby merges.
 Test release timing and the transition back to strong reports before
 putting continuation in the controller.
+
+## 188. Can a strong return distinguish a tap from a swipe?
+
+Distance caught every distant handoff in the
+[controlled replay](docs/experiments/tracking.md#188-check-the-return-from-weak-to-strong-contact).
+Nearby taps were harder. A limit on the signal rise worked for
+the original fixed tap strength but missed weaker returns. All
+results are offline. The controller still uses its original onset
+and release behavior.
+
+### How long to continue
+
+Experiment 186 filled 23 clear scans in ten gaps across five marked
+A4 swipes. The longest gap lasted eight scans. A cap counts consecutive
+weak reports. Expiry releases the finger until a strong signal returns.
+
+| Cap in scans | Split swipes / 12 | Clear scans left / 23 | Extra scans at stroke ends | Merged near / 84 | Merged corner / 84 |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 3 | 13 | 4 | 4 | 4 |
+| 2 | 2 | 9 | 7 | 7 | 7 |
+| 4 | 2 | 5 | 13 | 13 | 13 |
+| 6 | 1 | 2 | 18 | 18 | 18 |
+| 8 or uncapped | 0 | 0 | 18 | 18 | 18 |
+
+### When strong contact returns
+
+Buffer one report. If the next ordinary point moves more than
+one electrode pitch, publish a lift in the pending weak slot.
+Also try rejecting a rise above the stated limit, measured from
+the last weak peak. Every rule below separated all 84 corner
+taps. Each delays **all reports by one scan**, including first
+touch and release. Counts below align reports to their input scans.
+
+| Return check | Split swipes / 12 | Clear scans left / 23 | Merged near at 300 / 84 | Would merge at 238 / 18 |
+|---|---:|---:|---:|---:|
+| Distance only | 0 | 0 | 18 | 18 |
+| Also limit rise to 64 | 3 | 4 | 0 | 2 |
+| 90 | 0 | 0 | 0 | 12 |
+| 128 | 0 | 0 | 2 | 17 |
+| 180 | 0 | 0 | 16 | 18 |
+
+The last column varies only the first peak in the return check
+for the 18 nearby taps that Motion joined. The four paced Lite
+taps began at 510, 677, 708 and 238. At 90, the three higher values
+would all separate. The weakest would often look like continued
+motion. These are constructed timings. **All four actual Lite taps
+remained separate** under every rule. After alignment, all Lite
+reports and pulses matched Motion, including the unresolved
+[possible bounce](#187-can-a-swipe-swallow-the-next-tap).
+
+No single maximum rise can satisfy both examples below with the
+one-pitch distance check.
+
+- On marked A4 stroke 10, scans 507–508 rose from 166 to 252.
+  Preserving that stroke requires accepting an increase of 86.
+- On stroke 11, the first extra point at scan 764 peaked at 179.
+  A nearby tap starting at 238 would rise by just 59. Rejecting it
+  requires a limit below 59. Both steps fit within one pitch.
+
+A rejected return provides one clear report. If the reader misses
+that report, it can follow the same ID into the new tap. Test
+missed releases and weaker nearby contacts before choosing a
+controller rule.

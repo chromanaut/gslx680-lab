@@ -81,7 +81,7 @@ def gap_signals(original, frames):
                for f in frames[left.last + 1:right.first]]
 
 
-def tap_cases():
+def tap_inputs():
     """Keep real stroke tails, then replace the rest with one synthetic, unambiguous tap."""
     path = EXAMPLES / "swipe-grid-a4.log.gz"
     for n, (_, frames) in enumerate(swipe_grid.strokes(path), 1):
@@ -97,16 +97,22 @@ def tap_cases():
             for label, cell in (("near", near), ("corner", GRID[0])):
                 # This is a replacement, not a sum of two different calibrations.
                 trial = rows[:start] + [grid(contact=(cell,))] * 4 + [grid()] * 2
-                before = list(predictions(trial, model=Confirmed()))
-                after = list(project(trial, before, "Motion"))
-                old, new, gaps, _ = compare(before, after)
-                if old[-1].first != start or old[-2].last != last or old[-1].last != start + 3:
-                    raise ValueError("expected an isolated tap after the original stroke")
-                merged = gaps[-1][1] == 0
-                if merged != (new[-1].first < start):
-                    raise ValueError("inconsistent tap boundary")
-                jump = merged and distance((x, y), after[start].report[0][0][1]) > PITCH
-                yield n, gap, label, merged, jump
+                yield n, gap, label, trial, start, (x, y)
+
+
+def tap_cases():
+    for n, gap, label, trial, start, previous in tap_inputs():
+        last = start - gap - 1
+        before = list(predictions(trial, model=Confirmed()))
+        after = list(project(trial, before, "Motion"))
+        old, new, gaps, _ = compare(before, after)
+        if old[-1].first != start or old[-2].last != last or old[-1].last != start + 3:
+            raise ValueError("expected an isolated tap after the original stroke")
+        merged = gaps[-1][1] == 0
+        if merged != (new[-1].first < start):
+            raise ValueError("inconsistent tap boundary")
+        jump = merged and distance(previous, after[start].report[0][0][1]) > PITCH
+        yield n, gap, label, merged, jump
 
 
 def main():

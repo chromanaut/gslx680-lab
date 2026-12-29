@@ -383,6 +383,17 @@ Use `--all` for the full controls and both readers' recordings.
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
 
+### Strong returns after weak contact
+
+Compare [time limits and buffered return checks](experiments/tracking.md#188-check-the-return-from-weak-to-strong-contact).
+The final four columns count nearby merges at each recorded Lite
+tap strength, with geometry and timing held fixed.
+
+```sh
+python3 -m lab.swipe_return
+python3 -m unittest tests.test_swipe_return
+```
+
 ### Swipes followed by taps
 
 Compare [fresh Lite recordings and controlled tap placements](experiments/tracking.md#187-test-continuation-on-new-swipes-and-immediate-taps).
