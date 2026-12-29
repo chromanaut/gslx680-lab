@@ -26,10 +26,14 @@ PACED = tuple(tuple(f"{edge.capitalize()}. {action.format(direction)}." for edge
               for action in ("Swipe {}", "Flick {}", "Swipe {}, then tap")
               for pair in (DIRECTIONS[:2], DIRECTIONS[2:]))
 
+GLIDE = "Glide. Swipe right, finish lightly."
+RETAP = "Retap. Swipe right, lift and tap lightly."
+
 SCHEDULES = {
     "retry-swipes": (PATHS, CUES),
     "retry-holdout": (HOLDOUT, CUES),
     "retry-paced": (PACED, PACED_CUES),
+    "retry-delivery": (((GLIDE, RETAP), (RETAP, GLIDE)) * 2, PACED_CUES),
     "retry-right": ((("Left. Flick right.",) * 2,) * 2, PACED_CUES),
 }
 

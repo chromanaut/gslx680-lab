@@ -383,6 +383,19 @@ Use `--all` for the full controls and both readers' recordings.
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
 
+### Release delivery between contacts
+
+Replay the [Lite swipes and constructed returns](experiments/tracking.md#189-test-release-delivery-between-a-swipe-and-a-tap).
+`first` reads the first clear and `second` misses it. `alternate`
+also misses it but changes IDs between published contacts. The last
+seven columns count lost taps by the original gap in scans.
+
+```sh
+python3 -m lab.held examples/swipe-delivery-idle-a4lite.log.gz
+python3 -m lab.swipe_delivery
+python3 -m unittest tests.test_swipe_delivery
+```
+
 ### Strong returns after weak contact
 
 Compare [time limits and buffered return checks](experiments/tracking.md#188-check-the-return-from-weak-to-strong-contact).

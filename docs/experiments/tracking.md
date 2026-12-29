@@ -252,3 +252,33 @@ run. This tests the predicate at fixed geometry, without splicing
 raw grids from different panels.
 
 See the [results](../../FINDINGS.md#188-can-a-strong-return-distinguish-a-tap-from-a-swipe).
+
+## 189. Test release delivery between a swipe and a tap
+
+Run `retry-idle` then `retry-delivery` on the Lite in RAM. Discard
+an incomplete idle capture if the recorder flags a stale scan.
+For every cue start just inside the left edge at mid-height and
+swipe right to center. For Glide, ease pressure as you approach
+center, keep contact until you stop, then lift once. For Retap,
+lift at center and immediately tap there once. Alternate the
+order in successive blocks. Check the reports, IDs and pulses
+against the recorded grids before applying either rule offline.
+
+Cross each glide with each retap from this Lite. Keep the original
+stroke through one to seven clear scans. Replace the rest with the
+tap's active grids at their recorded positions and two empty grids.
+These are baseline-relative samples from separate windows. No
+addition, relocation or pressure matching. Repeat with the
+[marked A4 inputs](#187-test-continuation-on-new-swipes-and-immediate-taps).
+
+Compare Motion with the [one-scan buffer](#188-check-the-return-from-weak-to-strong-contact)
+at a rise limit of 90. Align reports to input scans for scoring.
+Deliver every active report. Read either the first clear or the
+following scan, which may already contain the next touch. As a
+control, alternate IDs on successive published contacts before
+dropping the first clear. Count a tap only if the reader starts
+a new contact on its first scan and sees a lift. Score joined
+contacts and cancellations separately. Check the scan numbers
+from the older suppressed-interrupt runs independently.
+
+See the [results](../../FINDINGS.md#189-can-a-release-get-lost-between-a-swipe-and-a-tap).
