@@ -8546,3 +8546,30 @@ The [test](docs/experiments/multi-touch.md#192-compare-a-24-ms-release-timeout)
 used fixed inputs and an otherwise idle bridge. It only covers
 delivery once the controller publishes a clear. Repeat on the
 marked A4 and check reader workloads before changing the application.
+
+## 193. Does the shorter wait also work on the marked A4?
+
+**Yes. With release interrupts suppressed, the 24 ms wait kept
+128 of 128 pairs separate on the marked A4. The 30 ms wait kept
+48 separate.** Both waits preserved all 64 pairs with normal
+interrupts, without any timeout or I²C retry.
+
+| Marked A4 run | Separate at 30 ms | Separate at 24 ms | Shortest time from clear read completion to tap IRQ at 24 ms |
+|---|---:|---:|---:|
+| Normal interrupts | [64/64](examples/delivery-single-clear-a4.log.gz) | [64/64](examples/delivery-single-clear-24-a4.log.gz) | 16.236 ms |
+| Ascending delay | [25/64](examples/delivery-delay-up-a4.log.gz) | [64/64](examples/delivery-delay-up-24-a4.log.gz) | 2.669 ms |
+| Descending delay | [23/64](examples/delivery-delay-down-a4.log.gz) | [64/64](examples/delivery-delay-down-24-a4.log.gz) | 2.648 ms |
+
+At 30 ms, an extra 2 ms joined 5 of 16 pairs on the marked A4
+and none on the [Lite](#191-how-much-delay-hides-a-one-scan-release).
+At 2.5 ms the counts were 11 and 2. All 80 marked A4 joins read
+the tap twice and caught the final lift one scan late.
+
+At 24 ms, all 256 timeout reads on each device caught the first
+clear scan. Neither had stale reports or retries. The smallest
+interval before the tap interrupt was 2.648 ms here and 3.027 ms
+on the [Lite](#192-does-a-24-ms-timeout-preserve-the-release).
+The [bridge tests](docs/experiments/multi-touch.md#193-compare-both-release-timeouts-on-the-marked-a4)
+used fixed contacts and imposed delays. Check 24 ms during real
+page turns, menu transitions and wake before adopting it. The
+timeout can only recover a release the controller publishes.
