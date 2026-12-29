@@ -8522,3 +8522,27 @@ publishes before the interrupt. The bridge imposed delays and ran
 without the reader UI, so these counts cannot predict a failure rate
 while reading. Try an earlier timeout and check for stale reads on
 both readers before changing the application.
+
+## 192. Does a 24 ms timeout preserve the release?
+
+**Yes on this Lite.** Shortening the bridge's wait by 6 ms kept
+all 128 delayed pairs separate. The same two [30 ms sweeps](#191-how-much-delay-hides-a-one-scan-release)
+joined 64 pairs. With normal interrupts, the shorter timeout
+never fired.
+
+| Lite run | Separate at 30 ms | Separate at 24 ms | Minimum time from clear read completion to tap IRQ at 24 ms |
+|---|---:|---:|---:|
+| [Normal interrupts](examples/delivery-single-clear-24-a4lite.log.gz) | 64/64 | 64/64 | 16.480 ms |
+| [Ascending delay](examples/delivery-delay-up-24-a4lite.log.gz) | 32/64 | 64/64 | 3.250 ms |
+| [Descending delay](examples/delivery-delay-down-24-a4lite.log.gz) | 32/64 | 64/64 | 3.027 ms |
+
+With release interrupts suppressed, both sweeps read all 256
+lifts on the first clear scan, even with 5 ms added before the
+intervening read. Each of the three runs matched all 384 reports
+in the [normal control](#190-can-a-timeout-catch-a-single-clear-scan)
+without stale scans or I²C retries.
+
+The [test](docs/experiments/multi-touch.md#192-compare-a-24-ms-release-timeout)
+used fixed inputs and an otherwise idle bridge. It only covers
+delivery once the controller publishes a clear. Repeat on the
+marked A4 and check reader workloads before changing the application.
