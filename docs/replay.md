@@ -383,6 +383,20 @@ Use `--all` for the full controls and both readers' recordings.
 
 These logs contain no heatmap data. Each command prints a summary of one recording.
 
+### Swipes followed by taps
+
+Compare [fresh Lite recordings and controlled tap placements](experiments/tracking.md#187-test-continuation-on-new-swipes-and-immediate-taps).
+Each gap lists the original and remaining clear scans. The command
+without a log tests synthetic taps following recorded marked A4 strokes.
+
+```sh
+python3 -m lab.held examples/swipe-holdout-idle-a4lite.log.gz
+python3 -m lab.swipe_holdout examples/swipe-paced-a4lite.log.gz
+python3 -m lab.swipe_holdout --right examples/swipe-right-a4lite.log.gz
+python3 -m lab.swipe_holdout --pilot examples/swipe-holdout-a4lite.log.gz
+python3 -m lab.swipe_holdout
+```
+
 ### Swipe continuation and release
 
 Compare [three continuation rules](experiments/tracking.md#186-replay-swipe-continuation-against-lifts-and-retaps)

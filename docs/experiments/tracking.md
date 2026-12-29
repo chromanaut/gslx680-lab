@@ -176,3 +176,47 @@ below 100 during the original clear interval to the next touch.
 Only 20 channels are available, so this checks the cutoff alone.
 
 See the [results](../../FINDINGS.md#186-can-motion-keep-swipes-continuous-without-joining-taps).
+
+## 187. Test continuation on new swipes and immediate taps
+
+Use the [reader setup](../reader.md) and build the RAM bridge.
+Leave the Lite flat with the screen and bezel clear for both idle
+starts. Allow the reader to reboot between commands.
+
+```sh
+python run.py a4lite captures/swipe-holdout-idle-a4lite.log --held-start retry-idle
+python run.py a4lite captures/swipe-paced-a4lite.log --held-start retry-paced
+python -m lab.swipe_holdout captures/swipe-paced-a4lite.log
+python run.py a4lite captures/swipe-right-a4lite.log --held-start retry-right
+```
+
+Use one finger. Start just inside the midpoint of the named edge.
+The order is top, left, bottom, right for each set. Lift after
+each movement and wait for the next cue.
+
+1. Swipe to the center.
+2. Flick about an inch toward the center.
+3. Swipe to the center, lift and immediately tap there once.
+
+For the final command repeat only the flick from the left four times.
+The paced run gives two cues per 1,025-scan start, 480 scans apart.
+Verify recorded positions, IDs and interrupts and replay the frozen
+[Motion rule](tracking.md#186-replay-swipe-continuation-against-lifts-and-retaps)
+from calibration. Count runs and clear scans in each gap before and
+after projection. Compare the final report index and count consecutive
+steps over one pitch on either axis. Fast motion alone can exceed a
+pitch. Check the path before inferring a change of finger.
+
+Keep the four-cue pilot separate. Some gestures crossed cue boundaries,
+so [replay](../replay.md#swipes-followed-by-taps) scores whole blocks.
+An unrecorded gesture gives no evidence about detection.
+
+For a controlled stress test, take each marked A4 stroke from Experiment
+185 through its final original report and retain one to seven subsequent
+scans. Replace the rest with a four-scan tap at 300 on one electrode
+and two clear scans. Use the electrode nearest the last projected point
+and, separately, the upper left corner. Require an isolated tap under
+the original rule. Score a merge if projection removes every intervening
+clear report. These constructed inputs test boundaries, not human timing.
+
+See the [results](../../FINDINGS.md#187-can-a-swipe-swallow-the-next-tap).
