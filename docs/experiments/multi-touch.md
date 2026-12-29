@@ -2,10 +2,10 @@
 
 [Experiment index](README.md#multi-touch-reports-and-gestures) · [Offline replay](../replay.md) · [Reader setup](../reader.md)
 
-Each experiment starts with an offline replay. Use the counter build to collect new data.
+Each experiment starts with an offline replay. Use the counter build for bridge captures. [Experiment 194](#194-check-release-timing-in-the-reader) uses a separate reader app.
 Run commands from the repository root.
 
-> Before a hardware run, [test the connection](../reader.md#1-test-the-connection-with-the-sparc-counter). Keep USB connected and skip the ESP-IDF flash commands.
+> Before a bridge run, [test the connection](../reader.md#1-test-the-connection-with-the-sparc-counter). Keep USB connected and skip the ESP-IDF flash commands.
 
 ## 49. Read two fingers and Home in one burst
 
@@ -393,3 +393,67 @@ joins at each delay and check that the shorter wait preserves
 both lifts at the original scan numbers. Replay the
 [results](../../FINDINGS.md#193-does-the-shorter-wait-also-work-on-the-marked-a4)
 with `python3 -m unittest tests.test_release_timeout`.
+
+## 194. Check release timing in the reader
+
+Replay the [Lite run](../../examples/reader-load-24-a4lite.log.gz)
+and compare the [results](../../FINDINGS.md#194-can-the-lite-still-read-both-releases-during-page-turns).
+
+```sh
+python3 -m lab.reader_load examples/reader-load-24-a4lite.log.gz
+python3 -m unittest tests.test_reader_load
+```
+
+The [diagnostic patch](reader-load.patch) applies to
+[Biblionaut ffd752fa](https://github.com/chromanaut/biblionaut/tree/ffd752faca84c08f430a1d916eb97b449539298d).
+Use a separate checkout of that revision with its ESP-IDF environment
+and LLVM tools available. From the lab root, set `READER` to that checkout.
+
+```sh
+git -C "$READER" apply "$PWD/docs/experiments/reader-load.patch"
+python3 - "$READER" <<'ASSEMBLE'
+from pathlib import Path
+import sys
+from tools.images import assemble
+
+out = Path(sys.argv[1]).resolve() / "build"
+out.mkdir(exist_ok=True)
+(out / "gslx680.bin").write_bytes(assemble(out, "single_clear_missing"))
+ASSEMBLE
+(cd "$READER" && tools/idf --board eegoreada4 -DBN_BOOK_VIEWER=ON build)
+```
+
+**This build replaces the reader app if flashed.** It ignores real
+touches and navigates automatically at every boot. The offline replay
+needs no reader. For a hardware repeat, use a test reader with a book
+open before its last page. The viewer may update reading history.
+Verify the device and partition layout, save and verify the installed
+app, and use only the matching app partition for the diagnostic.
+Keep USB connected and leave the keys and panel alone. Capture about
+43 seconds from reboot with Biblionaut's `bn-trace --seconds 43 PORT`.
+Restore the original app even on failure and check its boot identity
+and touch status. Keep the raw log private. Extract only numeric records
+from the decoded trace for replay.
+
+```sh
+sed -nE 's/^.* log  LAB ([DBE] [0-9 ]+)$/\1/p' reader.log | gzip -n > reader-load.log.gz
+python3 -m lab.reader_load reader-load.log.gz
+```
+
+The [fixed program](../../firmware/single_clear_missing.s) starts on
+scan 25 and repeats every eight scans. Require a down, two unchanged
+reads, a lift, another down and a lift at offsets 0–5. Only active
+scans raise interrupts. Require the two timeout reads to start at
+least 24,000 µs after the preceding read ends. Reject stale scans,
+retries, gaps, or an interrupt arriving before the previous read ends.
+
+- `D` records the sequence, IRQ time (zero on timeout), read start,
+  read end, scan number, burst count and event kind (3 down, 0 unchanged,
+  5 lift). All times use the same microsecond clock.
+- `B` and `E` record the action index, time, menu visibility and
+  whether the page differs from the starting page. The reader issues
+  Down, Up, Confirm and Back three times through the viewer's input
+  handler. Each action must reach its expected page or menu state
+  with the panel idle before the next. Require at least one entire
+  lift read inside each interval. Match by timestamps because the
+  reader drains touch records asynchronously.

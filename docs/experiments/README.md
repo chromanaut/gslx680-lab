@@ -120,6 +120,7 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [191. Delay the release read](multi-touch.md#191-delay-the-release-read) | [How much delay hides a one-scan release?](../../FINDINGS.md#191-how-much-delay-hides-a-one-scan-release) |
 | [192. Compare a 24 ms release timeout](multi-touch.md#192-compare-a-24-ms-release-timeout) | [Does a 24 ms timeout preserve the release?](../../FINDINGS.md#192-does-a-24-ms-timeout-preserve-the-release) |
 | [193. Compare both release timeouts on the marked A4](multi-touch.md#193-compare-both-release-timeouts-on-the-marked-a4) | [Does the shorter wait also work on the marked A4?](../../FINDINGS.md#193-does-the-shorter-wait-also-work-on-the-marked-a4) |
+| [194. Check release timing in the reader](multi-touch.md#194-check-release-timing-in-the-reader) | [Can the Lite still read both releases during page turns?](../../FINDINGS.md#194-can-the-lite-still-read-both-releases-during-page-turns) |
 
 ## Startup timing and calibration
 
