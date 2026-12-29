@@ -8573,3 +8573,35 @@ The [bridge tests](docs/experiments/multi-touch.md#193-compare-both-release-time
 used fixed contacts and imposed delays. Check 24 ms during real
 page turns, menu transitions and wake before adopting it. The
 timeout can only recover a release the controller publishes.
+
+## 194. Can the Lite still read both releases during page turns?
+
+**Yes, with a 24 ms one-shot timer.** The [Lite recording](examples/reader-load-24-a4lite.log.gz)
+kept all 276 complete pairs separate. The touch task caught all
+552 lifts on the first clear scan despite both release interrupts
+being suppressed. It saw every expected active scan, including three
+more at the end of the capture. All 1,659 reads succeeded in one burst.
+
+The lab bridge runs at 1,000 ticks per second. The A4 reader build
+runs at 100. Changing `pdMS_TO_TICKS(30)` to `pdMS_TO_TICKS(24)`
+would give two ticks, a nominal wait of 10–20 ms depending on tick
+phase. That can expire before the next scan. The diagnostic used
+`esp_timer_start_once` while a contact was active and retained the
+interrupt path. The measured gap from the previous read's completion
+to the timeout read was 24.049–24.202 ms. The shortest interval from
+finishing the intervening clear to the tap interrupt was 7.171 ms.
+
+| Viewer action, three repetitions each | Reads wholly inside the transition | Of those, first-clear lifts |
+|---|---:|---:|
+| Next page | 223 | 74 |
+| Previous page | 206 | 70 |
+| Open menu | 85 | 27 |
+| Close menu | 145 | 48 |
+
+The [reader diagnostic](docs/experiments/multi-touch.md#194-check-release-timing-in-the-reader)
+ran on USB power. Button events drove the viewer while fixed contacts
+exercised the touch driver separately. No extra read delay was imposed.
+These results cover real display and book work with a known scan sequence.
+They leave battery wake, the marked A4 under load and actual finger
+gestures to check. A timer cannot recover a clear the controller never
+published. Neither the reader default nor the release image changed.

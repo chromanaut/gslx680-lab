@@ -1,0 +1,264 @@
+diff --git a/core/include/core/release_probe.h b/core/include/core/release_probe.h
+new file mode 100644
+index 00000000..0d07e3d6
+--- /dev/null
++++ b/core/include/core/release_probe.h
+@@ -0,0 +1,21 @@
++#pragma once
++
++#include <array>
++#include <atomic>
++#include <cstdint>
++
++// Experiment 194. One touch task writes, one reader task drains to USB.
++namespace bn::probe {
++struct Sample {
++  std::uint32_t sequence, irq, start, end, scan, attempts, kind;
++};
++inline std::array<Sample, 128> samples{};
++inline std::atomic<unsigned> produced{}, consumed{};
++inline void Push(Sample s) {
++  const auto pos = produced.load();
++  if (pos - consumed.load() < samples.size()) {
++    samples[pos % samples.size()] = s;
++    produced.store(pos + 1);
++  }
++}
++}  // namespace bn::probe
+diff --git a/app/firmware/gslx680.cmake b/app/firmware/gslx680.cmake
+index 292dd3b9..6f527895 100644
+--- a/app/firmware/gslx680.cmake
++++ b/app/firmware/gslx680.cmake
+@@ -1,34 +1,7 @@
+-# Only the A4 needs a SPARC assembler. Homebrew keeps LLVM off PATH, and so do
+-# LLVM's own packages for Ubuntu (tools/setup-ubuntu.sh), which put each major
+-# version in a directory of its own.
+-file(STRINGS "${bn_root}/tools/llvm-version" gsl_llvm_version LIMIT_COUNT 1)
+-set(gsl_llvm_paths /opt/homebrew/opt/llvm/bin /usr/local/opt/llvm/bin "/usr/lib/llvm-${gsl_llvm_version}/bin")
+-find_program(gsl_mc llvm-mc PATHS ${gsl_llvm_paths} NO_CMAKE_FIND_ROOT_PATH REQUIRED)
+-find_program(gsl_objcopy llvm-objcopy PATHS ${gsl_llvm_paths} NO_CMAKE_FIND_ROOT_PATH REQUIRED)
+-
+-include("${bn_root}/cmake/BnDownload.cmake")
+-set(gsl_version "v0.2.1")
+-set(gsl_source "gslx680-a4-${gsl_version}")
+-bn_download("https://github.com/chromanaut/gslx680-lab/releases/download/${gsl_version}/${gsl_source}.tar.gz"
+-            "b5b6c7614c6af77fb164ff4cdb8e23d7bdbcafd2b29c798939a65ea4b76619cb" gsl_archive)
+-set(gsl_dir "${CMAKE_CURRENT_BINARY_DIR}/${gsl_source}")
+-file(ARCHIVE_EXTRACT INPUT "${gsl_archive}" DESTINATION "${CMAKE_CURRENT_BINARY_DIR}")
+-idf_build_get_property(gsl_python PYTHON)
+-set(gsl_packer "${CMAKE_CURRENT_LIST_DIR}/pack_gslx680.py")
+-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${gsl_packer}")
+-execute_process(
+-  COMMAND "${gsl_mc}" -triple=sparc -filetype=obj -I firmware firmware/combined.s -o combined.o
+-  WORKING_DIRECTORY "${gsl_dir}" COMMAND_ERROR_IS_FATAL ANY)
+-execute_process(
+-  COMMAND "${gsl_objcopy}" -O binary -j .text combined.o combined.text
+-  WORKING_DIRECTORY "${gsl_dir}" COMMAND_ERROR_IS_FATAL ANY)
+-execute_process(
+-  COMMAND "${gsl_python}" "${gsl_packer}" combined.text gslx680.bin
+-  WORKING_DIRECTORY "${gsl_dir}" COMMAND_ERROR_IS_FATAL ANY)
+-
+-# Require the exact 22 pages from the pinned release.
+-file(SHA256 "${gsl_dir}/gslx680.bin" gsl_hash)
+-if(NOT gsl_hash STREQUAL "e8bb0a02196e87552b1972ec6edb425032e7e41e27b14cc7e46de3879b525e32")
+-  message(FATAL_ERROR "Unexpected packed GSLX680 program: ${gsl_hash}")
++# Experiment 194 only. Repeating fixed contacts, no release interrupts.
++set(probe "${bn_root}/build/gslx680.bin")
++file(SHA256 "${probe}" gsl_hash)
++if(NOT gsl_hash STREQUAL "64a5d2af25f6dc0e45388b20917f8da8c9c3e48552779417451bce923e75694f")
++  message(FATAL_ERROR "Expected single_clear_missing")
+ endif()
+-target_add_binary_data(${COMPONENT_LIB} "${gsl_dir}/gslx680.bin" BINARY RENAME_TO kGslx680Program)
++target_add_binary_data(${COMPONENT_LIB} "${probe}" BINARY RENAME_TO kGslx680Program)
+diff --git a/hw/eegoreada4/gslx680.cpp b/hw/eegoreada4/gslx680.cpp
+index 62bb543c..e2d755c9 100644
+--- a/hw/eegoreada4/gslx680.cpp
++++ b/hw/eegoreada4/gslx680.cpp
+@@ -14,8 +14,8 @@ namespace {
+
+ using Port = Gslx680::Port;
+ using Burst = std::array<std::uint8_t, 24>;
+-constexpr std::uint32_t kSignature = 0x47534C47;
+-constexpr std::uint32_t kBaselineScans = 64;
++constexpr std::uint32_t kSignature = 0x47534C64;
++constexpr std::uint32_t kBaselineScans = 16;
+ constexpr std::uint32_t kHome = 0x03A01020;
+
+ std::uint32_t Word(std::span<const std::uint8_t> bytes, std::size_t offset) noexcept {
+diff --git a/hw/eegoreada4/gslx680.h b/hw/eegoreada4/gslx680.h
+index 422ae828..1ca72280 100644
+--- a/hw/eegoreada4/gslx680.h
++++ b/hw/eegoreada4/gslx680.h
+@@ -16,7 +16,7 @@ namespace bn::hw {
+ class Gslx680 {
+  public:
+   static constexpr std::size_t kPageBytes = 129;  // Page number and 128 bytes.
+-  static constexpr std::size_t kProgramBytes = 22 * kPageBytes;
++  static constexpr std::size_t kProgramBytes = 43 * kPageBytes;
+
+   class Port {
+    public:
+diff --git a/hw/eegoreada4/touch.cpp b/hw/eegoreada4/touch.cpp
+index 0019a194..8fcab06e 100644
+--- a/hw/eegoreada4/touch.cpp
++++ b/hw/eegoreada4/touch.cpp
+@@ -19,6 +19,8 @@
+ #include <utility>
+
+ #include "core/input.h"
++#include "core/release_probe.h"
++#include <cstring>
+ #include "core/metrics.h"
+ #include "eegoreada4/board.h"
+ #include "eegoreada4/gslx680.h"
+@@ -35,7 +37,13 @@ namespace {
+
+ constexpr gpio_num_t kReset = GPIO_NUM_3;
+ constexpr gpio_num_t kInterrupt = GPIO_NUM_9;
+-constexpr TickType_t kCheckRelease = pdMS_TO_TICKS(30);
++static_assert(pdMS_TO_TICKS(24) == 2);
++esp_timer_handle_t timer{};
++std::atomic<std::uint32_t> rise{};
++std::uint32_t scan{}, attempts{}, sequence{};
++void Timeout(void* context) noexcept {
++  xSemaphoreGive(static_cast<SemaphoreHandle_t>(context));
++}
+ core::Counter failures{"touch_failed"};
+ std::atomic<bool> parking{false};
+
+@@ -45,6 +53,7 @@ StaticSemaphore_t storage{};
+ std::atomic<SemaphoreHandle_t> pending{nullptr};
+
+ void OnReport(void* context) noexcept {
++  rise.store(static_cast<std::uint32_t>(esp_timer_get_time()));
+   BaseType_t wake = pdFALSE;
+   xSemaphoreGiveFromISR(static_cast<SemaphoreHandle_t>(context), &wake);
+   if (wake == pdTRUE) {
+@@ -150,8 +159,13 @@ bool EegoreadTouch::Write(std::uint8_t reg, std::span<const std::uint8_t> data)
+ }
+
+ bool EegoreadTouch::Read(std::uint8_t reg, std::span<std::uint8_t> data) noexcept {
+-  return !parking.load() &&
+-         i2c_master_transmit_receive(device_, &reg, 1, data.data(), data.size(), kBoardI2cTimeoutMs) == ESP_OK;
++  const bool ok = !parking.load() &&
++      i2c_master_transmit_receive(device_, &reg, 1, data.data(), data.size(), kBoardI2cTimeoutMs) == ESP_OK;
++  if (ok && reg == 0x80 && data.size() == 24) {
++    ++attempts;
++    std::memcpy(&scan, data.data() + 16, sizeof scan);
++  }
++  return ok;
+ }
+
+ bool EegoreadTouch::Start() noexcept {
+@@ -173,6 +187,11 @@ bool EegoreadTouch::Start() noexcept {
+     return false;
+   }
+   attached_ = true;
++  esp_timer_create_args_t args{};
++  args.callback = Timeout;
++  args.arg = ready;
++  args.name = "release";
++  ESP_ERROR_CHECK(esp_timer_create(&args, &timer));
+   pending.store(ready);
+   return WakeChipOnTouch();
+ }
+@@ -180,11 +199,28 @@ bool EegoreadTouch::Start() noexcept {
+ bool EegoreadTouch::Stopped() const noexcept { return parking.load() || controller_.Failed(); }
+
+ std::optional<core::InputEvent> EegoreadTouch::Next() noexcept {
+-  xSemaphoreTake(pending.load(), controller_.Active() ? kCheckRelease : portMAX_DELAY);
+-  if (parking.load()) {
+-    return std::nullopt;
++  const auto active = controller_.Active();
++  const auto deadline = esp_timer_get_time() + 24000;
++  if (active) {
++    ESP_ERROR_CHECK(esp_timer_start_once(timer, 24000));
++  }
++  std::uint32_t irq = 0;
++  do {
++    xSemaphoreTake(pending.load(), portMAX_DELAY);
++    irq = rise.exchange(0);
++    // Ignore an already dispatched callback from the preceding wait.
++  } while (!parking.load() && !irq && (!active || esp_timer_get_time() < deadline));
++  if (active) {
++    (void)esp_timer_stop(timer);
++  }
++  if (!parking.load()) {
++    attempts = scan = 0;
++    const auto start = static_cast<std::uint32_t>(esp_timer_get_time());
++    const auto event = controller_.Read(*this, start);
++    const auto end = static_cast<std::uint32_t>(esp_timer_get_time());
++    probe::Push({++sequence, irq, start, end, scan, attempts, event ? unsigned(event->kind) : 0U});
+   }
+-  return controller_.Read(*this, static_cast<std::uint64_t>(esp_timer_get_time()));
++  return std::nullopt;  // Never route the fixed contacts to the application.
+ }
+
+ void EegoreadTouch::Stop() noexcept {
+diff --git a/reader/src/book_viewer.cpp b/reader/src/book_viewer.cpp
+index 90909546..d5d52db2 100644
+--- a/reader/src/book_viewer.cpp
++++ b/reader/src/book_viewer.cpp
+@@ -11,6 +11,7 @@
+ #include <utility>
+
+ #include "core/log_line.h"
++#include "core/release_probe.h"
+ #include "core/storage.h"
+ #include "core/trace.h"
+ #include "draw/font.h"
+@@ -877,11 +878,54 @@ bool BookViewer::Idle() const noexcept {
+ }
+
+ void BookViewer::Tick() noexcept {
++  while (probe::consumed.load() != probe::produced.load()) {
++    const auto pos = probe::consumed.load();
++    const auto s = probe::samples[pos % probe::samples.size()];
++    probe::consumed.store(pos + 1);
++    core::LogLine line;
++    line.Text("LAB D ").Number(s.sequence).Text(" ").Number(s.irq).Text(" ").Number(s.start)
++        .Text(" ").Number(s.end).Text(" ").Number(s.scan).Text(" ").Number(s.attempts).Text(" ").Number(s.kind);
++    stream_.SendText(line.View());
++  }
+   if (state_ != State::kReady) {
+     return;
+   }
+   const std::uint64_t now = clock_.NowUs();
+   const std::uint64_t until = now + kSliceUs;
++  // Drive the viewer separately, after a settled book page. Require a page
++  // change before reversing direction and the original page before opening a menu.
++  static unsigned step = 0;
++  static bool waiting = false;
++  static std::uint64_t probeAfter = 5000000;
++  static std::size_t chapter = 0;
++  static ChapterPlace place{};
++  if (step < 12 && now >= probeAfter && page_.Exists() && page_.Note() == Note::kNone &&
++      input_.Empty() && !needsShow_ && !display_.Busy() && !display_.WaitingForTurn() && panel_.Idle() &&
++      (phase_ == Phase::kIdle || (phase_ == Phase::kMenu && menuShown_))) {
++    using B = core::Button;
++    constexpr B buttons[]{B::kDown, B::kUp, B::kConfirm, B::kBack};
++    const unsigned action = step % 4;
++    const bool menu = phase_ == Phase::kMenu;
++    if (!step && !waiting) {
++      chapter = page_.Chapter();
++      place = page_.First();
++    }
++    const bool moved = chapter != page_.Chapter() || place != page_.First();
++    if (menu == (waiting ? action == 2 : action == 3) && moved == (waiting ? action == 0 : action == 1)) {
++      core::LogLine line;
++      line.Text(waiting ? "LAB E " : "LAB B ").Number(step).Text(" ").Number(now)
++          .Text(" ").Number(menu).Text(" ").Number(moved);
++      stream_.SendText(line.View());
++      if (!waiting) {
++        OnInput({.timeUs = now, .button = buttons[action]});
++        probeAfter = now + 100000;
++      } else {
++        ++step;
++        probeAfter = now + 850000;
++      }
++      waiting = !waiting;
++    }
++  }
+   // Keep the panel's power-off deadline running even if the queued turn
+   // takes us into a long chapter import or picture decode.
+   if (display_.WaitingForTurn()) {
