@@ -7,7 +7,7 @@ import struct
 import subprocess
 from tempfile import TemporaryDirectory
 
-from lab import budget, view
+from lab import budget, combined, delivery, view
 from lab.coordinates import GRID
 from lab.paths import EXAMPLES, TEMPLATES
 from tools import images, reader_candidate
@@ -217,13 +217,17 @@ def check_independent(out):
         if probe[i:i+4] != probe8[i:i+4]
     ] != expected:
         raise SystemExit("Unexpected changes between boundary probes")
-    # Experiment 52 changes only the B0 signature and the release IRQ decision.
-    normal = (out / "combined_replay.text").read_bytes()
-    missing = (out / "combined_missing.text").read_bytes()
-    changes = [(normal[i:i+4].hex(), missing[i:i+4].hex()) for i in range(0, len(normal), 4)
-               if normal[i:i+4] != missing[i:i+4]]
-    if len(normal) != len(missing) or changes != [("9001e013", "9001e014"), ("8094000f", "80940000")]:
-        raise SystemExit("Unexpected changes in the missing-release replay")
+    # Only the B0 signature and release IRQ decision may change.
+    for program, silent, signature in (
+        ("combined_replay", "combined_missing", ("9001e013", "9001e014")),
+        ("single_clear", "single_clear_missing", ("9001e02e", "9001e02f")),
+    ):
+        normal = (out / f"{program}.text").read_bytes()
+        missing = (out / f"{silent}.text").read_bytes()
+        changes = [(normal[i:i+4].hex(), missing[i:i+4].hex()) for i in range(0, len(normal), 4)
+                   if normal[i:i+4] != missing[i:i+4]]
+        if len(normal) != len(missing) or changes != [signature, ("8094000f", "80940000")]:
+            raise SystemExit(f"Unexpected changes in {silent}")
     # Match the two pulse programs outside the three-instruction signaling decision.
     periodic = (out / "irq_periodic.text").read_bytes()
     touch = (out / "irq_touch.text").read_bytes()
@@ -253,8 +257,25 @@ def check_independent(out):
             raise SystemExit(f"Unexpected register write difference between {active} and {control}")
 
 
+def check_delivery(out, programs):
+    # Reconstruct exactly what the RAM bridge uploads, including zero pages.
+    chunks = programs["fixed_data"]
+    blocks = b"".join(chunks[16*i:16*i+16] for i, in struct.iter_unpack("<H", programs["fixed_pieces"]))
+    for name, rows in (("combined_inputs", None), ("delivery_inputs", delivery.grids()),
+                       ("tap_inputs", delivery.tap_grids())):
+        data = b"".join(blocks[64*i:64*i+64] for i, in struct.iter_unpack("<H", programs[name]))
+        expected = b"".join(page for _, page in struct.iter_unpack("<B128s", combined.input_pages(rows)))
+        if data != expected:
+            raise SystemExit(f"Bridge reconstruction differs for {name}")
+    packed = bytearray(programs["single_clear"])
+    for page, payload in struct.iter_unpack("<B128s", programs["silent_pages"]):
+        packed[page*129+1:(page+1)*129] = payload
+    if packed != (out / "single_clear_missing.bin").read_bytes():
+        raise SystemExit("Bridge reconstruction differs for single_clear_missing")
+
+
 def check_programs(out):
-    images.build(out, None)
+    check_delivery(out, images.build(out, None))
     check_program(out, "counter", (out / "counter.bin").read_bytes(), 1)
     check_program(out, "setup", (out / "setup.bin").read_bytes(), 2)
     check_independent(out)

@@ -101,12 +101,8 @@ static bool read_pages(unsigned addr, uint8_t* data, size_t left, unsigned chunk
 
 // Index each 64-byte write separately to share payloads in bridge RAM.
 // Snapshot and retry replays place the table at page 108, beyond the code.
-static bool fixed_table(unsigned bank, unsigned first, bool verify) {
-  enum { BANKS = 48, STRIDE = 32 * 2 * 2 };
-  _Static_assert(sizeof fixed_index == BANKS * STRIDE, "unexpected fixed bank count");
-  if (bank >= BANKS) return false;
-  const uint8_t* index = fixed_index + bank * STRIDE;
-  for (unsigned page = first; page < first + 32; ++page) {
+static bool indexed_table(const uint8_t* index, unsigned first, unsigned count, bool verify) {
+  for (unsigned page = first; page < first + count; ++page) {
     if (!verify && !set(0xf0, page, 0)) return false;
     for (unsigned reg = 0; reg < 128; reg += 64) {
       unsigned block = index[0] | (index[1] << 8);
@@ -130,6 +126,12 @@ static bool fixed_table(unsigned bank, unsigned first, bool verify) {
     }
   }
   return true;
+}
+
+static bool fixed_table(unsigned bank, unsigned first, bool verify) {
+  enum { BANKS = 48, STRIDE = 32 * 2 * 2 };
+  _Static_assert(sizeof fixed_index == BANKS * STRIDE, "unexpected fixed bank count");
+  return bank < BANKS && indexed_table(fixed_index + bank * STRIDE, first, 32, verify);
 }
 
 static bool upload_fixed(unsigned bank) { return fixed_table(bank, 32, false); }
@@ -1069,7 +1071,7 @@ static bool multi_ready(const uint32_t words[6]) {
 }
 
 // Log every burst so a replay can check both the retry decision and the payload.
-static bool multi_read(int64_t rise, bool* active) {
+static bool multi_read(int64_t rise, bool* active, uint32_t* scan) {
   uint32_t reads[4][6];
   int64_t start = esp_timer_get_time();
   for (unsigned attempt = 0; attempt < 4; ++attempt) {
@@ -1079,6 +1081,7 @@ static bool multi_read(int64_t rise, bool* active) {
     int64_t end = esp_timer_get_time();
     char line[272];
     int pos;
+    if (scan) *scan = words[4];
     if (active) {
       // A cancellation has zero screen records but still needs a clear report.
       *active = (words[0] & 0x1ff) != 0;
@@ -1105,7 +1108,8 @@ static bool multi_read(int64_t rise, bool* active) {
 
 enum {
   DELIVERY_IDLE = 0x16, DELIVERY_TOUCH, DELIVERY_NORMAL, DELIVERY_MISSING,
-  DELIVERY_TAPS = 0x09, DELIVERY_TAPS_MISSING = 0x20, DELIVERY_TAPS_SKIP = 0x7f
+  DELIVERY_TAPS = 0x09, DELIVERY_TAPS_MISSING = 0x20, DELIVERY_TAPS_SKIP = 0x7f,
+  DELIVERY_SINGLE = (char)0x90, DELIVERY_SINGLE_MISSING = (char)0x91
 };
 
 // Check the program and its advancing scan counter outside the timed interval.
@@ -1126,26 +1130,33 @@ static bool delivery_marker(uint32_t signature, bool start) {
 
 static bool delivery_capture(char cmd) {
   bool taps = cmd == DELIVERY_TAPS || cmd == DELIVERY_TAPS_MISSING || cmd == DELIVERY_TAPS_SKIP;
-  bool fixed = taps || cmd == DELIVERY_NORMAL || cmd == DELIVERY_MISSING;
+  bool single = cmd == DELIVERY_SINGLE || cmd == DELIVERY_SINGLE_MISSING;
+  bool fixed = single || taps || cmd == DELIVERY_NORMAL || cmd == DELIVERY_MISSING;
   bool missing = cmd == DELIVERY_MISSING || cmd == DELIVERY_TAPS_MISSING;
   uint32_t signature = missing ? 0x47534c49 : fixed ? 0x47534c48 : 0x47534c47;
   uint32_t marker;
   if (!read_reg(0xb0, &marker, 4) || marker != 0x47534c31 || !halt()) return false;
-  if (fixed) {
+  if (single) {
+    signature = cmd == DELIVERY_SINGLE ? 0x47534c63 : 0x47534c64;
+    if (!upload(single_clear, sizeof single_clear) ||
+        (cmd == DELIVERY_SINGLE_MISSING && !upload(silent_pages, sizeof silent_pages))) return false;
+  } else if (fixed) {
     _Static_assert(sizeof combined_replay == sizeof combined_missing &&
-                   sizeof delivery_inputs == 40 * 129 && sizeof tap_inputs == sizeof delivery_inputs,
+                   sizeof delivery_inputs == 40 * 4 && sizeof tap_inputs == sizeof delivery_inputs,
                    "unexpected delivery image size");
     if (!upload(missing ? combined_missing : combined_replay, sizeof combined_replay) ||
-        !upload(taps ? tap_inputs : delivery_inputs, sizeof delivery_inputs)) return false;
+        !indexed_table(taps ? tap_inputs : delivery_inputs, 24, 40, false)) return false;
   } else if (!upload(combined, sizeof combined)) {
     return false;
   }
-  if (!set(0xe0, 0, 800) || !listen_gpio9(GPIO_INTR_POSEDGE) ||
+  // Arm during calibration. The single-clear probe has only 16 baseline scans.
+  if (!set(0xe0, 0, single ? 150 : 800) || !listen_gpio9(GPIO_INTR_POSEDGE) ||
       !delivery_marker(signature, true)) return false;
 
   // The ESP32 owns the deadline. An idle wait returns no report and does no I2C.
   bool active = false;
   unsigned events = 0;
+  uint32_t scan = 0;
   int64_t deadline = esp_timer_get_time() + (fixed ? 13000000 : cmd == DELIVERY_IDLE ? 10000000 : 45000000);
   while (esp_timer_get_time() < deadline) {
     edge_t edge;
@@ -1161,11 +1172,14 @@ static bool delivery_capture(char cmd) {
       char line[32];
       snprintf(line, sizeof line, "K %" PRId64, edge.time);
       send_line(line);
-    } else if (!multi_read(fired ? edge.time : 0, &active)) {
+    } else if (!multi_read(fired ? edge.time : 0, &active, &scan)) {
       return false;
     }
     ++events;
-    if (fixed && events == 32 * 12) break;
+    // Stop at the last release even if a timeout missed an inner clear.
+    if (single) {
+      if (scan >= 25 + 63 * 8 + 5 && !active) break;
+    } else if (fixed && events == 32 * 12) break;
   }
   return delivery_marker(signature, false);
 }
@@ -1178,12 +1192,12 @@ typedef struct {
 } combined_row_t;
 
 static bool combined_start(char cmd) {
-  _Static_assert(sizeof combined_inputs == 40 * 129, "unexpected combined inputs");
+  _Static_assert(sizeof combined_inputs == 40 * 4, "unexpected combined inputs");
   uint32_t marker;
   if (!read_reg(0xb0, &marker, 4) || marker != 0x47534c31 || !halt()) return false;
   if (cmd == COMBINED_REPLAY) {
     if (!upload(combined_replay, sizeof combined_replay) ||
-        !upload(combined_inputs, sizeof combined_inputs)) return false;
+        !indexed_table(combined_inputs, 24, 40, false)) return false;
   } else if (!upload(combined, sizeof combined)) {
     return false;
   }
@@ -1611,6 +1625,8 @@ void app_main(void) {
       case DELIVERY_TAPS:
       case DELIVERY_TAPS_MISSING:
       case DELIVERY_TAPS_SKIP:
+      case DELIVERY_SINGLE:
+      case DELIVERY_SINGLE_MISSING:
         tag = 0;
         scanning = false;
         ok = delivery_capture(cmd);
@@ -1846,7 +1862,7 @@ void app_main(void) {
           ok = combined_row(row, tag);
           if (ok) ++row;
         } else if (tag == MULTI_REPLAY) {
-          ok = multi_read(0, NULL);
+          ok = multi_read(0, NULL, NULL);
         } else if (tag == IDS_REPLAY) {
           ok = ids_page(row);
           if (ok) ++row;

@@ -10,8 +10,17 @@ from lab import multi
 
 
 TAPS = {"taps": 0x09, "taps-missing": 0x20, "taps-skip": 0x7f}
-COMMANDS = {"idle": 0x16, "touch": 0x17, "normal": 0x18, "missing": 0x19, **TAPS}
+SINGLE = {"single-clear": 0x90, "single-clear-missing": 0x91}
+PAIRS = 64
+COMMANDS = {"idle": 0x16, "touch": 0x17, "normal": 0x18, "missing": 0x19, **TAPS, **SINGLE}
 CYCLES = 32
+
+
+def single_grids():
+    """Eight quiet scans after calibration, then repeat the same electrode."""
+    quiet = (0,) * 141
+    press = quiet[:52] + (254,) + quiet[53:]
+    return [quiet] * 8 + [press, press, press, quiet, press, quiet, quiet, quiet] * PAIRS
 
 
 def grids():
@@ -96,16 +105,54 @@ def check_tap(index, row, missing):
         raise ValueError(f"unexpected tap at pair {pair}, step {step}")
 
 
+def check_single(rows, missing):
+    """Only an intervening clear can disappear without losing an active scan."""
+    index = 0
+    for pair in range(PAIRS):
+        base = 25 + pair * 8
+        for step in range(6):
+            if index == len(rows):
+                raise ValueError("incomplete single-clear pair")
+            row = rows[index]
+            if missing and step == 3 and row.scan == base + 4:
+                continue  # The tap overwrote the only clear.
+            clear = step in (3, 5)
+            contacts = [] if clear else [(1, (288, 544))]
+            latest = 7 if missing and step == 5 else step
+            if (not base + step <= row.scan <= base + latest or row.contacts != contacts
+                    or row.home or row.cancel or (row.rise == 0) != (missing and clear)):
+                raise ValueError(f"unexpected single-clear pair {pair}, step {step}")
+            index += 1
+    if index != len(rows):
+        raise ValueError("extra single-clear reports")
+
+
+def single_summary(rows):
+    scans = {r.scan: r for r in rows}
+    bases = range(25, 25 + 8 * PAIRS, 8)
+    clears = [scans[b + 3] for b in bases if b + 3 in scans]
+    margins = [scans[r.scan + 1].rise - r.end for r in clears]
+    ends = [r for r in rows if not r.active and (r.scan - 25) % 8 >= 5]
+    result = [f"separate {len(clears)}/{PAIRS}, joined {PAIRS - len(clears)}, "
+              f"final clears on first scan {sum((r.scan - 25) % 8 == 5 for r in ends)}/{PAIRS}"]
+    if margins:
+        result.append(f"inner clear read completion to next tap IRQ "
+                      f"{min(margins)}/{median(margins):g}/{max(margins)} us (min/median/max)")
+    return result
+
+
 def verify(mode, lines):
     if mode not in COMMANDS or len(lines) < 2:
         raise ValueError("unknown or truncated delivery capture")
     fixed = mode in ("normal", "missing") or mode in TAPS
-    missing = mode in ("missing", "taps-missing")
+    missing = mode in ("missing", "taps-missing", "single-clear-missing")
     skip = mode == "taps-skip"
     signature = "47534c49" if missing else "47534c48" if fixed else "47534c47"
+    if mode in SINGLE:
+        signature = "47534c64" if missing else "47534c63"
     begin, first = marker(lines[0], "B", signature)
     finish, last = marker(lines[-1], "E", signature)
-    if begin <= 0 or first != 65 or last <= first or finish <= begin:
+    if begin <= 0 or first != (17 if mode in SINGLE else 65) or last <= first or finish <= begin:
         raise ValueError("invalid delivery interval")
     events = lines[1:-1]
     if fixed and len(events) != CYCLES * 12:
@@ -128,7 +175,7 @@ def verify(mode, lines):
         rows.append(row)
         if not (end < row.start < row.end <= finish and scan < row.scan <= last):
             raise ValueError("invalid delivery timing or scan")
-        if active and row.scan != scan + 1:
+        if active and mode not in SINGLE and row.scan != scan + 1:
             raise ValueError("skipped active scan")
         if not active and not row.active and not (skip and index % 6 == 1):
             raise ValueError("clear while idle")
@@ -144,6 +191,8 @@ def verify(mode, lines):
         active, end, scan = row.active, row.end, row.scan
     if active:
         raise ValueError("missing final release")
+    if mode in SINGLE:
+        check_single(rows, missing)
     return rows
 
 
@@ -168,6 +217,8 @@ def replay(path):
     orphan = sum(not r.active for r in rows) - len(releases)
     result = [f"{len(edges)} IRQ reads, {len(recovery)} timeouts, {sum(r.retries for r in rows)} retries, "
               f"{len(releases)} releases"]
+    if mode in SINGLE:
+        result.extend(single_summary(rows))
     if mode in TAPS:
         short = sum((r.scan - 71) % 8 == 1 for r in releases)
         total = CYCLES * 2

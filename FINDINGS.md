@@ -8462,3 +8462,28 @@ read the first clear on all 384 suppressed interrupts. Those tests
 allowed two clear scans. The constructed counts above cannot estimate
 how often the reader falls behind. Measure delivery with a single
 clear between contacts before changing firmware.
+
+## 190. Can a timeout catch a single clear scan?
+
+**Yes, on the Lite running the RAM probe.** Both runs delivered
+all 64 same-position pairs separately. Suppressing every release
+interrupt left as little as **2.081 ms** between completing the
+intervening clear read and the next tap interrupt.
+
+| Lite recording | IRQ reads | Timeout reads | Separate pairs | Clear read end to tap IRQ, min / median / max (ms) |
+|---|---:|---:|---:|---:|
+| [Normal](examples/delivery-single-clear-a4lite.log.gz) | 384 | 0 | 64/64 | 16.501 / 16.511 / 16.519 |
+| [Release IRQ suppressed](examples/delivery-single-clear-missing-a4lite.log.gz) | 256 | 128 | 64/64 | 2.081 / 2.560 / 3.029 |
+
+Every three-scan press and one-scan tap had its own lift. All
+128 timeouts read the first clear, 31.618–32.579 ms after the
+previous active read finished. Neither run needed a second I²C
+burst. The controller publishes before raising the interrupt,
+so the interval to the edge slightly overstates the time available.
+
+The [fixed inputs](docs/experiments/multi-touch.md#190-measure-delivery-across-one-clear-scan)
+isolate delivery after the controller has decided to report a lift.
+The bridge had no page rendering, menu activity or sleep transitions.
+Measure how much delay causes a join before relying on a single
+clear in a busy reader. The [weak-return ambiguity](#188-can-a-strong-return-distinguish-a-tap-from-a-swipe)
+remains a separate question.
