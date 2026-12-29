@@ -60,6 +60,7 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [22. Test the touch interrupt](interrupts.md#22-test-the-touch-interrupt) | [Can the controller signal a new report?](../../FINDINGS.md#22-can-the-controller-signal-a-new-report) |
 | [23. Read on interrupt and recover a missed release](interrupts.md#23-read-on-interrupt-and-recover-a-missed-release) | [Can the reader stop polling while idle?](../../FINDINGS.md#23-can-the-reader-stop-polling-while-idle) |
 | [24. Wake the reader from light sleep](interrupts.md#24-wake-the-reader-from-light-sleep) | [Can touch wake the reader from light sleep?](../../FINDINGS.md#24-can-touch-wake-the-reader-from-light-sleep) |
+| [196. Check reader wake on battery](interrupts.md#196-check-reader-wake-on-battery) | [Does touch wake the marked A4 on battery?](../../FINDINGS.md#196-does-touch-wake-the-marked-a4-on-battery) |
 
 ## Baseline drift, startup and lift recovery
 
