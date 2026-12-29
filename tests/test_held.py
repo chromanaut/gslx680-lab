@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from lab import held
+from lab import baseline, held
 from lab.paths import EXAMPLES
 from run import capture_held
 
@@ -100,6 +100,39 @@ class HeldTests(unittest.TestCase):
             rows = iter(frame(i, d, p) for i, (d, p) in enumerate(samples, 65))
             with self.subTest(early=early, points=points):
                 self.assertEqual(held.check_tap(start, lambda op: next(rows), lambda msg: None, 1), expected)
+
+    def test_single_decode_returns_the_validated_frames(self):
+        path = EXAMPLES / "held-idle.log.gz"
+        decode = held.Start.frame
+        seen = []
+
+        def observe(start, reply):
+            frame = decode(start, reply)
+            seen.append((start, frame))
+            return frame
+
+        with patch.object(held.Start, "frame", observe):
+            starts = list(baseline.starts_from_log(path, expected="idle"))
+        self.assertEqual([len(frames) for _, frames in starts], [32] + [96] * 10)
+        returned = [(start, f) for start, frames in starts for f in frames]
+        for (start, frame), (actual, value) in zip(seen, returned, strict=True):
+            self.assertIs(actual, start)
+            self.assertIs(value, frame)
+
+    def test_replay_validates_before_yielding_and_does_not_cache(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "recording.log"
+            raw = gzip.decompress((EXAMPLES / "held-idle.log.gz").read_bytes())
+            path.write_bytes(raw)
+            with self.assertRaisesRegex(ValueError, "expected a touch recording"):
+                next(baseline.starts_from_log(path, expected="touch"))
+            self.assertEqual(len(list(baseline.starts_from_log(path))), 11)
+            path.write_bytes(raw + b"extra")
+            with self.assertRaisesRegex(ValueError, "extra data"):
+                next(baseline.starts_from_log(path))
+            path.write_bytes(raw[:raw.rindex(b"end")])
+            with self.assertRaisesRegex(ValueError, "missing end"):
+                next(baseline.starts_from_log(path))
 
     def test_recordings(self):
         for mode, count in (("idle", 10), ("touch", 7)):

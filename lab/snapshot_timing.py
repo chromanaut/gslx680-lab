@@ -31,7 +31,7 @@ def summary(label, waits):
 
 
 def trials(read, cue):
-    from lab.held import Start
+    from lab.held import Start, read_frame
 
     copies, other, paired = [], [], []
     for index, (name, rows) in enumerate(snapshot_probe.timing_cases()):
@@ -40,7 +40,7 @@ def trials(read, cue):
         start = Start(read("\x0a" + chr(ord("T") + index)), tag="q")
         waits = []
         for row, prediction in zip(rows, expected, strict=True):
-            frame = start.frame(read(")"))
+            frame = read_frame(start, read)
             if frame.samples != row or frame.snapshot != snapshot(frame.scan, prediction):
                 raise ValueError(f"{name} input, tracking or pulse mismatch on scan {frame.scan}")
             waits.append(frame.polls)

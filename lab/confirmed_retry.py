@@ -111,7 +111,7 @@ def cases():
 
 
 def trials(read, cue):
-    from lab.held import Start
+    from lab.held import Start, read_frame
     from lab.secondary_probe import snapshot
     from lab.snapshot_timing import summary
 
@@ -121,7 +121,7 @@ def trials(read, cue):
         start = Start(read("\x0a" + chr(ord(")") + index)), tag="k")
         waits = []
         for row, prediction in zip(rows, expected, strict=True):
-            frame = start.frame(read(")"))
+            frame = read_frame(start, read)
             if frame.samples != row or frame.snapshot != snapshot(frame.scan, prediction):
                 raise ValueError(f"{name} input, tracking or pulse mismatch on scan {frame.scan}")
             waits.append(frame.polls)

@@ -80,7 +80,7 @@ def snapshot(scan, expected):
 
 
 def timing_trials(read, cue, *, margin=False):
-    from lab.held import Start
+    from lab.held import Start, read_frame
 
     if margin:
         from lab.margin_probe import predictions as predict, timing_cases as fixtures
@@ -95,7 +95,7 @@ def timing_trials(read, cue, *, margin=False):
         start = Start(read("\x0a" + chr(ord(first) + index)), tag=tag)
         waits = []
         for row, prediction in zip(rows, expected, strict=True):
-            frame = start.frame(read(")"))
+            frame = read_frame(start, read)
             if frame.samples != row:
                 raise ValueError(f"{name} input mismatch on scan {frame.scan}")
             if frame.snapshot != snapshot(frame.scan, prediction):

@@ -44,7 +44,7 @@ def trials(read, cue, mode="retry-swipes"):
         for i in range(start.rule.last_scan + 1 - start.scan):
             if i in prompts:
                 cue(prompts[i] if mode != "retry-swipes" else f"Top {prompts[i]}. Swipe down.")
-            frames.append(start.frame(read(")")))
+            frames.append(held.read_frame(start, read))
         live_pairs.verify(frames, tag="j")
     if mode == "retry-swipes":
         return "Recorded 12 downward swipe windows"

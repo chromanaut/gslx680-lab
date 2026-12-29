@@ -1,7 +1,5 @@
 """Rebaseline consecutive post-start scans. This cannot model analog settling."""
 
-import gzip
-
 from lab import held
 from lab.coordinates import NOISE, THRESHOLD
 from lab.paths import EXAMPLES
@@ -76,42 +74,10 @@ def starts(name):
 
 
 def starts_from_log(path, *, expected=None):
-    held.replay(path, cue=lambda _: None)
-    opener = gzip.open if path.suffix == ".gz" else open
-    with opener(path, "rt", encoding="ascii") as log:
-        mode = next(log).strip()
-        if expected is not None and mode != expected:
-            raise ValueError(f"expected a {expected} recording")
-        tag = held.MODES[mode]
-        reference = None
-        frames = []
-        for line in log:
-            if line.startswith(")"):
-                frames.append(start.frame(line.strip()))
-                continue
-            if frames:
-                yield start, frames
-                frames = []
-            if line.strip() == "end":
-                break
-            if tag == "q" and line.startswith("R "):
-                continue  # Already checked the observer readback in held.replay.
-            if tag in ("g", "d", "x", "z", "j"):
-                start = held.Start(line.strip(), reference, tag=tag)
-                reference = start.means if reference is None else None
-            elif tag in ("t", "u", "v", "w", "y", "q", "k"):
-                start = held.Start(line.strip(), tag=tag)
-            elif mode.startswith("follow-"):
-                if line.startswith("r "):
-                    first = int(line.split()[1])
-                    reference = held.selected_start(line.strip(), "r", first).means
-                    start = held.selected_start(next(log).strip(), "f", first, reference)
-                else:
-                    start = held.Start(line.strip(), tag=tag)
-            else:
-                start = held.Start(line.strip(), reference, tag=tag)
-                if reference is None:
-                    reference = start.means
+    """Reuse decoded scans only after the entire replay, including its end marker, passes."""
+    verified = []
+    held.replay(path, cue=lambda _: None, starts=verified, expected=expected)
+    yield from verified
 
 
 def idle_trials(name):

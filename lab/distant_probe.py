@@ -61,13 +61,13 @@ def input_pages(fixtures=cases):
 
 
 def fixed_trials(read, cue, *, fixtures=cases, tag="t", first="A"):
-    from lab.held import Start
+    from lab.held import Start, read_frame
 
     for index, (name, expected) in enumerate(fixtures()):
         start = Start(read("\x0a" + chr(ord(first) + index)), tag=tag)
         frames = []
         for row in expected:
-            frame = start.frame(read(")"))
+            frame = read_frame(start, read)
             if frame.samples != row:
                 raise ValueError(f"{name} input mismatch on scan {frame.scan}")
             frames.append(frame)
