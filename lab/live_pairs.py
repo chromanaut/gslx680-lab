@@ -89,14 +89,14 @@ def verify(frames, *, tag="x"):
 
 def reference(read, cue, fingers, *, tag="x"):
     start = held.Start(read(tag), tag=tag)
-    frames = [start.frame(read(")")) for _ in range(32)]
+    frames = [held.read_frame(start, read) for _ in range(32)]
     if start.rule.state or any(f.point is not None for f in frames):
         raise ValueError("reference startup was not clear")
     if fingers:
         cue("Hold center" if fingers == 1 else "Hold both")
         streak = 0
         for _ in range(3200):
-            frame = start.frame(read(")"))
+            frame = held.read_frame(start, read)
             frames.append(frame)
             if frame.home:
                 raise ValueError("unexpected Home during placement")
@@ -136,7 +136,7 @@ def trials(read, cue, mode):
         for i in range(start.rule.last_scan + 1 - start.scan):
             if i in prompts:
                 cue(prompts[i])
-            frame = start.frame(read(")"))
+            frame = held.read_frame(start, read)
             if idle and (frame.point is not None or max(frame.peak, frame.bezel) >= THRESHOLD
                          or (start.rule.state and frame.scan <= start.rule.last_scan)):
                 raise ValueError(f"activity during idle scan {frame.scan}")

@@ -265,11 +265,32 @@ class Start:
                      status & 0xffff if self.recover else None, bezel, home, screen, polls, snapshot, retry)
 
 
+class _LogReader:
+    def __init__(self, log, starts):
+        self.log = log
+        self.starts = starts
+
+    def __call__(self, op):
+        return self.log.readline().strip()
+
+
+def read_frame(start, read):
+    """Decode one scan and retain it only for callers requesting a verified recording."""
+    frame = start.frame(read(")"))
+    if isinstance(read, _LogReader) and read.starts is not None:
+        # A selected reference can have no scans. Record a start only
+        # when its first frame arrives, including scans between cues.
+        if not read.starts or read.starts[-1][0] is not start:
+            read.starts.append((start, []))
+        read.starts[-1][1].append(frame)
+    return frame
+
+
 def wait_for(start, read, down, count):
     frames = []
     streak = 0
     for _ in range(3200):
-        f = start.frame(read(")"))
+        f = read_frame(start, read)
         frames.append(f)
         streak = streak + 1 if f.down == down else 0
         if streak == count:
@@ -278,7 +299,7 @@ def wait_for(start, read, down, count):
 
 
 def check_tap(start, read, cue, trial):
-    held = [start.frame(read(")")) for _ in range(24)]
+    held = [read_frame(start, read) for _ in range(24)]
     a, b = map(max, start.offsets)
     if min(a, b) < THRESHOLD or not all(f.down for f in held):
         raise ValueError("hold did not span startup")
@@ -338,7 +359,7 @@ def compare_edge(frames, cue):
 
 def placement_trial(start, read, cue, compare):
     cue("Recording. Hold Home, boundary, then display. Lift between holds and repeat the sequence once.")
-    frames = [start.frame(read(")")) for _ in range(3328)]
+    frames = [read_frame(start, read) for _ in range(3328)]
     if frames[-1].point is not None:
         raise ValueError("recording ended during a hold")
     for active, group in groupby(frames, lambda f: f.point is not None):
@@ -372,7 +393,7 @@ def combined_trials(start, read, cue, *, center_only, compare):
         frames = []
         streak = 0
         for _ in range(1600):
-            f = start.frame(read(")"))
+            f = read_frame(start, read)
             frames.append(f)
             observed = f.down, f.bezel >= THRESHOLD
             streak = streak + 1 if observed == (center, home) else 0
@@ -386,7 +407,7 @@ def combined_trials(start, read, cue, *, center_only, compare):
         held, other = ("Home", "the center") if on_home else ("the center", "Home")
         wait(f"Hold {held} through startup", not on_home, on_home)
         start = Start(read("P"), reference, tag="P")
-        initial = [start.frame(read(")")) for _ in range(24)]
+        initial = [read_frame(start, read) for _ in range(24)]
         if not all((f.down, f.bezel >= THRESHOLD) == (not on_home, on_home) for f in initial):
             raise ValueError("hold did not span startup")
         before = initial + wait("Lift", False, False)
@@ -455,7 +476,7 @@ def describe_retap(before, tap, cue):
 
 def window_trial(start, read, cue, long_hold):
     # Measure gaps on the scan clock. The user can react at any time after a cue.
-    initial = [start.frame(read(")")) for _ in range(576 if long_hold else 24)]
+    initial = [read_frame(start, read) for _ in range(576 if long_hold else 24)]
     cue("Lift" if long_hold else "Again")
     clear_count = 24 if long_hold else 1
     released = wait_for(start, read, False, clear_count)
@@ -466,7 +487,7 @@ def window_trial(start, read, cue, long_hold):
     # A fast retap may leave no distinct lift in the sampled data.
     waiting = []
     for _ in range(216):
-        first = start.frame(read(")"))
+        first = read_frame(start, read)
         if first.down:
             break
         waiting.append(first)
@@ -547,7 +568,7 @@ def select_band(start, read):
     # Screen coordinates cover every row, even outside the four recorded rows.
     ys = []
     for _ in range(3200):
-        frame = start.frame(read(")"))
+        frame = read_frame(start, read)
         if frame.home:
             raise ValueError("unexpected Home during placement")
         if not isinstance(frame.point, tuple):
@@ -583,7 +604,7 @@ def follow_start(clear, first, read):
 def clear_start(read, tag="n"):
     start = Start(read(tag), tag=tag)
     for _ in range(32):
-        if start.frame(read(")")).point is not None or start.rule.state:
+        if read_frame(start, read).point is not None or start.rule.state:
             raise ValueError("reference startup was not clear")
     return start
 
@@ -592,7 +613,7 @@ def follow_idle(read, cue):
     passed = 0
     for first in range(0, 101, 10):
         start = follow_start(clear_start(read), first, read)
-        frames = [start.frame(read(")")) for _ in range(96)]
+        frames = [read_frame(start, read) for _ in range(96)]
         peak = max(max(f.peak, f.bezel) for f in frames)
         clean = peak < THRESHOLD and not start.rule.state and not any(f.point for f in frames)
         passed += clean
@@ -613,10 +634,10 @@ def follow_lifts(read, cue):
         first = select_band(reference, read)
         start = follow_start(reference, first, read)
         for _ in range(HOLD_SCANS):
-            start.frame(read(")"))
+            read_frame(start, read)
         cue("Lift")
         for _ in range(AFTER_LIFT):
-            start.frame(read(")"))
+            read_frame(start, read)
     return f"Recorded {LIFT_TRIALS} lifts, {AFTER_LIFT} scans per trial after the cue"
 
 
@@ -664,7 +685,7 @@ def grid_trials(read, cue, mode):
                     cue("Lift")
                 if retap and i == BEFORE_SECOND + SECOND_WINDOW + GRID_TAP_DELAY:
                     cue("Tap center gently" if mode == "grid-onsets" else "Tap center")
-            frame = start.frame(read(")"))
+            frame = read_frame(start, read)
             if frame.polls is not None:
                 waits.append(frame.polls)
             if idle and (frame.point is not None or max(frame.peak, frame.bezel) >= THRESHOLD
@@ -683,10 +704,10 @@ def second_start(read, cue, trial, total, second):
     first = select_band(reference, read)
     start = follow_start(reference, first, read)
     for _ in range(BEFORE_SECOND):
-        start.frame(read(")"))
+        read_frame(start, read)
     cue("Tap bottom" if second else "Keep holding")
     for _ in range(SECOND_WINDOW):
-        start.frame(read(")"))
+        read_frame(start, read)
     cue("Lift")
     return start
 
@@ -696,7 +717,7 @@ def follow_second_lifts(read, cue):
     for trial in range(1, SECOND_LIFTS + 1):
         start = second_start(read, cue, trial, SECOND_LIFTS, True)
         while start.scan <= start.rule.last_scan:
-            start.frame(read(")"))
+            read_frame(start, read)
     return f"Recorded {SECOND_LIFTS} lifts after bottom contact"
 
 
@@ -707,7 +728,7 @@ def follow_pairs(read, cue):
         wait_for(start, read, False, 24)
         cue("Tap center")
         for _ in range(288):
-            if start.frame(read(")")).down:
+            if read_frame(start, read).down:
                 wait_for(start, read, False, 24)
                 break
         else:
@@ -750,7 +771,7 @@ def neighborhood_trials(start, read, cue, *, follow=False):
         if result and score_tap(*result)[0]:
             retaps += 1
         cue(f"Gentle hold, {place}")
-        frames = [start.frame(read(")")) for _ in range(216)]
+        frames = [read_frame(start, read) for _ in range(216)]
         cue("Lift")
         frames.extend(wait_for(start, read, False, 24))
         active = [f for f in frames if f.down]
@@ -861,7 +882,7 @@ def experiment(mode, read, cue, *, model=False, compare=False):
     mode = mode.rpartition("-")[2]
     extended = mode == "idle" and op in STABLE_SCANS
     for _ in range(1025 if extended else 32):
-        if start.frame(read(")")).point is not None:
+        if read_frame(start, read).point is not None:
             raise ValueError("reference startup was not clear")
     if extended:
         if start.decision != start.rule.last_scan + 1 or start.rule.state != CLOSED:
@@ -885,7 +906,7 @@ def experiment(mode, read, cue, *, model=False, compare=False):
         if mode == "touch":
             results.append(check_tap(start, read, cue, trial))
         else:
-            frames = [start.frame(read(")")) for _ in range(96)]
+            frames = [read_frame(start, read) for _ in range(96)]
             peak = max(f.peak for f in frames)
             if start.separate:
                 peak = max(peak, max(f.bezel for f in frames))
@@ -896,13 +917,18 @@ def experiment(mode, read, cue, *, model=False, compare=False):
     return f"{label}{mode}  {sum(results)}/{count} clean trials"
 
 
-def replay(path, cue=print, *, model=False, compare=False):
+def replay(path, cue=print, *, model=False, compare=False, starts=None, expected=None):
     opener = gzip.open if path.suffix == ".gz" else open
     with opener(path, "rt", encoding="ascii") as log:
         mode = log.readline().strip()
-        result = experiment(mode, lambda op: log.readline().strip(), cue, model=model, compare=compare)
+        if expected is not None and mode != expected:
+            raise ValueError(f"expected a {expected} recording")
+        read = _LogReader(log, [] if starts is not None else None)
+        result = experiment(mode, read, cue, model=model, compare=compare)
         if log.readline().strip() != "end" or log.read(1):
             raise ValueError("missing end or extra data")
+        if starts is not None:
+            starts.extend(read.starts)
         return result
 
 
