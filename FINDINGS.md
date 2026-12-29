@@ -8706,3 +8706,64 @@ Both buffered rules matched Motion after time alignment on
 remains ambiguous. The new physical gestures kept their original
 reports and pulses. Test more low-weight taps and verify the
 cost of buffering before changing controller firmware.
+
+## 198. Can tighter limits preserve both taps and swipes?
+
+**No combination of upper limits on movement, peak rise and local
+weight rise separates all these taps while keeping the ten swipe
+continuations.** The clearest example uses a normal tap at its
+recorded position. In [replay](docs/experiments/tracking.md#198-compare-tap-onsets-with-swipe-returns),
+place it after the first extra weak scan of marked A4 stroke 8.
+
+| Return | Movement | Peak rise | Local weight rise |
+|---|---:|---:|---:|
+| Fifth normal tap after stroke 8 | 7 | 72 | 94 |
+| Actual swipe 10 at scan 508 | 18 | 86 | 94 |
+
+Any of those limits that admits the swipe also admits the tap.
+The timing of the tap is constructed. The two contacts were
+recorded separately.
+
+### What the marked A4 reported
+
+The [idle recording](examples/tap-idle-a4.log.gz) had no pulses
+in 2,050 scans and a maximum screen peak of 31. The
+[center taps](examples/tap-onsets-a4.log.gz) produced 12 normal
+and nine gentle contacts. Three more center signals lasted two,
+four and five scans and peaked at 117, 150 and 165 respectively.
+All stayed below 180. The tester recalled one unusually light
+touch. We cannot identify which one or classify all three as
+missed taps. These signals never entered the swipe comparison.
+
+### Earlier timing in replay
+
+Each cell counts constructed joins, first with the peak rule and
+then with the extra weight check. Both read the first clear.
+Each tap appears after 18 different weak scans in each column.
+
+| Source | Cases per position | Recorded position | Shifted to endpoint |
+|---|---:|---:|---:|
+| A4 normal | 216 | 24 → 4 | 67 → 10 |
+| A4 gentle | 162 | 34 → 27 | 97 → 64 |
+| Lite after swipes | 144 | 13 → 4 | 26 → 5 |
+| A4 held-start reference | 108 | 39 → 23 | 76 → 35 |
+| Lite held-start reference | 108 | 8 → 8 | 17 → 14 |
+
+The eight actual Lite retaps stayed separate. The last two rows
+use untouched reference grids from held-start trials. They describe
+signal shapes independently of what the controller reported during
+recovery. The repeated combinations do not estimate a failure rate.
+
+### Would waiting one more scan help?
+
+Among the 74 fresh aligned joins left by the weight check, the
+next ordinary point exceeded the same 128 rise limit in nine of
+ten normal and 26 of 64 gentle cases. That leaves **39 joins**
+even with the extra information. Eight of the ten swipe returns
+had an immediate second ordinary point. Their largest rise from
+the last weak scan was 85. The other two lacked a second ordinary
+point, as did the one-scan tap in the A4 held-start recording.
+
+Keep the firmware unchanged. Before adding another scan of delay,
+check whether the path into the weak point helps distinguish
+continued motion from a new touch.

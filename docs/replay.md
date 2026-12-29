@@ -396,6 +396,21 @@ python3 -m lab.swipe_delivery
 python3 -m unittest tests.test_swipe_delivery
 ```
 
+### Tap onsets and swipe returns
+
+Replay the [tap comparison](experiments/tracking.md#198-compare-tap-onsets-with-swipe-returns).
+For joins remaining after the weight check, `within` counts taps
+inside the three independent swipe maxima. `witness` requires
+one swipe return to cover all three at once. `single` counts
+one-scan taps and `next` counts second scans rising more than
+128 above the last weak weight. Neither changes the replay.
+
+```sh
+python3 -m lab.held examples/tap-idle-a4.log.gz
+python3 -m lab.swipe_tap_onsets
+python3 -m unittest tests.test_swipe_tap_onsets
+```
+
 ### Weak taps after downward swipes
 
 Replay the [marked A4 experiment](experiments/tracking.md#197-replay-weak-taps-after-downward-swipes).

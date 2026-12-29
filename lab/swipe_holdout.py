@@ -64,6 +64,10 @@ def windows(path, mode="retry-paced"):
         if mode == "retry-holdout":
             prompts = (" / ".join(prompts),)
             cuts = (0,)
+        elif mode == "retry-taps":
+            # Six identical cues per block. Some taps straddle cue boundaries.
+            cue, = set(prompts)
+            prompts, cuts = (cue,), (0,)
         for cue, (a, b) in zip(prompts, pairwise((*cuts, len(frames))), strict=True):
             if original[b - 1].pulse or motion[b - 1].pulse:
                 raise ValueError(f"missing quiet tail after {cue}")
