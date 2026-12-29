@@ -39,12 +39,14 @@ def weak_point(row, rule, origin, previous, step):
     return point
 
 
-def project(rows, outputs, rule):
-    """Overlay a single ID on clear reports only. Keep recovery and assignment fixed."""
+def project(rows, outputs, rule, *, limit=None, accept=None):
+    """Overlay a single ID on clear reports. With a return check, delay publication one scan."""
     if rule not in RULES:
         raise ValueError("unknown continuation rule")
     previous = None
     blocked = active = False
+    weak = 0
+    pending = Output(([], False, False), False, False)
     for row, output in zip(rows, outputs, strict=True):
         points, home, cancel = output.report
         added = False
@@ -53,11 +55,20 @@ def project(rows, outputs, rule):
         if (home or cancel or len(points) > 1 or (points and points[0][0] != 1)
                 or (rule == "Motion" and output.extra)):
             blocked = True
-        elif not points and previous is not None:
+        elif points and weak and accept is not None:
+            # The pending point is still private. A rejected return replaces
+            # it with a lift and the strong point starts a new motion history.
+            if not accept(distance(previous, points[0][1]), max(row[:140]) - previous_peak):
+                pending = Output(([], False, False), True, False)
+                previous = None
+        elif not points and previous is not None and (limit is None or weak < limit):
             point = weak_point(row, rule, origin, previous, step)
             if point is not None:
                 points = [(1, point)]
                 added = True
+                if accept is not None:
+                    previous_peak = max(row[:140])
+        weak = weak + 1 if added else 0
         down = bool(points or home or cancel)
         if not down:
             blocked = False
@@ -69,7 +80,10 @@ def project(rows, outputs, rule):
             previous = point
         else:
             previous = None
-        yield Output((points, home, cancel), active or down, added)
+        current = Output((points, home, cancel), active or down, added)
+        if accept is not None:
+            current, pending = pending, current
+        yield current
         active = down
 
 

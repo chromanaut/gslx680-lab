@@ -220,3 +220,35 @@ the original rule. Score a merge if projection removes every intervening
 clear report. These constructed inputs test boundaries, not human timing.
 
 See the [results](../../FINDINGS.md#187-can-a-swipe-swallow-the-next-tap).
+
+## 188. Check the return from weak to strong contact
+
+[Run the offline comparison](../replay.md#strong-returns-after-weak-contact)
+on the existing marked A4 strokes, paced Lite gestures, rightward
+repeats and pilot blocks. Keep the pilot grouped by block and the
+possible bounce separate from the marked A4 continuity score.
+Reuse the [168 constructed taps](#187-test-continuation-on-new-swipes-and-immediate-taps)
+at exactly the same scans and positions for all rules.
+
+Start with Motion and vary only its maximum number of consecutive
+weak points. In a separate comparison leave Motion uncapped and
+hold each output for one scan. Compare the next ordinary ID 1
+with the pending weak point. Allow a step up to 64 on each axis.
+Try the distance check alone and with a maximum increase in peak
+strength of 64, 90, 128 or 180. These span the noise floor, half
+the onset level, twice the floor and the onset level.
+
+On rejection, emit a release pulse in place of the unpublished
+weak point. Start new motion history at the strong point and keep
+it for the next output, even for a one-scan tap. Keep pair, Home,
+cancellation and recovery handling intact. Require a quiet tail,
+clock out the last report and remove the initial silent slot for
+scoring. Test the actual delayed sequence separately.
+
+Count each lost tap boundary and check that separated taps have
+a release pulse. For nearby merges under Motion, vary just the
+return peak using the four first-tap readings from the paced Lite
+run. This tests the predicate at fixed geometry, without splicing
+raw grids from different panels.
+
+See the [results](../../FINDINGS.md#188-can-a-strong-return-distinguish-a-tap-from-a-swipe).
