@@ -343,3 +343,28 @@ and check the transition on the microsecond scale. The three
 values at the end of each timing row give the minimum, median and maximum time
 from read start to tap interrupt. Negative values mean the edge
 arrived before the read began.
+
+## 192. Compare a 24 ms release timeout
+
+Use the [normal single-clear control](#190-measure-delivery-across-one-clear-scan)
+and [both delay sweeps](#191-delay-the-release-read). Change only
+the bridge's active wait from 30 to 24 ms, including the wait for
+the final lift. The 6 ms reduction exceeds the largest injected
+delay by 1 ms. Check whether the bridge now reads too early.
+
+After [setup](../reader.md) and `./build.sh`, leave the Lite clear
+and let it reboot between runs.
+
+```sh
+python run.py a4lite captures/delivery-single-clear-24-a4lite.log --delivery single-clear-24
+python run.py a4lite captures/delivery-delay-up-24-a4lite.log --delivery delay-up-24
+python run.py a4lite captures/delivery-delay-down-24-a4lite.log --delivery delay-down-24
+```
+
+Check for `24` on both heartbeat markers. The 1 ms FreeRTOS tick
+can start the countdown immediately, so allow a minimum wait of
+23 ms. Measure from the end of the preceding active read to timeout,
+before the extra delay. Require all 64 pairs per run to match the
+normal control by scan, ID, position and both releases. Check for
+early timeouts with normal interrupts and retries or duplicate scans
+in either sweep. Compare the [Lite results](../../FINDINGS.md#192-does-a-24-ms-timeout-preserve-the-release).

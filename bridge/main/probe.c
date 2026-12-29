@@ -1110,11 +1110,12 @@ enum {
   DELIVERY_IDLE = 0x16, DELIVERY_TOUCH, DELIVERY_NORMAL, DELIVERY_MISSING,
   DELIVERY_TAPS = 0x09, DELIVERY_TAPS_MISSING = 0x20, DELIVERY_TAPS_SKIP = 0x7f,
   DELIVERY_SINGLE = (char)0x90, DELIVERY_SINGLE_MISSING = (char)0x91,
-  DELIVERY_DELAY_UP = (char)0x92, DELIVERY_DELAY_DOWN = (char)0x93
+  DELIVERY_DELAY_UP = (char)0x92, DELIVERY_DELAY_DOWN = (char)0x93,
+  DELIVERY_SINGLE_24 = (char)0x94, DELIVERY_DELAY_UP_24 = (char)0x95, DELIVERY_DELAY_DOWN_24 = (char)0x96
 };
 
 // Check the program and its advancing scan counter outside the timed interval.
-static bool delivery_marker(uint32_t signature, bool start) {
+static bool delivery_marker(uint32_t signature, bool start, unsigned active_ms) {
   uint32_t state[2];
   int64_t deadline = esp_timer_get_time() + 1500000;
   do {
@@ -1123,13 +1124,23 @@ static bool delivery_marker(uint32_t signature, bool start) {
   } while (start && esp_timer_get_time() < deadline);
   if (state[0] != signature || !confirm_heartbeat(state)) return false;
   char line[64];
-  snprintf(line, sizeof line, "%c %" PRId64 " %08lx %lu", start ? 'B' : 'E',
-           esp_timer_get_time(), state[0], state[1]);
+  int pos = snprintf(line, sizeof line, "%c %" PRId64 " %08lx %lu", start ? 'B' : 'E',
+                     esp_timer_get_time(), state[0], state[1]);
+  // Preserve the original markers on the 30 ms controls.
+  if (active_ms != 30) snprintf(line + pos, sizeof line - pos, " %u", active_ms);
   send_line(line);
   return true;
 }
 
 static bool delivery_capture(char cmd) {
+  // Reuse the same controller images and delay schedules in both runs.
+  unsigned active_ms = 24;
+  switch (cmd) {
+    case DELIVERY_SINGLE_24: cmd = DELIVERY_SINGLE; break;
+    case DELIVERY_DELAY_UP_24: cmd = DELIVERY_DELAY_UP; break;
+    case DELIVERY_DELAY_DOWN_24: cmd = DELIVERY_DELAY_DOWN; break;
+    default: active_ms = 30; break;
+  }
   bool taps = cmd == DELIVERY_TAPS || cmd == DELIVERY_TAPS_MISSING || cmd == DELIVERY_TAPS_SKIP;
   bool sweep = cmd == DELIVERY_DELAY_UP || cmd == DELIVERY_DELAY_DOWN;
   bool single = sweep || cmd == DELIVERY_SINGLE || cmd == DELIVERY_SINGLE_MISSING;
@@ -1153,7 +1164,7 @@ static bool delivery_capture(char cmd) {
   }
   // Arm during calibration. The single-clear probe has only 16 baseline scans.
   if (!set(0xe0, 0, single ? 150 : 800) || !listen_gpio9(GPIO_INTR_POSEDGE) ||
-      !delivery_marker(signature, true)) return false;
+      !delivery_marker(signature, true, active_ms)) return false;
 
   // The ESP32 owns the deadline. An idle wait returns no report and does no I2C.
   bool active = false;
@@ -1162,7 +1173,7 @@ static bool delivery_capture(char cmd) {
   int64_t deadline = esp_timer_get_time() + (fixed ? 13000000 : cmd == DELIVERY_IDLE ? 10000000 : 45000000);
   while (esp_timer_get_time() < deadline) {
     edge_t edge;
-    bool fired = xQueueReceive(edges, &edge, pdMS_TO_TICKS(active ? 30 : 500)) == pdTRUE;
+    bool fired = xQueueReceive(edges, &edge, pdMS_TO_TICKS(active ? active_ms : 500)) == pdTRUE;
     if (overflow) {
       strcpy(error, "ERROR delivery queue overflow");
       return false;
@@ -1200,7 +1211,7 @@ static bool delivery_capture(char cmd) {
       if (scan >= 25 + 63 * 8 + 5 && !active) break;
     } else if (fixed && events == 32 * 12) break;
   }
-  return delivery_marker(signature, false);
+  return delivery_marker(signature, false, active_ms);
 }
 
 enum { COMBINED_LIVE = 0x1c, COMBINED_REPLAY = 0x1f, COMBINED_ROWS = 134 };
@@ -1648,6 +1659,9 @@ void app_main(void) {
       case DELIVERY_SINGLE_MISSING:
       case DELIVERY_DELAY_UP:
       case DELIVERY_DELAY_DOWN:
+      case DELIVERY_SINGLE_24:
+      case DELIVERY_DELAY_UP_24:
+      case DELIVERY_DELAY_DOWN_24:
         tag = 0;
         scanning = false;
         ok = delivery_capture(cmd);

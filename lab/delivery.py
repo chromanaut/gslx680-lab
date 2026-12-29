@@ -10,8 +10,8 @@ from lab import multi
 
 
 TAPS = {"taps": 0x09, "taps-missing": 0x20, "taps-skip": 0x7f}
-SINGLE = {"single-clear": 0x90, "single-clear-missing": 0x91}
-SWEEPS = {"delay-up": 0x92, "delay-down": 0x93}
+SINGLE = {"single-clear": 0x90, "single-clear-missing": 0x91, "single-clear-24": 0x94}
+SWEEPS = {"delay-up": 0x92, "delay-down": 0x93, "delay-up-24": 0x95, "delay-down-24": 0x96}
 DELAYS = (0, 1000, 2000, 2500, 3000, 3500, 4000, 5000)
 PAIRS = 64
 COMMANDS = {"idle": 0x16, "touch": 0x17, "normal": 0x18, "missing": 0x19, **TAPS, **SINGLE, **SWEEPS}
@@ -65,9 +65,15 @@ class Event:
         return bool(self.contacts or self.home or self.cancel)
 
 
-def marker(line, tag, signature):
-    kind, time, program, scan = line.split()
-    if kind != tag or program != signature:
+def active_timeout(mode):
+    return 24 if mode.endswith("-24") else 30
+
+
+def marker(line, tag, signature, mode):
+    kind, time, program, scan, *timeout = line.split()
+    # The original 30 ms captures predate the explicit timeout field.
+    expected = [] if active_timeout(mode) == 30 else [str(active_timeout(mode))]
+    if kind != tag or program != signature or timeout != expected:
         raise ValueError(f"expected {tag} marker for {signature}")
     return int(time), int(scan)
 
@@ -145,7 +151,7 @@ def single_summary(rows):
 
 
 def delay_schedule(mode):
-    levels = DELAYS if mode == "delay-up" else DELAYS[::-1]
+    levels = DELAYS if mode.removesuffix("-24") == "delay-up" else DELAYS[::-1]
     return levels * (PAIRS // len(levels))
 
 
@@ -153,8 +159,10 @@ def verify_delay(mode, lines):
     """A timeout can see the tap before the bridge processes its queued edge."""
     if len(lines) != PAIRS * 7 + 2:
         raise ValueError("incomplete delay sweep")
-    begin, first = marker(lines[0], "B", "47534c64")
-    finish, last = marker(lines[-1], "E", "47534c64")
+    begin, first = marker(lines[0], "B", "47534c64", mode)
+    finish, last = marker(lines[-1], "E", "47534c64", mode)
+    # FreeRTOS can count the first millisecond tick immediately.
+    minimum_wait = (active_timeout(mode) - 1) * 1000
     if begin <= 0 or first != 17 or finish <= begin:
         raise ValueError("invalid delay sweep start")
     rows = []
@@ -165,10 +173,10 @@ def verify_delay(mode, lines):
         tag, wake, requested = lines[i + 4].split()
         inner, tap, final = group[3:]
         inner.wake = int(wake)
-        if (tag != "W" or int(requested) != delay or inner.wake - group[2].end < 29_000
+        if (tag != "W" or int(requested) != delay or inner.wake - group[2].end < minimum_wait
                 or inner.start < inner.wake or abs(inner.start - inner.wake - delay) > 100):
             raise ValueError(f"invalid timeout delay in pair {pair}")
-        if inner.rise or final.rise or final.start - tap.end < 29_000:
+        if inner.rise or final.rise or final.start - tap.end < minimum_wait:
             raise ValueError(f"invalid timeout source in pair {pair}")
         for step, row in enumerate(group):
             if not end < row.start < row.end <= finish or row.scan > last:
@@ -206,6 +214,12 @@ def delay_summary(mode, rows):
     late = sum(final.scan > tap.scan + 1 for tap, final in zip(rows[4::6], rows[5::6], strict=True))
     result.append(f"{PAIRS - joined} separate, {joined} joined ({retried} after retry), "
                   f"{late} final clears after first scan")
+    waits = [r.wake - last.end for last, r in zip(rows[2::6], inner, strict=True)]
+    margins = [tap.rise - r.end for r, tap in zip(inner, rows[4::6], strict=True) if not r.active]
+    result.append(f"last active read end to timeout {min(waits)}..{max(waits)} us, "
+                  f"{sum(r.retries for r in rows)} total retries")
+    if margins:
+        result.append(f"minimum clear read end to tap IRQ for separate pairs {min(margins)} us")
     return "\n".join(result)
 
 
@@ -220,8 +234,8 @@ def verify(mode, lines):
     signature = "47534c49" if missing else "47534c48" if fixed else "47534c47"
     if mode in SINGLE:
         signature = "47534c64" if missing else "47534c63"
-    begin, first = marker(lines[0], "B", signature)
-    finish, last = marker(lines[-1], "E", signature)
+    begin, first = marker(lines[0], "B", signature, mode)
+    finish, last = marker(lines[-1], "E", signature, mode)
     if begin <= 0 or first != (17 if mode in SINGLE else 65) or last <= first or finish <= begin:
         raise ValueError("invalid delivery interval")
     events = lines[1:-1]
