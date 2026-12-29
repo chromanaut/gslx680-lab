@@ -1,0 +1,343 @@
+diff --git a/core/include/core/wake_probe.h b/core/include/core/wake_probe.h
+new file mode 100644
+index 00000000..13e7ffef
+--- /dev/null
++++ b/core/include/core/wake_probe.h
+@@ -0,0 +1,28 @@
++#pragma once
++
++#include <array>
++#include <atomic>
++#include <cstdint>
++
++// Only the touch task publishes. Only the app reads and archives samples.
++namespace bn::probe {
++struct Sample {
++  std::uint32_t signal, start, end, scan, sleeps, flags;
++};
++struct Snapshot {
++  std::uint32_t tag, begin, end, sleeps, asleepUs, count, lost, expired;
++  Sample rows[512];
++};
++inline Snapshot saved{};
++inline std::array<Sample, 32> queue{};
++inline std::atomic<unsigned> produced{}, consumed{}, dropped{}, sleeps{}, expired{};
++inline void Push(Sample s) {
++  const auto pos = produced.load();
++  if (pos - consumed.load() < queue.size()) {
++    queue[pos % queue.size()] = s;
++    produced.store(pos + 1);
++  } else {
++    ++dropped;
++  }
++}
++}  // namespace bn::probe
+diff --git a/app/firmware/gslx680.cmake b/app/firmware/gslx680.cmake
+index 292dd3b9..b201d1df 100644
+--- a/app/firmware/gslx680.cmake
++++ b/app/firmware/gslx680.cmake
+@@ -1,34 +1,7 @@
+-# Only the A4 needs a SPARC assembler. Homebrew keeps LLVM off PATH, and so do
+-# LLVM's own packages for Ubuntu (tools/setup-ubuntu.sh), which put each major
+-# version in a directory of its own.
+-file(STRINGS "${bn_root}/tools/llvm-version" gsl_llvm_version LIMIT_COUNT 1)
+-set(gsl_llvm_paths /opt/homebrew/opt/llvm/bin /usr/local/opt/llvm/bin "/usr/lib/llvm-${gsl_llvm_version}/bin")
+-find_program(gsl_mc llvm-mc PATHS ${gsl_llvm_paths} NO_CMAKE_FIND_ROOT_PATH REQUIRED)
+-find_program(gsl_objcopy llvm-objcopy PATHS ${gsl_llvm_paths} NO_CMAKE_FIND_ROOT_PATH REQUIRED)
+-
+-include("${bn_root}/cmake/BnDownload.cmake")
+-set(gsl_version "v0.2.1")
+-set(gsl_source "gslx680-a4-${gsl_version}")
+-bn_download("https://github.com/chromanaut/gslx680-lab/releases/download/${gsl_version}/${gsl_source}.tar.gz"
+-            "b5b6c7614c6af77fb164ff4cdb8e23d7bdbcafd2b29c798939a65ea4b76619cb" gsl_archive)
+-set(gsl_dir "${CMAKE_CURRENT_BINARY_DIR}/${gsl_source}")
+-file(ARCHIVE_EXTRACT INPUT "${gsl_archive}" DESTINATION "${CMAKE_CURRENT_BINARY_DIR}")
+-idf_build_get_property(gsl_python PYTHON)
+-set(gsl_packer "${CMAKE_CURRENT_LIST_DIR}/pack_gslx680.py")
+-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${gsl_packer}")
+-execute_process(
+-  COMMAND "${gsl_mc}" -triple=sparc -filetype=obj -I firmware firmware/combined.s -o combined.o
+-  WORKING_DIRECTORY "${gsl_dir}" COMMAND_ERROR_IS_FATAL ANY)
+-execute_process(
+-  COMMAND "${gsl_objcopy}" -O binary -j .text combined.o combined.text
+-  WORKING_DIRECTORY "${gsl_dir}" COMMAND_ERROR_IS_FATAL ANY)
+-execute_process(
+-  COMMAND "${gsl_python}" "${gsl_packer}" combined.text gslx680.bin
+-  WORKING_DIRECTORY "${gsl_dir}" COMMAND_ERROR_IS_FATAL ANY)
+-
+-# Require the exact 22 pages from the pinned release.
+-file(SHA256 "${gsl_dir}/gslx680.bin" gsl_hash)
+-if(NOT gsl_hash STREQUAL "e8bb0a02196e87552b1972ec6edb425032e7e41e27b14cc7e46de3879b525e32")
+-  message(FATAL_ERROR "Unexpected packed GSLX680 program: ${gsl_hash}")
++# Experiment 196. Lab's verified 37-page reader candidate.
++set(probe "${bn_root}/build/confirmed_retry.bin")
++file(SHA256 "${probe}" gsl_hash)
++if(NOT gsl_hash STREQUAL "d31ca8dff0c7886786df56df9c8ba045b9dc3e58abc03de8359f4329f2b3628a")
++  message(FATAL_ERROR "Expected the Experiment 181 program")
+ endif()
+-target_add_binary_data(${COMPONENT_LIB} "${gsl_dir}/gslx680.bin" BINARY RENAME_TO kGslx680Program)
++target_add_binary_data(${COMPONENT_LIB} "${probe}" BINARY RENAME_TO kGslx680Program)
+diff --git a/hw/eegoreada4/gslx680.cpp b/hw/eegoreada4/gslx680.cpp
+index 62bb543c..c9d91a2c 100644
+--- a/hw/eegoreada4/gslx680.cpp
++++ b/hw/eegoreada4/gslx680.cpp
+@@ -14,8 +14,8 @@ namespace {
+
+ using Port = Gslx680::Port;
+ using Burst = std::array<std::uint8_t, 24>;
+-constexpr std::uint32_t kSignature = 0x47534C47;
+-constexpr std::uint32_t kBaselineScans = 64;
++constexpr std::uint32_t kSignature = 0x47534C60;
++constexpr std::uint32_t kBaselineScans = 16;
+ constexpr std::uint32_t kHome = 0x03A01020;
+
+ std::uint32_t Word(std::span<const std::uint8_t> bytes, std::size_t offset) noexcept {
+diff --git a/hw/eegoreada4/gslx680.h b/hw/eegoreada4/gslx680.h
+index 422ae828..5ffb4f4d 100644
+--- a/hw/eegoreada4/gslx680.h
++++ b/hw/eegoreada4/gslx680.h
+@@ -16,7 +16,7 @@ namespace bn::hw {
+ class Gslx680 {
+  public:
+   static constexpr std::size_t kPageBytes = 129;  // Page number and 128 bytes.
+-  static constexpr std::size_t kProgramBytes = 22 * kPageBytes;
++  static constexpr std::size_t kProgramBytes = 37 * kPageBytes;
+
+   class Port {
+    public:
+diff --git a/hw/eegoreada4/touch.cpp b/hw/eegoreada4/touch.cpp
+index 0019a194..e94976c4 100644
+--- a/hw/eegoreada4/touch.cpp
++++ b/hw/eegoreada4/touch.cpp
+@@ -19,6 +19,8 @@
+ #include <utility>
+
+ #include "core/input.h"
++#include "core/wake_probe.h"
++#include <cstring>
+ #include "core/metrics.h"
+ #include "eegoreada4/board.h"
+ #include "eegoreada4/gslx680.h"
+@@ -35,7 +37,14 @@ namespace {
+
+ constexpr gpio_num_t kReset = GPIO_NUM_3;
+ constexpr gpio_num_t kInterrupt = GPIO_NUM_9;
+-constexpr TickType_t kCheckRelease = pdMS_TO_TICKS(30);
++static_assert(pdMS_TO_TICKS(24) == 2);
++esp_timer_handle_t timer{};
++std::atomic<std::uint32_t> rise{}, wakeAt{}, wakeType{}, signalledWake{};
++std::uint32_t scan{}, attempts{};
++void Timeout(void* context) noexcept {
++  ++probe::expired;
++  xSemaphoreGive(static_cast<SemaphoreHandle_t>(context));
++}
+ core::Counter failures{"touch_failed"};
+ std::atomic<bool> parking{false};
+
+@@ -45,6 +54,7 @@ StaticSemaphore_t storage{};
+ std::atomic<SemaphoreHandle_t> pending{nullptr};
+
+ void OnReport(void* context) noexcept {
++  rise.store(static_cast<std::uint32_t>(esp_timer_get_time()));
+   BaseType_t wake = pdFALSE;
+   xSemaphoreGiveFromISR(static_cast<SemaphoreHandle_t>(context), &wake);
+   if (wake == pdTRUE) {
+@@ -71,7 +81,7 @@ esp_err_t BeforeSleep(std::int64_t /*expectedUs*/, void* /*context*/) noexcept {
+   return ESP_OK;
+ }
+
+-esp_err_t AfterSleep(std::int64_t /*sleptUs*/, void* /*context*/) noexcept {
++esp_err_t AfterSleep(std::int64_t sleptUs, void* /*context*/) noexcept {
+   if (pending.load() == nullptr) {
+     return ESP_OK;
+   }
+@@ -80,7 +90,13 @@ esp_err_t AfterSleep(std::int64_t /*sleptUs*/, void* /*context*/) noexcept {
+   // The pulse that woke the chip may be over by now, or may still last, and
+   // then its edge has gone unseen.
+   constexpr std::uint32_t kByPin = 1U << unsigned{std::to_underlying(ESP_SLEEP_WAKEUP_GPIO)};
+-  if ((esp_sleep_get_wakeup_causes() & kByPin) != 0 || gpio_get_level(kInterrupt) != 0) {
++  if (sleptUs > 0) {
++    ++probe::sleeps;
++  }
++  const bool byPin = (esp_sleep_get_wakeup_causes() & kByPin) != 0;
++  if (byPin || gpio_get_level(kInterrupt) != 0) {
++    wakeAt.store(static_cast<std::uint32_t>(esp_timer_get_time()));
++    wakeType.store(byPin && sleptUs > 0 ? 2U : 4U);
+     wokeChip.store(true);
+   }
+   return ESP_OK;
+@@ -98,6 +114,7 @@ bool WakeChipOnTouch() noexcept {
+ void ReadTouchThatWokeTheChip() noexcept {
+   if (wokeChip.exchange(false)) {
+     if (auto ready = pending.load()) {
++      signalledWake.store(wakeType.load());
+       xSemaphoreGive(ready);
+     }
+   }
+@@ -150,8 +167,13 @@ bool EegoreadTouch::Write(std::uint8_t reg, std::span<const std::uint8_t> data)
+ }
+
+ bool EegoreadTouch::Read(std::uint8_t reg, std::span<std::uint8_t> data) noexcept {
+-  return !parking.load() &&
+-         i2c_master_transmit_receive(device_, &reg, 1, data.data(), data.size(), kBoardI2cTimeoutMs) == ESP_OK;
++  const bool ok = !parking.load() &&
++      i2c_master_transmit_receive(device_, &reg, 1, data.data(), data.size(), kBoardI2cTimeoutMs) == ESP_OK;
++  if (ok && reg == 0x80 && data.size() == 24) {
++    ++attempts;
++    std::memcpy(&scan, data.data() + 16, sizeof scan);
++  }
++  return ok;
+ }
+
+ bool EegoreadTouch::Start() noexcept {
+@@ -173,6 +195,11 @@ bool EegoreadTouch::Start() noexcept {
+     return false;
+   }
+   attached_ = true;
++  esp_timer_create_args_t args{};
++  args.callback = Timeout;
++  args.arg = ready;
++  args.name = "release";
++  ESP_ERROR_CHECK(esp_timer_create(&args, &timer));
+   pending.store(ready);
+   return WakeChipOnTouch();
+ }
+@@ -180,14 +207,38 @@ bool EegoreadTouch::Start() noexcept {
+ bool EegoreadTouch::Stopped() const noexcept { return parking.load() || controller_.Failed(); }
+
+ std::optional<core::InputEvent> EegoreadTouch::Next() noexcept {
+-  xSemaphoreTake(pending.load(), controller_.Active() ? kCheckRelease : portMAX_DELAY);
+-  if (parking.load()) {
+-    return std::nullopt;
+-  }
+-  return controller_.Read(*this, static_cast<std::uint64_t>(esp_timer_get_time()));
++  const auto active = controller_.Active();
++  const auto deadline = esp_timer_get_time() + 24000;
++  if (active) {
++    ESP_ERROR_CHECK(esp_timer_start_once(timer, 24000));
++  }
++  std::uint32_t irq = 0;
++  std::uint32_t wake = 0;
++  do {
++    xSemaphoreTake(pending.load(), portMAX_DELAY);
++    irq = rise.exchange(0);
++    wake = signalledWake.exchange(0);
++    // An old callback can race a fresh wait. A GPIO wake can lack a rising edge.
++  } while (!parking.load() && !irq && !wake && (!active || esp_timer_get_time() < deadline));
++  const bool stopped = active && esp_timer_stop(timer) == ESP_OK;
++  if (!parking.load()) {
++    attempts = scan = 0;
++    const auto signal = wake ? wakeAt.load() : irq;
++    const auto start = static_cast<std::uint32_t>(esp_timer_get_time());
++    const auto event = controller_.Read(*this, start);
++    const auto end = static_cast<std::uint32_t>(esp_timer_get_time());
++    const unsigned flags = (irq ? 1U : 0U) | wake | (active ? 8U : 0U) | (stopped ? 16U : 0U) |
++                           (attempts << 8U) | ((event ? unsigned(event->kind) : 0U) << 16U);
++    probe::Push({signal, start, end, scan, probe::sleeps.load(), flags});
++  }
++  return std::nullopt;  // The book stays put for all eight contacts.
+ }
+
+ void EegoreadTouch::Stop() noexcept {
++  if (timer != nullptr) {
++    (void)esp_timer_stop(timer);
++    (void)esp_timer_delete(timer);
++  }
+   if (attached_) {
+     gpio_isr_handler_remove(kInterrupt);
+     pending.store(nullptr);
+diff --git a/reader/src/app.cpp b/reader/src/app.cpp
+index 9ed9c2d0..960ad412 100644
+--- a/reader/src/app.cpp
++++ b/reader/src/app.cpp
+@@ -7,6 +7,7 @@
+
+ #include "core/log_line.h"
+ #include "core/metrics.h"
++#include "core/wake_probe.h"
+ #include "reader/trace_ids.h"
+ #include "reader/version.h"
+ #include "ui/screen.h"
+@@ -254,7 +255,81 @@ void App::Tick() noexcept {
+   }
+   if (lightSleep_) {
+     // A computer cannot reach a sleeping device over USB.
+-    awakeForUsb_ = now - startedAtUs_ < kAwakeAtStartUs || services_.power.ExternalPower();
++    const bool usb = services_.power.ExternalPower();
++    awakeForUsb_ = now - startedAtUs_ < kAwakeAtStartUs || usb;
++    // Preserve the real one-minute grace period and record only on battery.
++    // After 45 s force the loop awake so USB can enumerate even on a full battery.
++    auto& s = probe::saved;
++    constexpr unsigned kComplete = 0xA4019601;
++    static bool recording = false;
++    static std::uint64_t unplugged = 0;
++    static std::uint32_t firstSleep = 0;
++    static core::SleepStats baseline{};
++    static std::uint64_t next = 0;
++    static unsigned cursor = 0;
++    if (awakeForUsb_) {
++      unplugged = 0;
++    } else if (!unplugged) {
++      unplugged = now;
++    }
++    if (!recording && unplugged && now - unplugged > 300000 && s.tag != kComplete) {
++      recording = true;
++      s.begin = static_cast<std::uint32_t>(now);
++      s.count = s.lost = 0;
++      firstSleep = probe::sleeps.load();
++      baseline = services_.power.Sleeping();
++      probe::expired.store(0);
++    }
++    while (probe::consumed.load() != probe::produced.load()) {
++      const auto pos = probe::consumed.load();
++      auto row = probe::queue[pos % probe::queue.size()];
++      probe::consumed.store(pos + 1);
++      if (recording && row.start >= s.begin) {
++        row.sleeps -= firstSleep;
++        if (s.count < std::size(s.rows)) {
++          s.rows[s.count++] = row;
++        } else {
++          ++s.lost;
++        }
++      }
++    }
++    if (recording && (usb || now >= s.begin + 45000000U)) {
++      recording = false;
++      const auto stats = services_.power.Sleeping();
++      s.end = static_cast<std::uint32_t>(now);
++      s.sleeps = stats.sleeps - baseline.sleeps;
++      s.asleepUs = static_cast<std::uint32_t>(stats.asleepUs - baseline.asleepUs);
++      s.expired = probe::expired.load();
++      s.lost += probe::dropped.load();
++      s.tag = kComplete;
++    }
++    if (s.tag == kComplete && s.count <= std::size(s.rows)) {
++      awakeForUsb_ = true;
++      if (usb && now >= next) {
++        core::LogLine line;
++        if (cursor == 0) {
++          line.Text("WAKE B ").Number(s.begin).Text(" ").Number(s.end).Text(" ").Number(s.sleeps)
++              .Text(" ").Number(s.asleepUs).Text(" ").Number(s.count).Text(" ").Number(s.lost)
++              .Text(" ").Number(s.expired);
++        } else if (cursor <= s.count) {
++          const auto& r = s.rows[cursor - 1];
++          line.Text("WAKE D ").Number(cursor).Text(" ").Number(r.signal).Text(" ").Number(r.start)
++              .Text(" ").Number(r.end).Text(" ").Number(r.scan).Text(" ").Number(r.sleeps)
++              .Text(" ").Number(r.flags);
++        } else {
++          line.Text("WAKE E ").Number(s.count);
++        }
++        if (stream_.SendText(line.View()) && ++cursor > s.count + 1) {
++          cursor = 0;
++          next = now + 1000000;
++        }
++      }
++    } else if (!recording && usb && now >= next) {
++      core::LogLine line;
++      line.Text("WAKE USB ").Number(now).Text(" ").Number(probe::produced.load());
++      stream_.SendText(line.View());
++      next = now + 1000000;
++    }
+     if (now - sleepLoggedAtUs_ >= kSleepLogIntervalUs) {
+       LogLightSleep(now);
+     }

@@ -8631,3 +8631,41 @@ measure coverage and cannot establish which device is faster.
 Both tests used USB power, fixed contacts and suppressed release
 interrupts. The next check is whether normal touch interrupts and
 wake from light sleep work with the timer on battery power.
+
+## 196. Does touch wake the marked A4 on battery?
+
+**All eight cue groups began with a GPIO wake and a rising edge.**
+In the [complete recording](examples/reader-wake-a4.log.gz) the marked
+A4 spent 40.792 of 45.030 seconds in 1,363 light sleeps. Six center
+taps each produced one down and one lift. The second hold stayed
+continuous for 1.303 seconds. The first hold cue contained six
+separate contacts. The operator was unsure whether the finger stayed
+down. The trace lacks raw electrode data, so that cue cannot establish
+why the contacts split.
+
+The [reader diagnostic](docs/experiments/interrupts.md#196-check-reader-wake-on-battery)
+used the live 37-page candidate and normal release interrupts. It
+kept touches out of the book UI. All 168 reads took one burst, with
+no gaps in active scans. The touch task stopped the 24 ms timer 152
+times and it never expired. All 13 lifts came from rising edges.
+Eleven downs carried a GPIO wake indication. The wake callback preceded
+their read starts by 153–170 µs. This interval excludes time before
+the callback and does not measure total touch latency. Both signals
+were present at each group's first down, so this run cannot show that
+the reader handles a wake without an edge.
+
+**Three reads repeated release scans.** The fallback wake path
+read scan 5282 once more and scan 5782 twice more. These reads
+produced no input events. The extra contacts in the first hold
+used new scan numbers. Biblionaut's
+[driver](https://github.com/chromanaut/biblionaut/blob/ffd752faca84c08f430a1d916eb97b449539298d/hw/eegoreada4/gslx680.cpp#L176-L197)
+counts a duplicate scan as a miss and stops after three consecutive
+misses. The longest streak here was two. Check duplicate wake
+notifications separately from a stalled controller before changing
+the reader.
+
+The [first run](examples/reader-wake-partial-a4.log.gz) filled the
+200-record buffer during the last hold and lost 22 readings. Its
+retained prefix contains five repeated scans. The repeat used 512
+slots in ordinary RAM and lost none. The original reader app and
+reading position were verified after both runs.

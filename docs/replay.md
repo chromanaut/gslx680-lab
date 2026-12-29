@@ -516,6 +516,9 @@ python3 -m lab.wake examples/wake-control.log.gz
 python3 -m lab.wake examples/wake-periodic.log.gz
 python3 -m lab.wake examples/wake-contact.log.gz
 python3 -m lab.wake examples/wake-touch.log.gz
+python3 -m lab.reader_wake --partial examples/reader-wake-partial-a4.log.gz
+python3 -m lab.reader_wake examples/reader-wake-a4.log.gz
+python3 -m unittest tests.test_reader_wake
 ```
 
 ### Idle drift and false touches
