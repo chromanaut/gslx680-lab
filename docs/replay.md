@@ -498,6 +498,9 @@ python3 -m unittest tests.test_delivery
 python3 -m lab.delivery examples/delivery-single-clear-a4lite.log.gz
 python3 -m lab.delivery examples/delivery-single-clear-missing-a4lite.log.gz
 python3 -m unittest tests.test_single_clear
+python3 -m lab.delivery examples/delivery-delay-up-a4lite.log.gz
+python3 -m lab.delivery examples/delivery-delay-down-a4lite.log.gz
+python3 -m unittest tests.test_release_delay
 python3 -m lab.wake examples/wake-control.log.gz
 python3 -m lab.wake examples/wake-periodic.log.gz
 python3 -m lab.wake examples/wake-contact.log.gz

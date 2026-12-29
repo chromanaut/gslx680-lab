@@ -310,3 +310,36 @@ and read sources. Count a skipped intervening clear as a join
 and score late final clears separately.
 
 See the [Lite results](../../FINDINGS.md#190-can-a-timeout-catch-a-single-clear-scan).
+
+## 191. Delay the release read
+
+Use the [single-clear probe](#190-measure-delivery-across-one-clear-scan)
+with release interrupts disabled. Leave the panel and bezel clear.
+Follow the [hardware setup](../reader.md), build with `./build.sh`,
+then let the Lite reboot between runs.
+
+```sh
+python run.py a4lite captures/delivery-delay-up-a4lite.log --delivery delay-up
+python run.py a4lite captures/delivery-delay-down-a4lite.log --delivery delay-down
+```
+
+After the third active scan the bridge waits 30 ms for the missing
+release interrupt. Before reading the report it waits an extra
+0, 1, 2, 2.5, 3, 3.5, 4 or 5 ms. Repeat this sequence eight times
+then reverse the order in the second run. Keep the final release
+timeout unchanged. The `W` line follows the delayed read and records
+the timeout timestamp and requested delay in microseconds. Check
+the actual delay against the request within 100 µs.
+
+Allow the next tap edge to arrive while the timeout read is pending.
+Count the pair as separate only if the timeout reads the clear.
+If it reads the same tap scan and point as the queued edge, count
+one join. Retain both reads in the log. Verify the contact sequence
+after removing only that duplicate. Reject missing active reports,
+unexpected IDs, cancellations and incomplete final lifts.
+
+Replay the [two runs](../../FINDINGS.md#191-how-much-delay-hides-a-one-scan-release)
+and check the transition on the microsecond scale. The three
+values at the end of each timing row give the minimum, median and maximum time
+from read start to tap interrupt. Negative values mean the edge
+arrived before the read began.

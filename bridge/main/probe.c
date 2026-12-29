@@ -1109,7 +1109,8 @@ static bool multi_read(int64_t rise, bool* active, uint32_t* scan) {
 enum {
   DELIVERY_IDLE = 0x16, DELIVERY_TOUCH, DELIVERY_NORMAL, DELIVERY_MISSING,
   DELIVERY_TAPS = 0x09, DELIVERY_TAPS_MISSING = 0x20, DELIVERY_TAPS_SKIP = 0x7f,
-  DELIVERY_SINGLE = (char)0x90, DELIVERY_SINGLE_MISSING = (char)0x91
+  DELIVERY_SINGLE = (char)0x90, DELIVERY_SINGLE_MISSING = (char)0x91,
+  DELIVERY_DELAY_UP = (char)0x92, DELIVERY_DELAY_DOWN = (char)0x93
 };
 
 // Check the program and its advancing scan counter outside the timed interval.
@@ -1130,7 +1131,8 @@ static bool delivery_marker(uint32_t signature, bool start) {
 
 static bool delivery_capture(char cmd) {
   bool taps = cmd == DELIVERY_TAPS || cmd == DELIVERY_TAPS_MISSING || cmd == DELIVERY_TAPS_SKIP;
-  bool single = cmd == DELIVERY_SINGLE || cmd == DELIVERY_SINGLE_MISSING;
+  bool sweep = cmd == DELIVERY_DELAY_UP || cmd == DELIVERY_DELAY_DOWN;
+  bool single = sweep || cmd == DELIVERY_SINGLE || cmd == DELIVERY_SINGLE_MISSING;
   bool fixed = single || taps || cmd == DELIVERY_NORMAL || cmd == DELIVERY_MISSING;
   bool missing = cmd == DELIVERY_MISSING || cmd == DELIVERY_TAPS_MISSING;
   uint32_t signature = missing ? 0x47534c49 : fixed ? 0x47534c48 : 0x47534c47;
@@ -1139,7 +1141,7 @@ static bool delivery_capture(char cmd) {
   if (single) {
     signature = cmd == DELIVERY_SINGLE ? 0x47534c63 : 0x47534c64;
     if (!upload(single_clear, sizeof single_clear) ||
-        (cmd == DELIVERY_SINGLE_MISSING && !upload(silent_pages, sizeof silent_pages))) return false;
+        (cmd != DELIVERY_SINGLE && !upload(silent_pages, sizeof silent_pages))) return false;
   } else if (fixed) {
     _Static_assert(sizeof combined_replay == sizeof combined_missing &&
                    sizeof delivery_inputs == 40 * 4 && sizeof tap_inputs == sizeof delivery_inputs,
@@ -1166,6 +1168,17 @@ static bool delivery_capture(char cmd) {
       return false;
     }
     if (!fired && !active) continue;
+    // Delay only the timeout after the third active scan. Keep the tap
+    // edge queued, even if the timeout itself reads that tap first.
+    int64_t wake = 0;
+    unsigned delay = 0;
+    if (sweep && !fired && scan >= 27 && (scan - 27) % 8 == 0) {
+      static const unsigned delays[] = {0, 1000, 2000, 2500, 3000, 3500, 4000, 5000};
+      unsigned index = ((scan - 27) / 8) % 8;
+      delay = delays[cmd == DELIVERY_DELAY_UP ? index : 7 - index];
+      wake = esp_timer_get_time();
+      if (delay) esp_rom_delay_us(delay);
+    }
     // Each tap pair produces six edges: down, clear, down, down, down, clear.
     // Discard the first edge of each press without reading or arming a timeout.
     if (cmd == DELIVERY_TAPS_SKIP && fired && (events % 6 == 0 || events % 6 == 2)) {
@@ -1174,6 +1187,12 @@ static bool delivery_capture(char cmd) {
       send_line(line);
     } else if (!multi_read(fired ? edge.time : 0, &active, &scan)) {
       return false;
+    }
+    if (wake) {
+      // Keep USB logging out of the interval from timeout to I2C start.
+      char line[48];
+      snprintf(line, sizeof line, "W %" PRId64 " %u", wake, delay);
+      send_line(line);
     }
     ++events;
     // Stop at the last release even if a timeout missed an inner clear.
@@ -1627,6 +1646,8 @@ void app_main(void) {
       case DELIVERY_TAPS_SKIP:
       case DELIVERY_SINGLE:
       case DELIVERY_SINGLE_MISSING:
+      case DELIVERY_DELAY_UP:
+      case DELIVERY_DELAY_DOWN:
         tag = 0;
         scanning = false;
         ok = delivery_capture(cmd);

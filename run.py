@@ -210,7 +210,7 @@ def capture_delivery(port, log, mode):
         port.timeout = 48 if mode == "touch" else 15
         while True:
             line = port.readline().decode("ascii").strip()
-            if not line.startswith(("D ", "K ", "E ")):
+            if not line.startswith(("D ", "K ", "W ", "E ")):
                 raise RuntimeError(f"Delivery stopped: {line or 'no reply'}")
             print(line, file=log, flush=True)
             if line.startswith("E "):
