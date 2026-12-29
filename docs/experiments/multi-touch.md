@@ -2,7 +2,7 @@
 
 [Experiment index](README.md#multi-touch-reports-and-gestures) · [Offline replay](../replay.md) · [Reader setup](../reader.md)
 
-Each experiment starts with an offline replay. Use the counter build for bridge captures. [Experiment 194](#194-check-release-timing-in-the-reader) uses a separate reader app.
+Each experiment starts with an offline replay. Use the counter build for bridge captures. [Experiments 194](#194-check-release-timing-in-the-reader) and [195](#195-repeat-the-reader-test-on-the-marked-a4) use a separate reader app.
 Run commands from the repository root.
 
 > Before a bridge run, [test the connection](../reader.md#1-test-the-connection-with-the-sparc-counter). Keep USB connected and skip the ESP-IDF flash commands.
@@ -457,3 +457,28 @@ retries, gaps, or an interrupt arriving before the previous read ends.
   with the panel idle before the next. Require at least one entire
   lift read inside each interval. Match by timestamps because the
   reader drains touch records asynchronously.
+
+## 195. Repeat the reader test on the marked A4
+
+Compare the [marked A4](../../examples/reader-load-24-a4.log.gz)
+and [Lite](../../examples/reader-load-24-a4lite.log.gz) recordings offline.
+
+```sh
+python3 -m lab.reader_load examples/reader-load-24-a4.log.gz
+python3 -m lab.reader_load examples/reader-load-24-a4lite.log.gz
+python3 -m unittest tests.test_reader_load
+```
+
+For hardware, follow the [temporary app procedure](#194-check-release-timing-in-the-reader)
+with the same binary. Verify the marked A4 by USB identity and save
+its own app before starting. Keep Home and the panel clear. Restore
+that app afterward and verify the boot identity, reading position
+and touch status.
+
+Require all 12 transitions, every active scan, both first-clear lifts
+per complete pair and no retries or early timeouts. Compare the
+[shortest margins](../../FINDINGS.md#195-does-the-marked-a4-catch-both-releases-under-reader-load)
+for pages and menus separately. Count a lift if the read falls wholly
+inside the action. For the margin, also require the next tap interrupt
+within that same action. Exclude final lifts and any unfinished pair
+without a tap from the margin calculation.
