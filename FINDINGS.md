@@ -8309,3 +8309,51 @@ We lack independent lift times, so those 18 extra scans could
 include real movement or delayed releases. We chose the rule on
 these same downward strokes. Check fresh swipes in all directions
 and taps immediately after a swipe before changing the controller.
+
+## 187. Can a swipe swallow the next tap?
+
+The four immediate taps on the Lite all stayed separate in
+[replay](docs/experiments/tracking.md#187-test-continuation-on-new-swipes-and-immediate-taps).
+Constructed taps exposed a limit of Experiment 186's Motion rule.
+A strong new touch can take over a swipe while weak samples are
+keeping it active, even if the new touch is across the screen.
+
+### Lite recordings
+
+Two idle starts produced no interrupts in 2,050 scans. The highest
+screen reading was 41. We kept a pilot recording separate because
+gestures crossed cue boundaries. It contained four swipes, four
+flicks and three swipe-and-tap pairs. The fourth pair was missing.
+With longer pauses we captured all 12 gestures and then repeated
+the rightward flick four times. Motion ran offline only.
+
+| Paced cues | Original reports | With Motion |
+|---|---|---|
+| Four swipes to center | All continuous | Unchanged |
+| Four short flicks | One possible bounce | Same split, one fewer clear scan. Upward flick ended one scan later |
+| Four swipes followed by taps | 10, 7, 7, 7 clear scans | All gaps unchanged |
+| Four rightward repeats | All continuous | Third ended one scan later |
+
+The operator felt a possible bounce during the first paced rightward
+flick. In block 3, scans 709 and 710 peaked at 116 and 94, with
+neighbors at 101 and 78. Motion accepted the first scan. The second
+fell below 100. The signal continued moving right and never fell as
+low as during the deliberate lifts, whose minima were 15, 29, 10 and
+17. The grid cannot distinguish a brief physical lift from a weak
+contact here. Keep this case ambiguous when choosing a threshold.
+
+### Controlled tap timing
+
+We inserted a synthetic tap after each marked A4 stroke from
+Experiment 185 at seven delays and two locations. Motion joined
+36 of 168 cases. For strokes 5, 7, 8 and 11 it hid up to 6, 1, 6
+and 5 clear scans respectively. All seven-scan gaps survived.
+The 18 merged corner taps jumped more than one electrode pitch.
+The 18 nearby merges had no such jump. These counts describe the
+constructed cases only.
+
+Motion checks distance when adding a weak point. The next ordinary
+strong report bypasses that check. A distance check on return could
+catch the corner jumps but would still miss the nearby merges.
+Test release timing and the transition back to strong reports before
+putting continuation in the controller.

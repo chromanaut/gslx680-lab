@@ -17,19 +17,38 @@ PATHS = (("center", "left", "center", "right"),
          ("right", "center", "left", "center"),
          ("center", "right", "center", "left"))
 
+DIRECTIONS = (("top", "down"), ("left", "right"), ("bottom", "up"), ("right", "left"))
+HOLDOUT = tuple(tuple(f"{edge.capitalize()}. {action.format(direction)}." for edge, direction in DIRECTIONS)
+                for action in ("Swipe {} to center", "Short flick {}", "Swipe {} to center, then tap there"))
 
-def trials(read, cue):
-    for paths in PATHS:
+PACED_CUES = (60, 540)
+PACED = tuple(tuple(f"{edge.capitalize()}. {action.format(direction)}." for edge, direction in pair)
+              for action in ("Swipe {}", "Flick {}", "Swipe {}, then tap")
+              for pair in (DIRECTIONS[:2], DIRECTIONS[2:]))
+
+SCHEDULES = {
+    "retry-swipes": (PATHS, CUES),
+    "retry-holdout": (HOLDOUT, CUES),
+    "retry-paced": (PACED, PACED_CUES),
+    "retry-right": ((("Left. Flick right.",) * 2,) * 2, PACED_CUES),
+}
+
+
+def trials(read, cue, mode="retry-swipes"):
+    blocks, times = SCHEDULES[mode]
+    for paths in blocks:
         means = live_pairs.reference(read, cue, 0, tag="j")
         start = held.Start(read("j"), means, tag="j")
-        prompts = dict(zip(CUES, paths, strict=True))
+        prompts = dict(zip(times, paths, strict=True))
         frames = []
         for i in range(start.rule.last_scan + 1 - start.scan):
             if i in prompts:
-                cue(f"Top {prompts[i]}. Swipe down.")
+                cue(prompts[i] if mode != "retry-swipes" else f"Top {prompts[i]}. Swipe down.")
             frames.append(start.frame(read(")")))
         live_pairs.verify(frames, tag="j")
-    return "Recorded 12 downward swipe windows"
+    if mode == "retry-swipes":
+        return "Recorded 12 downward swipe windows"
+    return f"Recorded {sum(map(len, blocks))} holdout windows"
 
 
 def strokes(path):
