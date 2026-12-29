@@ -8420,3 +8420,45 @@ A rejected return provides one clear report. If the reader misses
 that report, it can follow the same ID into the new tap. Test
 missed releases and weaker nearby contacts before choosing a
 controller rule.
+
+## 189. Can a release get lost between a swipe and a tap?
+
+**All four recorded retaps stayed separate.** The
+[Lite run](examples/swipe-delivery-a4lite.log.gz) gave the reader
+9, 13, 14 and 12 clear scans. The first tap peaks were 490, 221,
+491 and 459. All four glides stayed continuous. Their last active
+peaks varied from 181 to 574. The first cue was unclear and the
+finish was hard to repeat, so these are stroke samples without
+pressure labels. Both continuation rules extended only glide 5,
+by one scan. The [idle repeat](examples/swipe-delivery-idle-a4lite.log.gz)
+had no pulses in 2,050 scans and peaked at 43.
+
+**Losing the only clear report joined the contacts.** We moved the
+four Lite taps earlier in [offline replay](docs/experiments/tracking.md#189-test-release-delivery-between-a-swipe-and-a-tap)
+and repeated the marked A4 test with synthetic taps. The table counts
+joined pairs. The first column of results assumes the reader sees
+the first clear after each contact. The second hides that scan.
+
+| Inputs | Rule | First clear read | First clear lost |
+|---|---|---:|---:|
+| Lite, 112 pairs | Motion | 4 | 20 |
+| Lite, 112 pairs | Buffered rise limit 90 | 0 | 20 |
+| A4, 168 pairs | Motion | 36 | 60 |
+| A4, 168 pairs | Buffered rise limit 90 | 0 | 60 |
+
+On glide 5 the extra point peaked at 110. Even the weakest new tap
+rose by 111, enough to trigger a release. With a one-scan gap the
+buffer used the last weak slot for that release. With two scans it
+kept the weak point, again leaving just one clear. The
+[earlier ambiguity](#188-can-a-strong-return-distinguish-a-tap-from-a-swipe)
+still applies to stronger tails. Alternating IDs after a published
+lift converted all 80 buffered joins into cancellations. The reader
+still lost the tap.
+
+A missed interrupt can leave time to read the release. In the
+[earlier A4 and Lite checks](#52-can-interrupts-deliver-multi-touch-reports)
+and [A4 tap run](examples/delivery-taps-missing-a4.log.gz), the bridge
+read the first clear on all 384 suppressed interrupts. Those tests
+allowed two clear scans. The constructed counts above cannot estimate
+how often the reader falls behind. Measure delivery with a single
+clear between contacts before changing firmware.
