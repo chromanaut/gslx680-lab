@@ -20,7 +20,10 @@ class Rule:
     check: bool = False
     rise: int | None = None
 
-    def accept(self, step, increase):
+    def accept(self, step, previous, current):
+        return self.accept_peak(step, max(current[:140]) - max(previous[:140]))
+
+    def accept_peak(self, step, increase):
         return step <= PITCH and (self.rise is None or increase <= self.rise)
 
     def replay(self, rows, before):
@@ -104,7 +107,7 @@ def injected(levels):
                 # return predicate at each measured first-tap amplitude.
                 step = distance(previous, before[start].report[0][0][1])
                 for level in levels:
-                    counts[level] += rule.accept(step, level - max(rows[start - 1][:140]))
+                    counts[level] += rule.accept_peak(step, level - max(rows[start - 1][:140]))
     return totals
 
 

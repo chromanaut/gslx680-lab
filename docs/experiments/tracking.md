@@ -282,3 +282,42 @@ contacts and cancellations separately. Check the scan numbers
 from the older suppressed-interrupt runs independently.
 
 See the [results](../../FINDINGS.md#189-can-a-release-get-lost-between-a-swipe-and-a-tap).
+
+## 197. Replay weak taps after downward swipes
+
+Run the [offline comparison](../replay.md#weak-taps-after-downward-swipes)
+first. To repeat on the marked A4, use the [RAM bridge](../reader.md)
+with the counter build. Leave the screen and Home clear for both idle
+windows and wait for the reboot before recording gestures.
+
+```sh
+python run.py a4 captures/idle.log --held-start retry-idle
+python -m lab.held captures/idle.log
+python run.py a4 captures/weak.log --held-start retry-weak
+python -m lab.swipe_weak captures/weak.log
+```
+
+Start each of eight strokes just inside the top edge. Middle is
+directly above Home. Left and right are about a fingertip width
+either side of that line. Swipe straight down to mid-screen,
+lift and immediately tap the endpoint gently. Keep clear between
+cues. If the recorder flags a stale scan, repeat the capture.
+
+Check the recorded reports and pulses before changing any timing.
+Compare the [buffered rise limit of 90](#188-check-the-return-from-weak-to-strong-contact)
+with an additional limit of 128 on the rise in local weight. Sum
+the excess above 64 at the strongest screen electrode and its
+neighbors, centering each scan independently. Both rules delay
+all reports by one scan. Align by input scan and deliver every
+pulse, including the first clear.
+
+For each of the 18 weak extensions after the last ordinary point
+in Experiment 185, keep the stroke through that scan. Append
+each tap's active grids followed by two empty scans. Repeat
+after shifting the entire tap by whole electrode pitches so its
+first point lands within half a pitch of the weak point on each
+axis. Fill uncovered cells with zero and reject clipping above
+64. Keep Home unchanged. Finally try just the first scan of each
+new **swipe** in place of an aligned tap to probe weaker onsets.
+
+See the [results](../../FINDINGS.md#197-can-neighboring-electrodes-distinguish-a-weak-tap).

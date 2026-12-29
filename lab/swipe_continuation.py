@@ -58,7 +58,7 @@ def project(rows, outputs, rule, *, limit=None, accept=None):
         elif points and weak and accept is not None:
             # The pending point is still private. A rejected return replaces
             # it with a lift and the strong point starts a new motion history.
-            if not accept(distance(previous, points[0][1]), max(row[:140]) - previous_peak):
+            if not accept(distance(previous, points[0][1]), previous_row, row):
                 pending = Output(([], False, False), True, False)
                 previous = None
         elif not points and previous is not None and (limit is None or weak < limit):
@@ -67,7 +67,7 @@ def project(rows, outputs, rule, *, limit=None, accept=None):
                 points = [(1, point)]
                 added = True
                 if accept is not None:
-                    previous_peak = max(row[:140])
+                    previous_row = row
         weak = weak + 1 if added else 0
         down = bool(points or home or cancel)
         if not down:
