@@ -360,3 +360,38 @@ all three measures. If another ordinary point immediately follows,
 measure its weight relative to the same last weak scan.
 
 See the [results](../../FINDINGS.md#198-can-tighter-limits-preserve-both-taps-and-swipes).
+
+## 199. Test movement direction on weak returns
+
+Use the [offline replay](../replay.md#direction-at-a-weak-return).
+No device or firmware build is needed. Keep the
+[Experiment 198 inputs](#198-compare-tap-onsets-with-swipe-returns),
+one-scan buffer and limits of 64 for movement, 90 for peak rise
+and 128 for local weight rise. Change only the decision to accept
+an ordinary point after a weak one.
+
+Measure two consecutive steps. The first ends at the pending
+weak point and the second ends at the ordinary point. Use the
+last step even if several weak points have already been added.
+Compare three checks with the existing weight rule.
+
+- **Forward** requires a turn of less than 90°.
+- **Cone** allows a turn of at most 45°. The dot product must
+  equal or exceed the absolute cross product.
+- **Guarded** applies Cone only when each step covers at least
+  16 units along one axis, the quarter-pitch movement threshold
+  already used by Motion.
+
+A zero-length step supplies no direction. Fall back to the weight
+rule in that case. On rejection, publish a lift in the pending
+slot and start a new contact on the ordinary point. Check the
+reader receives that lift and preserves the tap onset.
+
+Require the same aligned reports and pulses as Motion across
+12 marked A4 strokes and 27 Lite windows. Separately test angle
+sensitivity on the ten actual returns. Move only the pending
+coordinate to each of its eight immediate neighbors, one unit
+in either or both axes. Keep the signal and distance decisions
+fixed. Count how often the direction check alone changes.
+
+See the [results](../../FINDINGS.md#199-can-direction-separate-a-tap-from-a-continuing-swipe).

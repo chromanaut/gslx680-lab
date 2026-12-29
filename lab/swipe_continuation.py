@@ -39,10 +39,12 @@ def weak_point(row, rule, origin, previous, step):
     return point
 
 
-def project(rows, outputs, rule, *, limit=None, accept=None):
+def project(rows, outputs, rule, *, limit=None, accept=None, direction=None):
     """Overlay a single ID on clear reports. With a return check, delay publication one scan."""
     if rule not in RULES:
         raise ValueError("unknown continuation rule")
+    if direction is not None and accept is None:
+        raise ValueError("direction requires a buffered return check")
     previous = None
     blocked = active = False
     weak = 0
@@ -58,7 +60,9 @@ def project(rows, outputs, rule, *, limit=None, accept=None):
         elif points and weak and accept is not None:
             # The pending point is still private. A rejected return replaces
             # it with a lift and the strong point starts a new motion history.
-            if not accept(distance(previous, points[0][1]), previous_row, row):
+            target = points[0][1]
+            if (not accept(distance(previous, target), previous_row, row)
+                    or (direction is not None and not direction(approach, previous, target))):
                 pending = Output(([], False, False), True, False)
                 previous = None
         elif not points and previous is not None and (limit is None or weak < limit):
@@ -67,7 +71,7 @@ def project(rows, outputs, rule, *, limit=None, accept=None):
                 points = [(1, point)]
                 added = True
                 if accept is not None:
-                    previous_row = row
+                    approach, previous_row = previous, row
         weak = weak + 1 if added else 0
         down = bool(points or home or cancel)
         if not down:
