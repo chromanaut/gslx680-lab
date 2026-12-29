@@ -117,6 +117,7 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [77. Compare one-scan and three-scan taps](multi-touch.md#77-compare-one-scan-and-three-scan-taps) | [Does one scan deliver a complete tap?](../../FINDINGS.md#77-does-one-scan-deliver-a-complete-tap) |
 | [78. Check tap delivery on the marked A4](multi-touch.md#78-check-tap-delivery-on-the-marked-a4) | [Does the marked A4 deliver one-scan taps?](../../FINDINGS.md#78-does-the-marked-a4-deliver-one-scan-taps) |
 | [190. Measure delivery across one clear scan](multi-touch.md#190-measure-delivery-across-one-clear-scan) | [Can a timeout catch a single clear scan?](../../FINDINGS.md#190-can-a-timeout-catch-a-single-clear-scan) |
+| [191. Delay the release read](multi-touch.md#191-delay-the-release-read) | [How much delay hides a one-scan release?](../../FINDINGS.md#191-how-much-delay-hides-a-one-scan-release) |
 
 ## Startup timing and calibration
 

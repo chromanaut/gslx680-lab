@@ -11,8 +11,10 @@ from lab import multi
 
 TAPS = {"taps": 0x09, "taps-missing": 0x20, "taps-skip": 0x7f}
 SINGLE = {"single-clear": 0x90, "single-clear-missing": 0x91}
+SWEEPS = {"delay-up": 0x92, "delay-down": 0x93}
+DELAYS = (0, 1000, 2000, 2500, 3000, 3500, 4000, 5000)
 PAIRS = 64
-COMMANDS = {"idle": 0x16, "touch": 0x17, "normal": 0x18, "missing": 0x19, **TAPS, **SINGLE}
+COMMANDS = {"idle": 0x16, "touch": 0x17, "normal": 0x18, "missing": 0x19, **TAPS, **SINGLE, **SWEEPS}
 CYCLES = 32
 
 
@@ -56,6 +58,7 @@ class Event:
     home: bool
     cancel: bool
     retries: int
+    wake: int | None = None
 
     @property
     def active(self):
@@ -141,7 +144,74 @@ def single_summary(rows):
     return result
 
 
+def delay_schedule(mode):
+    levels = DELAYS if mode == "delay-up" else DELAYS[::-1]
+    return levels * (PAIRS // len(levels))
+
+
+def verify_delay(mode, lines):
+    """A timeout can see the tap before the bridge processes its queued edge."""
+    if len(lines) != PAIRS * 7 + 2:
+        raise ValueError("incomplete delay sweep")
+    begin, first = marker(lines[0], "B", "47534c64")
+    finish, last = marker(lines[-1], "E", "47534c64")
+    if begin <= 0 or first != 17 or finish <= begin:
+        raise ValueError("invalid delay sweep start")
+    rows = []
+    end = begin
+    for pair, delay in enumerate(delay_schedule(mode)):
+        i = 1 + pair * 7
+        group = [event(lines[i + j]) for j in (0, 1, 2, 3, 5, 6)]
+        tag, wake, requested = lines[i + 4].split()
+        inner, tap, final = group[3:]
+        inner.wake = int(wake)
+        if (tag != "W" or int(requested) != delay or inner.wake - group[2].end < 29_000
+                or inner.start < inner.wake or abs(inner.start - inner.wake - delay) > 100):
+            raise ValueError(f"invalid timeout delay in pair {pair}")
+        if inner.rise or final.rise or final.start - tap.end < 29_000:
+            raise ValueError(f"invalid timeout source in pair {pair}")
+        for step, row in enumerate(group):
+            if not end < row.start < row.end <= finish or row.scan > last:
+                raise ValueError(f"invalid read timing in pair {pair}")
+            if step in (0, 1, 2, 4):
+                # The tap IRQ can arrive during the delay or the I2C read.
+                earliest = inner.wake if step == 4 else end
+                if not earliest < row.rise <= row.start:
+                    raise ValueError(f"invalid IRQ timing in pair {pair}")
+            end = row.end
+        if inner.active and (inner.scan != tap.scan or inner.contacts != tap.contacts
+                             or inner.home or inner.cancel):
+            raise ValueError(f"unexpected timeout report in pair {pair}")
+        rows.extend(group)
+    # Validate the original 64 pairs without counting a duplicate tap twice.
+    # Keep the IRQ copy, which carries the edge timestamp.
+    check_single([r for i, r in enumerate(rows) if i % 6 != 3 or not r.active], missing=True)
+    return rows
+
+
+def delay_summary(mode, rows):
+    groups = {delay: [] for delay in DELAYS}
+    for delay, inner, tap in zip(delay_schedule(mode), rows[3::6], rows[4::6], strict=True):
+        groups[delay].append((inner, tap))
+    result = ["delay_us separate joined inner_retries tap_IRQ_minus_read_start_us (min/median/max)"]
+    for delay, pairs in groups.items():
+        joined = sum(r.active for r, _ in pairs)
+        retries = sum(r.retries for r, _ in pairs)
+        leads = [tap.rise - r.start for r, tap in pairs]
+        result.append(f"{delay} {len(pairs) - joined} {joined} {retries} "
+                      f"{min(leads)}/{median(leads):g}/{max(leads)}")
+    inner = rows[3::6]
+    joined = sum(r.active for r in inner)
+    retried = sum(r.active and r.retries > 0 for r in inner)
+    late = sum(final.scan > tap.scan + 1 for tap, final in zip(rows[4::6], rows[5::6], strict=True))
+    result.append(f"{PAIRS - joined} separate, {joined} joined ({retried} after retry), "
+                  f"{late} final clears after first scan")
+    return "\n".join(result)
+
+
 def verify(mode, lines):
+    if mode in SWEEPS:
+        return verify_delay(mode, lines)
     if mode not in COMMANDS or len(lines) < 2:
         raise ValueError("unknown or truncated delivery capture")
     fixed = mode in ("normal", "missing") or mode in TAPS
@@ -209,6 +279,8 @@ def load(path):
 
 def replay(path):
     mode, rows = read_capture(path)
+    if mode in SWEEPS:
+        return delay_summary(mode, rows)
     edges = [r for r in rows if r.rise]
     waits = [r.start - r.rise for r in edges]
     times = [r.end - r.rise for r in edges]

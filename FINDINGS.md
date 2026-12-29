@@ -8487,3 +8487,38 @@ The bridge had no page rendering, menu activity or sleep transitions.
 Measure how much delay causes a join before relying on a single
 clear in a busy reader. The [weak-return ambiguity](#188-can-a-strong-return-distinguish-a-tap-from-a-swipe)
 remains a separate question.
+
+## 191. How much delay hides a one-scan release?
+
+**On the Lite, adding 2.5 ms to the timeout path sometimes joined
+the two presses. At 3.5 ms they always joined in this sample.**
+The [delay sweep](docs/experiments/multi-touch.md#191-delay-the-release-read)
+used the same fixed contacts as [Experiment 190](#190-can-a-timeout-catch-a-single-clear-scan)
+with all release interrupts suppressed.
+
+| Added delay (ms) | Joined [ascending](examples/delivery-delay-up-a4lite.log.gz) / 8 | Joined [descending](examples/delivery-delay-down-a4lite.log.gz) / 8 | Joined after retry / 16 |
+|---|---:|---:|---:|
+| 0 | 0 | 0 | 0 |
+| 1 | 0 | 0 | 0 |
+| 2 | 0 | 0 | 0 |
+| 2.5 | 0 | 2 | 2 |
+| 3 | 8 | 6 | 14 |
+| 3.5 | 8 | 8 | 16 |
+| 4 | 8 | 8 | 16 |
+| 5 | 8 | 8 | 2 |
+
+In 50 joins the first burst crossed a report update. The header
+and trailer disagreed. Retrying returned a valid tap, but by then
+the clear was gone. In 14 joins the first burst already read the
+tap. In all 64 joins the queued tap interrupt read that same scan
+again. With the same ID and no intervening lift, the reader sees
+one continuous press. No pair cancelled or stayed down. In all
+64 joins the final lift was read one scan late.
+
+The shortest lead from read start to tap interrupt that preserved
+the clear was 2.394 ms. The longest that lost it was 2.260 ms.
+These bound the observations on this unit at 100 kHz. The controller
+publishes before the interrupt. The bridge imposed delays and ran
+without the reader UI, so these counts cannot predict a failure rate
+while reading. Try an earlier timeout and check for stale reads on
+both readers before changing the application.
