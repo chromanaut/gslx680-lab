@@ -1,4 +1,4 @@
-"""Experiment 194. Check a reader-load trace from the fixed single-clear program."""
+"""Experiments 194 and 195. Check a reader-load trace from the fixed single-clear program."""
 
 import argparse
 from dataclasses import dataclass
@@ -75,6 +75,14 @@ def summary(reads, windows):
     for i, name in enumerate(ACTIONS):
         during = [r for begin, end in windows[i::4] for r in reads if begin <= r.start < r.end <= end]
         result.append(f"{name}: {len(during)} reads, {sum(r.kind == 5 for r in during)} lifts")
+    # A timeout read can finish inside a transition and the next tap arrive outside it.
+    # Count the margin only if both belong to the same viewer action.
+    for name, offset in (("page", 0), ("menu", 2)):
+        intervals = [window for i, window in enumerate(windows) if i % 4 in (offset, offset + 1)]
+        gaps = [tap.irq - clear.end for clear, tap in zip(reads[3::6], reads[4::6])
+                if any(begin <= clear.start < tap.irq <= end for begin, end in intervals)]
+        minimum = f"{min(gaps)} us" if gaps else "unmeasured"
+        result.append(f"{name}: {len(gaps)} clear-to-tap intervals, minimum margin {minimum}")
     return "\n".join(result)
 
 

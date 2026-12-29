@@ -121,6 +121,7 @@ Only experiments 2–5, 7–15 and the optional OEM comparison in 22 need a loca
 | [192. Compare a 24 ms release timeout](multi-touch.md#192-compare-a-24-ms-release-timeout) | [Does a 24 ms timeout preserve the release?](../../FINDINGS.md#192-does-a-24-ms-timeout-preserve-the-release) |
 | [193. Compare both release timeouts on the marked A4](multi-touch.md#193-compare-both-release-timeouts-on-the-marked-a4) | [Does the shorter wait also work on the marked A4?](../../FINDINGS.md#193-does-the-shorter-wait-also-work-on-the-marked-a4) |
 | [194. Check release timing in the reader](multi-touch.md#194-check-release-timing-in-the-reader) | [Can the Lite still read both releases during page turns?](../../FINDINGS.md#194-can-the-lite-still-read-both-releases-during-page-turns) |
+| [195. Repeat the reader test on the marked A4](multi-touch.md#195-repeat-the-reader-test-on-the-marked-a4) | [Does the marked A4 catch both releases under reader load?](../../FINDINGS.md#195-does-the-marked-a4-catch-both-releases-under-reader-load) |
 
 ## Startup timing and calibration
 

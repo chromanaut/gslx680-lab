@@ -8605,3 +8605,29 @@ These results cover real display and book work with a known scan sequence.
 They leave battery wake, the marked A4 under load and actual finger
 gestures to check. A timer cannot recover a clear the controller never
 published. Neither the reader default nor the release image changed.
+
+## 195. Does the marked A4 catch both releases under reader load?
+
+**Yes. The same 24 ms one-shot timer kept all 277 complete pairs
+separate on the [marked A4](examples/reader-load-24-a4.log.gz).**
+The reader saw all 554 lifts on the first clear scan, including 127
+during page turns or menu transitions. All 1,665 reads succeeded in
+one burst. The last three reads started another press before recording
+ended. The measured wait was 24.049–24.139 ms.
+
+| Time from finishing the intervening clear to the next tap interrupt | Marked A4 minimum | [Lite minimum](#194-can-the-lite-still-read-both-releases-during-page-turns) |
+|---|---:|---:|
+| Entire recording | 7.182 ms (277 intervals) | 7.171 ms (276) |
+| Turning a page in either direction | 7.291 ms (31) | 7.415 ms (71) |
+| Opening or closing the menu | 7.261 ms (32) | 7.411 ms (37) |
+
+The [comparison](docs/experiments/multi-touch.md#195-repeat-the-reader-test-on-the-marked-a4)
+counts a transition only when the intervening read starts and the
+following tap interrupt arrives within the same action. The lift
+total also includes final lifts. Both readers completed the same 12
+actions. Their pages and transition durations differed, so the counts
+measure coverage and cannot establish which device is faster.
+
+Both tests used USB power, fixed contacts and suppressed release
+interrupts. The next check is whether normal touch interrupts and
+wake from light sleep work with the timer on battery power.

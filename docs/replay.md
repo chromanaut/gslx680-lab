@@ -510,6 +510,7 @@ do
 done
 python3 -m unittest tests.test_release_timeout
 python3 -m lab.reader_load examples/reader-load-24-a4lite.log.gz
+python3 -m lab.reader_load examples/reader-load-24-a4.log.gz
 python3 -m unittest tests.test_reader_load
 python3 -m lab.wake examples/wake-control.log.gz
 python3 -m lab.wake examples/wake-periodic.log.gz

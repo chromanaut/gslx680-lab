@@ -1,4 +1,4 @@
-"""Experiment 194. The viewer and the touch task share a clock, not a log queue."""
+"""Experiments 194 and 195. The viewer and the touch task share a clock, not a log queue."""
 
 import gzip
 import unittest
@@ -25,7 +25,35 @@ class ReaderLoadTests(unittest.TestCase):
             "previous: 206 reads, 70 lifts",
             "open: 85 reads, 27 lifts",
             "close: 145 reads, 48 lifts",
+            "page: 71 clear-to-tap intervals, minimum margin 7415 us",
+            "menu: 37 clear-to-tap intervals, minimum margin 7411 us",
         ])
+
+    def test_marked_a4(self):
+        with gzip.open(EXAMPLES / "reader-load-24-a4.log.gz", "rt") as log:
+            reads, windows = reader_load.verify(log)
+        self.assertEqual(reader_load.summary(reads, windows).splitlines(), [
+            "277 separate pairs, 3 trailing reads, 1665 reads, no retries",
+            "554 lifts on first clear, wait 24049..24139 us",
+            "minimum clear completion to next tap IRQ 7182 us",
+            "next: 90 reads, 30 lifts",
+            "previous: 99 reads, 32 lifts",
+            "open: 92 reads, 30 lifts",
+            "close: 103 reads, 35 lifts",
+            "page: 31 clear-to-tap intervals, minimum margin 7291 us",
+            "menu: 32 clear-to-tap intervals, minimum margin 7261 us",
+        ])
+
+    def test_margin_requires_clear_and_tap_in_one_transition(self):
+        reads, _ = reader_load.verify(self.lines)
+        clear, tap = reads[3:5]
+        # Split the interval between consecutive actions. The lift still counts.
+        split = [(clear.start, clear.end), (clear.end + 1, tap.irq)]
+        result = reader_load.summary(reads[:6], split)
+        self.assertIn("next: 1 reads, 1 lifts", result)
+        self.assertIn("page: 0 clear-to-tap intervals, minimum margin unmeasured", result)
+        whole = reader_load.summary(reads[:6], [(clear.start, tap.irq)])
+        self.assertIn(f"page: 1 clear-to-tap intervals, minimum margin {tap.irq - clear.end} us", whole)
 
     def change(self, prefix, field, value):
         lines = self.lines.copy()
